@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
+using System.Text.Json.Nodes;
 using OpenNvidia.Core.Backup;
 using OpenNvidia.Core.Hdr;
 using OpenNvidia.Core.Nvapi;
@@ -77,6 +78,7 @@ internal static class Program
             "backup" => Backup(options),
             "reset" => Reset(options),
             "doctor" => Doctor(options),
+            "filters" => FiltersCommand(options),
             "bus-probe" => BusProbe(options),
             "about" => About(),
             "help" or "-h" or "/?" => PrintHelp(),
@@ -1069,6 +1071,201 @@ internal static class Program
         return ExitUsage;
     }
 
+    private static int FiltersCommand(Options options)
+    {
+        string sub = options.Positionals.Count > 0 ? options.Positionals[0].ToLowerInvariant() : "list";
+        bool json = options.Bool("json");
+        JsonObject? document = FilterStoreIo.ReadPresets(FilterStore.StoreDirectory);
+        if (document is null)
+        {
+            ConsoleUi.Error($"No NVIDIA Overlay filter presets found in {FilterStore.StoreDirectory}.");
+            return ExitUsage;
+        }
+
+        return sub switch
+        {
+            "list" => FiltersList(document, json),
+            "show" => options.Positionals.Count >= 2
+                ? FiltersShow(document, options.Positionals[1], json)
+                : FiltersUsage(),
+            _ => FiltersUsage(),
+        };
+    }
+
+    private static int FiltersUsage()
+    {
+        ConsoleUi.Error("usage: nvoc filters list [--json] | nvoc filters show <exe-path-fragment> [--json]");
+        return ExitUsage;
+    }
+
+    private static int FiltersList(JsonObject document, bool json)
+    {
+        var rows = new List<object>();
+        foreach (string exe in ClassicFilterPresets.GameExePaths(document))
+        {
+            JsonObject? game = ClassicFilterPresets.FindGame(document, exe);
+            if (game is null)
+                continue;
+            (int gameSlots, int gameFilters) = SlotSummary(game, SlotGroupKind.GameFilters);
+            (int anselSlots, int anselFilters) = SlotSummary(game, SlotGroupKind.Ansel);
+            rows.Add(new
+            {
+                exe,
+                gameFilterSlots = gameSlots,
+                gameFilters,
+                anselSlots,
+                anselFilters,
+            });
+            if (!json)
+            {
+                ConsoleUi.Info($"{exe}  [game filters: {gameFilters} in {gameSlots} slot(s); ansel: {anselFilters} in {anselSlots} slot(s)]");
+            }
+        }
+
+        if (json)
+            ConsoleUi.Json(rows);
+        else if (rows.Count == 0)
+            ConsoleUi.Info("No game filter presets are stored.");
+        return ExitOk;
+    }
+
+    private static int FiltersShow(JsonObject document, string query, bool json)
+    {
+        var matches = ClassicFilterPresets.GameExePaths(document)
+            .Where(exe => exe.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || Path.GetFileName(exe).Equals(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (matches.Count == 0)
+        {
+            ConsoleUi.Error($"No stored filter preset matches '{query}'.");
+            return ExitUsage;
+        }
+
+        var output = new List<object>();
+        foreach (string exe in matches)
+        {
+            JsonObject? game = ClassicFilterPresets.FindGame(document, exe);
+            if (game is null)
+                continue;
+            var gameEntry = new Dictionary<string, object?>
+            {
+                ["exe"] = exe,
+                ["gameFilters"] = new List<object>(),
+                ["ansel"] = new List<object>(),
+            };
+            if (!json)
+                ConsoleUi.Info(exe);
+
+            foreach ((SlotGroupKind kind, string key, string label) in new[]
+            {
+                (SlotGroupKind.GameFilters, "gameFilters", "game filters"),
+                (SlotGroupKind.Ansel, "ansel", "ansel"),
+            })
+            {
+                JsonObject? group = ClassicFilterPresets.GetSlotGroup(game, kind);
+                var entries = (List<object>)gameEntry[key]!;
+                if (group is null)
+                {
+                    if (!json)
+                        ConsoleUi.Info($"  {label}: none");
+                    continue;
+                }
+
+                int selectedSlot = ClassicFilterPresets.GetSelectedSlotId(group);
+                if (!json)
+                    ConsoleUi.Info($"  {label}: selected slot {selectedSlot}");
+                foreach (JsonObject slot in ClassicFilterPresets.GetSlots(group))
+                {
+                    var filters = ClassicFilterPresets.GetFilters(slot);
+                    if (filters.Count == 0)
+                        continue;
+                    int slotId = ClassicFilterPresets.GetSlotId(slot);
+                    if (!json)
+                        ConsoleUi.Info($"    slot {slotId}{(slotId == selectedSlot ? " (selected)" : "")}:");
+                    var filterEntries = new List<object>();
+                    entries.Add(new { slotId, selected = slotId == selectedSlot, filters = filterEntries });
+
+                    foreach (JsonObject filter in filters)
+                    {
+                        string filterId = filter["id"]?.GetValue<string>() ?? "";
+                        string shader = ClassicFilterPresets.ShaderNameOf(filterId);
+                        ClassicFilterDefinition? definition = ClassicFilterCatalog.Find(shader);
+                        string name = definition?.DisplayName
+                            ?? filter["name"]?.GetValue<string>()
+                            ?? shader;
+                        var controlEntries = new List<object>();
+                        filterEntries.Add(new { shader, name, filterId, controls = controlEntries });
+                        if (!json)
+                            ConsoleUi.Info($"      {name} ({shader})");
+
+                        foreach (JsonNode? controlNode in filter["controls"] is JsonArray controls ? controls : new JsonArray())
+                        {
+                            if (controlNode is not JsonObject control)
+                                continue;
+                            int controlId = (int)(JsonNumber(control["id"]) ?? 0);
+                            string controlType = control["controlType"]?.GetValue<string>() ?? "slider";
+                            string controlName = definition?.FindControl(controlId)?.DisplayName
+                                ?? control["displayName"]?.GetValue<string>()
+                                ?? $"control {controlId}";
+                            if (controlType.Equals("boolean", StringComparison.OrdinalIgnoreCase))
+                            {
+                                bool on = control["currentValue"] is JsonValue value && value.TryGetValue<bool>(out bool b) && b;
+                                controlEntries.Add(new { id = controlId, name = controlName, type = "boolean", on });
+                                if (!json)
+                                    ConsoleUi.Info($"        - {controlName}: {(on ? "on" : "off")}");
+                            }
+                            else
+                            {
+                                double? current = JsonNumber(control["currentUIValue"]) ?? JsonNumber(control["currentValue"]);
+                                double? min = JsonNumber(control["uiMinValue"]) ?? JsonNumber(control["minValue"]);
+                                double? max = JsonNumber(control["uiMaxValue"]) ?? JsonNumber(control["maxValue"]);
+                                controlEntries.Add(new { id = controlId, name = controlName, type = "slider", value = current, min, max });
+                                if (!json)
+                                    ConsoleUi.Info($"        - {controlName}: {current?.ToString("0.###") ?? "?"} ({min?.ToString("0.###") ?? "?"}..{max?.ToString("0.###") ?? "?"})");
+                            }
+                        }
+                    }
+                }
+
+                if (!json && entries.Count == 0)
+                    ConsoleUi.Info("    (no filters in any slot)");
+            }
+
+            output.Add(gameEntry);
+        }
+
+        if (json)
+            ConsoleUi.Json(matches.Count == 1 ? output[0] : output);
+        return ExitOk;
+    }
+
+    private static (int Slots, int Filters) SlotSummary(JsonObject game, SlotGroupKind kind)
+    {
+        JsonObject? group = ClassicFilterPresets.GetSlotGroup(game, kind);
+        if (group is null)
+            return (0, 0);
+        int slots = 0;
+        int filters = 0;
+        foreach (JsonObject slot in ClassicFilterPresets.GetSlots(group))
+        {
+            int count = ClassicFilterPresets.GetFilters(slot).Count;
+            if (count > 0)
+            {
+                slots++;
+                filters += count;
+            }
+        }
+
+        return (slots, filters);
+    }
+
+    private static double? JsonNumber(JsonNode? node)
+    {
+        if (node is JsonValue value && value.TryGetValue<double>(out double number))
+            return number;
+        return null;
+    }
+
     private static int BusProbe(Options options)
     {
         string system = options.Value("system") ?? "Nvoc";
@@ -1201,6 +1398,7 @@ internal static class Program
         ConsoleUi.Info("  backup [--label TEXT] | --list          back up the DRS store (SHA-256 verified)");
         ConsoleUi.Info("  reset <profile|global> <setting>        restore a setting to the driver default");
         ConsoleUi.Info("  doctor [--json]                         environment and catalog checks");
+        ConsoleUi.Info("  filters list | show <exe-fragment> [--json]  stored classic-filter presets (read-only)");
         ConsoleUi.Info("  bus-probe [--system S] [--module M] [--seconds N] [--send-test] [--json]");
         ConsoleUi.Info("                                          MessageBus transport probe (diagnostic; default Nvoc:Probe)");
         ConsoleUi.Info("  about                                   version and scope");
