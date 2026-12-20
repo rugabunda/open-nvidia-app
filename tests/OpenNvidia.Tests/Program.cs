@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenNvidia.Core.Hdr;
+using OpenNvidia.Core.NvCamera;
 using OpenNvidia.Core.Programs;
 using OpenNvidia.Core.Safety;
 using OpenNvidia.Core.Settings;
@@ -50,6 +51,10 @@ internal static class Program
         Run("classic preset booleans", TestClassicPresetBooleans);
         Run("classic preset roundtrip", TestClassicPresetRoundTrip);
         Run("filter store io", TestFilterStoreIo);
+        Run("bus message roundtrip", TestBusMessageRoundTrip);
+        Run("bus message required fields", TestBusMessageRequiredFields);
+        Run("bus message unknown fields", TestBusMessageUnknownFields);
+        Run("bus message malformed", TestBusMessageMalformed);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -1422,6 +1427,149 @@ internal static class Program
             if (Directory.Exists(root))
                 Directory.Delete(root, true);
         }
+    }
+
+    private static void TestBusMessageRoundTrip()
+    {
+        var message = new BusMessage
+        {
+            UniqueId = "8b7d4a1e-52f0-4e3a-9a2f-3f6f1c0d9e11",
+            SourceSystem = "Ansel",
+            SourceModule = "NvCameraControl",
+            Domain = "domain-x",
+            Joined = true,
+            TargetSystem = "Ansel",
+            TargetModule = "NvCamera",
+            SourceSession = "1",
+            SourceUsername = "DEVICE\\Ty",
+            ReferenceUniqueId = "ref-42",
+            SourcePid = 4242,
+            TargetSession = "1",
+            TargetUsername = "DEVICE\\Ty",
+            Generic = new BusGeneric { Type = 7, Data = new byte[] { 0x08, 0x96, 0x01, 0x00, 0xFF } },
+            Status = new BusStatus { Code = BusStatus.Completed },
+            ProtocolVersion = 3,
+            SourceIsElevated = false,
+        };
+        message.Peers.Add(new BusPeer
+        {
+            System = "Ansel",
+            Module = "NvCamera",
+            Session = "1",
+            Username = "DEVICE\\Ty",
+            Pid = 99,
+            IsElevated = false,
+        });
+        message.Peers.Add(new BusPeer { System = "CrimsonNative", Module = "MessageBusRouter-IGO" });
+
+        byte[] wire = message.Encode();
+        BusMessage back = BusMessage.Decode(wire);
+
+        Equal(message.UniqueId, back.UniqueId, "uniqueid");
+        Equal(message.SourceSystem, back.SourceSystem, "source_system");
+        Equal(message.SourceModule, back.SourceModule, "source_module");
+        Equal(message.Domain, back.Domain, "domain");
+        Equal(message.Joined, back.Joined, "joined");
+        Equal(message.TargetSystem, back.TargetSystem, "target_system");
+        Equal(message.TargetModule, back.TargetModule, "target_module");
+        Equal(message.SourceSession, back.SourceSession, "source_session");
+        Equal(message.SourceUsername, back.SourceUsername, "source_username");
+        Equal(message.ReferenceUniqueId, back.ReferenceUniqueId, "reference_uniqueid");
+        Equal(message.SourcePid, back.SourcePid, "source_pid");
+        Equal(message.TargetSession, back.TargetSession, "target_session");
+        Equal(message.TargetUsername, back.TargetUsername, "target_username");
+        Equal(2, back.Peers.Count, "peer count");
+        Equal("NvCamera", back.Peers[0].Module, "peer module");
+        Equal(99u, back.Peers[0].Pid, "peer pid");
+        Equal(false, back.Peers[0].IsElevated, "peer elevated");
+        Equal("MessageBusRouter-IGO", back.Peers[1].Module, "peer 2 module");
+        Equal((uint?)null, back.Peers[1].Pid, "peer 2 pid absent");
+        Equal((uint?)7, back.Generic!.Type, "generic type");
+        SeqEqual(new byte[] { 0x08, 0x96, 0x01, 0x00, 0xFF }, back.Generic.Data!, "generic data");
+        Equal(BusStatus.Completed, back.Status!.Code, "status code");
+        Equal((uint?)3, back.ProtocolVersion, "protocol_version");
+        Equal(false, back.SourceIsElevated, "source_is_elevated");
+        SeqEqual(wire, back.Encode(), "wire round-trip stability");
+    }
+
+    private static void TestBusMessageRequiredFields()
+    {
+        static BusMessage Valid() => new()
+        {
+            UniqueId = "id-1",
+            SourceSystem = "Nvoc",
+            SourceModule = "Probe",
+        };
+
+        True(Valid().Encode().Length > 0, "valid message encodes");
+
+        var noId = Valid();
+        noId.UniqueId = "";
+        Throws<InvalidOperationException>(() => noId.Encode(), "missing uniqueid rejected");
+
+        var noSystem = Valid();
+        noSystem.SourceSystem = "";
+        Throws<InvalidOperationException>(() => noSystem.Encode(), "missing source_system rejected");
+
+        var noModule = Valid();
+        noModule.SourceModule = "";
+        Throws<InvalidOperationException>(() => noModule.Encode(), "missing source_module rejected");
+
+        // Optional fields default to absent, not empty.
+        BusMessage minimal = BusMessage.Decode(Valid().Encode());
+        Equal("id-1", minimal.UniqueId, "minimal uniqueid");
+        True(minimal.TargetSystem is null && minimal.TargetModule is null, "targets absent");
+        True(minimal.Generic is null && minimal.Status is null, "submessages absent");
+        True(minimal.Joined is null && minimal.SourcePid is null, "optionals absent");
+        SeqEqual(new byte[] { 0x0A, 0x04, (byte)'i', (byte)'d', (byte)'-', (byte)'1' },
+            new[] { minimal.Encode()[0], minimal.Encode()[1], minimal.Encode()[2], minimal.Encode()[3],
+                    minimal.Encode()[4], minimal.Encode()[5] },
+            "first field is uniqueid length-delimited");
+    }
+
+    private static void TestBusMessageUnknownFields()
+    {
+        // Hand-built wire: uniqueid/source fields plus unknown fields of wire types
+        // 0 (99), 2 (100), 1 (101) and 5 (102) that the decoder must skip.
+        var raw = new List<byte>();
+        raw.AddRange(new byte[] { 0x0A, 0x02, (byte)'i', (byte)'d' });          // 1: "id"
+        raw.AddRange(new byte[] { 0x12, 0x03, (byte)'s', (byte)'y', (byte)'s' }); // 2: "sys"
+        raw.AddRange(new byte[] { 0x1A, 0x03, (byte)'m', (byte)'o', (byte)'d' }); // 3: "mod"
+        raw.AddRange(new byte[] { 0x98, 0x06, 0x96, 0x01 });                    // 99: varint 150
+        raw.AddRange(new byte[] { 0xA2, 0x06, 0x03, (byte)'a', (byte)'b', (byte)'c' }); // 100: bytes
+        raw.AddRange(new byte[] { 0xA9, 0x06, 1, 2, 3, 4, 5, 6, 7, 8 });        // 101: fixed64
+        raw.AddRange(new byte[] { 0xB5, 0x06, 9, 10, 11, 12 });                 // 102: fixed32
+        raw.AddRange(new byte[] { 0x28, 0x01 });                                 // 5: joined = true
+        raw.AddRange(new byte[] { 0xA2, 0x01, 0x05, 0x08, 0x05, 0x12, 0x01, 0x2A }); // 20: generic{type=5,data="*"}
+
+        BusMessage decoded = BusMessage.Decode(raw.ToArray());
+        Equal("id", decoded.UniqueId, "unknown-skip uniqueid");
+        Equal("sys", decoded.SourceSystem, "unknown-skip source system");
+        Equal("mod", decoded.SourceModule, "unknown-skip source module");
+        Equal(true, decoded.Joined, "joined after unknown fields");
+        Equal((uint?)5, decoded.Generic!.Type, "generic type after unknown fields");
+        SeqEqual(new byte[] { 0x2A }, decoded.Generic.Data!, "generic data");
+
+        // Unknown fields are dropped on re-encode; known fields survive.
+        BusMessage again = BusMessage.Decode(decoded.Encode());
+        Equal("id", again.UniqueId, "re-encoded uniqueid");
+        Equal(true, again.Joined, "re-encoded joined");
+        Equal(0, again.Peers.Count, "no phantom peers");
+    }
+
+    private static void TestBusMessageMalformed()
+    {
+        // Length-delimited field claims 5 bytes but only 2 remain.
+        Throws<InvalidDataException>(() => BusMessage.Decode(new byte[] { 0x12, 0x05, (byte)'a', (byte)'b' }),
+            "truncated string");
+        // uniqueid (length-delimited) sent with wire type 0.
+        Throws<InvalidDataException>(() => BusMessage.Decode(new byte[] { 0x08, 0x01 }), "wrong wire type");
+        // Varint with continuation bit set and no terminator.
+        Throws<InvalidDataException>(() => BusMessage.Decode(new byte[] { 0x28, 0x80 }), "truncated varint");
+        // Invalid wire type 3 (start group) on an unknown field.
+        Throws<InvalidDataException>(() => BusMessage.Decode(new byte[] { 0x0B }), "unsupported wire type");
+        // Truncated nested submessage.
+        Throws<InvalidDataException>(() => BusMessage.Decode(new byte[] { 0xA2, 0x01, 0x02, 0x08 }), "truncated submessage");
     }
 
     private static void Equal<T>(T expected, T actual, string label)
