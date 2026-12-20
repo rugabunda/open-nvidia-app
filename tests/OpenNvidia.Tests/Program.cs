@@ -1,3 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using OpenNvidia.Core.Hdr;
 using OpenNvidia.Core.Programs;
 using OpenNvidia.Core.Safety;
@@ -38,6 +42,14 @@ internal static class Program
         Run("curated settings", TestCuratedSettings);
         Run("setting labels", TestSettingLabels);
         Run("leveldb log", TestLevelDbLog);
+        Run("classic filter catalog", TestClassicFilterCatalog);
+        Run("classic preset slots", TestClassicPresetSlots);
+        Run("classic preset add remove", TestClassicPresetAddRemove);
+        Run("classic preset reorder", TestClassicPresetReorder);
+        Run("classic preset sliders", TestClassicPresetSliders);
+        Run("classic preset booleans", TestClassicPresetBooleans);
+        Run("classic preset roundtrip", TestClassicPresetRoundTrip);
+        Run("filter store io", TestFilterStoreIo);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -484,6 +496,934 @@ internal static class Program
         }
     }
 
+    private const string TestExe = @"C:\Games\Example\Example.exe";
+    private const string TestShaderDir = @"C:\Windows\system32\DriverStore\FileRepository\nvmdi.inf_amd64_test\NvCamera";
+
+    private static JsonObject SlotNode(int id, string altText) => new()
+    {
+        ["filterStack"] = new JsonObject
+        {
+            ["filters"] = new JsonArray(),
+            ["selectedFilterCount"] = 0,
+            ["upButtonDisabled"] = true,
+            ["downButtonDisabled"] = true,
+        },
+        ["id"] = id,
+        ["altText"] = altText,
+    };
+
+    private static JsonObject SliderControl(
+        int id,
+        string name,
+        double rawMin,
+        double rawMax,
+        double step,
+        double uiMin,
+        double uiMax,
+        double uiStep,
+        double uiValue,
+        double defaultValue,
+        string unit = "%")
+    {
+        double raw = (rawMax - rawMin) * (uiValue - uiMin) / (uiMax - uiMin) + rawMin;
+        return new JsonObject
+        {
+            ["controlType"] = "slider",
+            ["displayName"] = name,
+            ["currentValueArray"] = new JsonArray(raw),
+            ["id"] = id,
+            ["dataType"] = "float",
+            ["dimension"] = 0,
+            ["measureUnit"] = unit,
+            ["minValue"] = rawMin,
+            ["maxValue"] = rawMax,
+            ["stepSize"] = step,
+            ["currentValue"] = raw,
+            ["uiMinValue"] = uiMin,
+            ["uiMaxValue"] = uiMax,
+            ["uiStepSize"] = uiStep,
+            ["currentUIValue"] = uiValue,
+            ["defaultValue"] = defaultValue,
+        };
+    }
+
+    /// <summary>Synthetic preset document: slot 0 (None) and slot 3 (Details) only, plus unknown fields.</summary>
+    private static JsonObject NewPresetDocument()
+    {
+        var details = new JsonObject
+        {
+            ["id"] = TestShaderDir + @"\Details.fx",
+            ["name"] = "Details",
+            ["isSelected"] = true,
+            ["stackIdx"] = 0,
+            ["controls"] = new JsonArray(
+                SliderControl(0, "Sharpen", 0, 1, 0.01, 0, 100, 1, 10, 50),
+                SliderControl(1, "Clarity", -1, 1, 0.02, -100, 100, 2, 10, 70)),
+            ["isPPEFilter"] = false,
+            ["isExpanded"] = true,
+            ["errorCodes"] = new JsonArray(),
+            ["isVisible"] = false,
+        };
+
+        JsonObject slot0 = SlotNode(0, "settings.None");
+        JsonObject slot3 = SlotNode(3, "3");
+        slot3["customSlotField"] = "keep";
+        var stack3 = slot3["filterStack"]!.AsObject();
+        stack3["customStackField"] = 7;
+        stack3["filters"]!.AsArray().Add(details);
+
+        var mods = new JsonObject
+        {
+            ["lastSlotIdx"] = 3,
+            ["slots"] = new JsonArray(slot0, slot3),
+        };
+        var ansel = new JsonObject
+        {
+            ["lastSlotIdx"] = 1,
+            ["slots"] = new JsonArray(),
+        };
+        var game = new JsonObject
+        {
+            ["anselSlotsInfo"] = ansel,
+            ["modsSlotsInfo"] = mods,
+        };
+        return new JsonObject
+        {
+            ["filterPresets"] = new JsonObject { [TestExe] = game },
+            ["futureTopLevel"] = new JsonObject { ["nested"] = new JsonArray(1, 2, 3) },
+        };
+    }
+
+    private static JsonObject TestSlot(JsonObject document, int slotId)
+    {
+        var game = ClassicFilterPresets.FindGame(document, TestExe)!;
+        var mods = ClassicFilterPresets.GetSlotGroup(game, SlotGroupKind.GameFilters)!;
+        ClassicFilterPresets.EnsureSlots(mods, SlotGroupKind.GameFilters);
+        return ClassicFilterPresets.GetSlot(mods, slotId)!;
+    }
+
+    private static JsonObject TestControl(JsonObject document, int slotId, string shader, int controlId)
+    {
+        var game = ClassicFilterPresets.FindGame(document, TestExe)!;
+        var mods = ClassicFilterPresets.GetSlotGroup(game, SlotGroupKind.GameFilters)!;
+        var slot = ClassicFilterPresets.GetSlot(mods, slotId)!;
+        return ClassicFilterPresets.FindControl(slot, shader, controlId)!;
+    }
+
+    private static JsonObject ProbeSlot()
+    {
+        var probe = new JsonObject
+        {
+            ["id"] = TestShaderDir + @"\Probe.fx",
+            ["name"] = "Probe",
+            ["isSelected"] = true,
+            ["stackIdx"] = 0,
+            ["controls"] = new JsonArray(SliderControl(0, "probe", 0, 5, 0.01, -50, 250, 7, 0, 0)),
+            ["isPPEFilter"] = false,
+            ["isExpanded"] = true,
+            ["errorCodes"] = new JsonArray(),
+            ["isVisible"] = false,
+        };
+        JsonObject slot = SlotNode(1, "1");
+        slot["filterStack"]!.AsObject()["filters"]!.AsArray().Add(probe);
+        return slot;
+    }
+
+    private static JsonObject FlagSlot()
+    {
+        var flag = new JsonObject
+        {
+            ["controlType"] = "boolean",
+            ["displayName"] = "Flag",
+            ["id"] = 0,
+            ["dataType"] = "bool",
+            ["currentValue"] = false,
+        };
+        var filter = new JsonObject
+        {
+            ["id"] = TestShaderDir + @"\Flag.fx",
+            ["name"] = "Flag",
+            ["isSelected"] = true,
+            ["stackIdx"] = 0,
+            ["controls"] = new JsonArray(flag),
+        };
+        JsonObject slot = SlotNode(1, "1");
+        slot["filterStack"]!.AsObject()["filters"]!.AsArray().Add(filter);
+        return slot;
+    }
+
+    private static string[] Shaders(JsonObject slot) =>
+        [.. ClassicFilterPresets.GetFilters(slot).Select(filter => Path.GetFileName(filter["id"]!.GetValue<string>()))];
+
+    private static void TestClassicFilterCatalog()
+    {
+        Equal(18, ClassicFilterCatalog.FilterCount, "filter count constant");
+        Equal(18, ClassicFilterCatalog.All.Count, "filter count");
+        Equal(73, ClassicFilterCatalog.ControlCount, "control count constant");
+        Equal(73, ClassicFilterCatalog.All.Sum(filter => filter.Controls.Count), "control total");
+        Equal(18, ClassicFilterCatalog.MaxFiltersPerStack, "stack cap");
+        Equal(18, ClassicFilters.All.Count, "existing identity list count");
+
+        var expectedControlCounts = new Dictionary<string, int>
+        {
+            ["Adjustments.fx"] = 5,
+            ["BeautifyDOF.fx"] = 4,
+            ["BlacknWhite.fx"] = 5,
+            ["Color.fx"] = 4,
+            ["Colorblind.fx"] = 3,
+            ["DOF.fx"] = 6,
+            ["Details.fx"] = 4,
+            ["Letterbox.fx"] = 2,
+            ["NightMode.fx"] = 1,
+            ["NvNewSharpen.fx"] = 2,
+            ["NvTiltShift.fx"] = 3,
+            ["NvVignette.fx"] = 1,
+            ["OldFilm.fx"] = 6,
+            ["Painterly.fx"] = 4,
+            ["Sharpen.fx"] = 2,
+            ["SpecialFX.fx"] = 4,
+            ["Splitscreen.fx"] = 7,
+            ["Watercolor.fx"] = 10,
+        };
+        Equal(18, expectedControlCounts.Count, "expected table complete");
+
+        int booleans = 0;
+        int ints = 0;
+        foreach (ClassicFilterDefinition filter in ClassicFilterCatalog.All)
+        {
+            True(expectedControlCounts.TryGetValue(filter.Shader, out int expectedCount), $"{filter.Shader} known");
+            Equal(expectedCount, filter.Controls.Count, $"{filter.Shader} control count");
+            True(filter.Controls.Select(control => control.Id).SequenceEqual(Enumerable.Range(0, expectedCount)),
+                $"{filter.Shader} ids contiguous from 0");
+            Equal(filter.Shader, Path.GetFileName(filter.Shader), $"{filter.Shader} is a basename");
+            True(!string.IsNullOrWhiteSpace(filter.DisplayName), $"{filter.Shader} display name");
+
+            foreach (ClassicFilterControl control in filter.Controls)
+            {
+                True(!string.IsNullOrWhiteSpace(control.DisplayName), $"{filter.Shader} {control.Id} label");
+                Equal(0, control.Dimension, $"{filter.Shader} {control.Id} dimension");
+                if (control.IsBoolean)
+                {
+                    booleans++;
+                    Equal(FilterControlType.Boolean, control.ControlType, $"{filter.Shader} {control.Id} controlType");
+                    Equal(FilterDataType.Bool, control.DataType, $"{filter.Shader} {control.Id} dataType");
+                    True(control.MinValue is null && control.MaxValue is null && control.StepSize is null &&
+                         control.UiMinValue is null && control.UiMaxValue is null && control.UiStepSize is null &&
+                         control.DefaultValue is null, $"{filter.Shader} {control.Id} boolean has no numeric metadata");
+                    True(control.InitialBoolValue is not null, $"{filter.Shader} {control.Id} initial boolean recorded");
+                }
+                else
+                {
+                    True(control.ControlType == FilterControlType.Slider, $"{filter.Shader} {control.Id} slider type");
+                    True(control.MinValue is not null && control.MaxValue is not null && control.StepSize is not null &&
+                         control.UiMinValue is not null && control.UiMaxValue is not null && control.UiStepSize is not null &&
+                         control.DefaultValue is not null, $"{filter.Shader} {control.Id} numeric metadata complete");
+                    True(control.MaxValue > control.MinValue, $"{filter.Shader} {control.Id} raw bounds ordered");
+                    True(control.UiMaxValue > control.UiMinValue, $"{filter.Shader} {control.Id} ui bounds ordered");
+                    True(control.StepSize > 0 && control.UiStepSize > 0, $"{filter.Shader} {control.Id} steps positive");
+                    True(control.DefaultValue >= control.UiMinValue && control.DefaultValue <= control.UiMaxValue,
+                        $"{filter.Shader} {control.Id} default in range");
+                    True(control.InitialBoolValue is null, $"{filter.Shader} {control.Id} slider has no initial bool");
+                    if (control.DataType == FilterDataType.Int)
+                    {
+                        ints++;
+                        True(control.MinValue == control.UiMinValue && control.MaxValue == control.UiMaxValue &&
+                             control.StepSize == 1 && control.UiStepSize == 1,
+                            $"{filter.Shader} {control.Id} int is identity-mapped");
+                        Equal(string.Empty, control.MeasureUnit, $"{filter.Shader} {control.Id} int unit");
+                    }
+                    else
+                    {
+                        Equal(FilterDataType.Float, control.DataType, $"{filter.Shader} {control.Id} slider dataType");
+                    }
+                }
+
+                Same(control, filter.FindControl(control.Id), $"{filter.Shader} FindControl {control.Id}");
+            }
+
+            True(filter.FindControl(expectedCount) is null, $"{filter.Shader} unknown control id");
+        }
+
+        Equal(9, booleans, "boolean control count");
+        Equal(5, ints, "int control count");
+
+        int index = 0;
+        foreach (ClassicFilters.Info info in ClassicFilters.All)
+        {
+            Equal(info.Shader, ClassicFilterCatalog.All[index].Shader, $"identity order {index}");
+            Equal(info.DisplayName, ClassicFilterCatalog.All[index].DisplayName, $"identity name {index}");
+            index++;
+        }
+
+        var exposure = ClassicFilterCatalog.Get("Adjustments.fx").FindControl(0)!;
+        Equal("Exposure", exposure.DisplayName, "exposure label");
+        Equal(-1.0, exposure.MinValue!.Value, "exposure raw min");
+        Equal(1.0, exposure.MaxValue!.Value, "exposure raw max");
+        Equal(0.02, exposure.StepSize!.Value, "exposure raw step");
+        Equal(-100.0, exposure.UiMinValue!.Value, "exposure ui min");
+        Equal(100.0, exposure.UiMaxValue!.Value, "exposure ui max");
+        Equal(2.0, exposure.UiStepSize!.Value, "exposure ui step");
+        Equal(10.0, exposure.DefaultValue!.Value, "exposure default");
+        Equal(-10.0, ClassicFilterCatalog.Get("Adjustments.fx").FindControl(3)!.DefaultValue!.Value, "shadows default");
+
+        var speed = ClassicFilterCatalog.Get("BeautifyDOF.fx").FindControl(0)!;
+        Equal(0.05, speed.MinValue!.Value, "auto dof speed raw min");
+        Equal(1.0, speed.MaxValue!.Value, "auto dof speed raw max");
+        Equal(5.0, speed.UiMinValue!.Value, "auto dof speed ui min");
+        Equal(100.0, speed.UiMaxValue!.Value, "auto dof speed ui max");
+        True(ClassicFilterCatalog.Get("BeautifyDOF.fx").FindControl(2)!.InitialBoolValue == true, "auto dof invert z initial");
+        True(ClassicFilterCatalog.Get("BeautifyDOF.fx").FindControl(3)!.InitialBoolValue == false, "auto dof invert y initial");
+
+        Equal(70.0, ClassicFilterCatalog.Get("Details.fx").FindControl(1)!.DefaultValue!.Value, "clarity default");
+        Equal("HDRToning", ClassicFilterCatalog.Get("Details.fx").FindControl(2)!.DisplayName, "hdr toning label");
+
+        var horizontal = ClassicFilterCatalog.Get("Letterbox.fx").FindControl(0)!;
+        Equal(FilterDataType.Int, horizontal.DataType, "letterbox int");
+        Equal(21.0, horizontal.DefaultValue!.Value, "letterbox horizontal default");
+        Equal(9.0, ClassicFilterCatalog.Get("Letterbox.fx").FindControl(1)!.DefaultValue!.Value, "letterbox vertical default");
+
+        var iteration = ClassicFilterCatalog.Get("Painterly.fx").FindControl(0)!;
+        Equal(FilterDataType.Int, iteration.DataType, "painterly iterations int");
+        Equal(8.0, iteration.MaxValue!.Value, "painterly iterations max");
+        Equal(4.0, ClassicFilterCatalog.Get("Painterly.fx").FindControl(1)!.MinValue!.Value, "painterly sample directions min");
+
+        var rotation = ClassicFilterCatalog.Get(@"C:\Windows\system32\DriverStore\FileRepository\nvmdi.inf_amd64_x\NvCamera\Splitscreen.fx").FindControl(2)!;
+        Equal("Rotation", rotation.DisplayName, "rotation label");
+        Equal(1.01, rotation.StepSize!.Value, "rotation raw step");
+        Equal(-180.0, rotation.UiMinValue!.Value, "rotation ui min");
+        Equal("°", rotation.MeasureUnit, "rotation unit");
+        True(ClassicFilterCatalog.Get("Splitscreen.fx").FindControl(0)!.IsBoolean, "split and compare boolean");
+        True(ClassicFilterCatalog.Get("Splitscreen.fx").FindControl(5)!.IsBoolean, "gradient fade boolean");
+        Equal(100.0, ClassicFilterCatalog.Get("Splitscreen.fx").FindControl(6)!.DefaultValue!.Value, "zoom default");
+
+        var tiltAxis = ClassicFilterCatalog.Get("NvTiltShift.fx").FindControl(0)!;
+        Equal(180.0, tiltAxis.UiMaxValue!.Value, "tilt axis ui max");
+        Equal(0.3, ClassicFilterCatalog.Get("NvTiltShift.fx").FindControl(1)!.StepSize!.Value, "blur size raw step");
+
+        Equal("#", ClassicFilterCatalog.Get("Color.fx").FindControl(2)!.MeasureUnit, "temperature unit");
+        Equal(100.0, ClassicFilterCatalog.Get("OldFilm.fx").FindControl(4)!.DefaultValue!.Value, "old film filter strength default");
+        Equal(100.0, ClassicFilterCatalog.Get("Colorblind.fx").FindControl(1)!.DefaultValue!.Value, "deuteranopia default");
+        Equal(30.0, ClassicFilterCatalog.Get("NightMode.fx").FindControl(0)!.DefaultValue!.Value, "night mode default");
+        Equal(10, ClassicFilterCatalog.Get("Watercolor.fx").Controls.Count, "watercolor count");
+
+        Same(ClassicFilterCatalog.Get("Details.fx"), ClassicFilterCatalog.Find("details.FX"), "case-insensitive lookup");
+        Same(ClassicFilterCatalog.Get("Details.fx"), ClassicFilterCatalog.Find(@"C:\x\NvCamera\Details.fx"), "path lookup");
+        True(ClassicFilterCatalog.Find("Nope.fx") is null, "unknown lookup");
+        True(ClassicFilterCatalog.Find("  ") is null, "blank lookup");
+        Throws<ClassicFilterException>(() => ClassicFilterCatalog.Get("Nope.fx"), "unknown get throws");
+    }
+
+    private static void TestClassicPresetSlots()
+    {
+        JsonObject doc = NewPresetDocument();
+        SeqEqual(new[] { TestExe }, ClassicFilterPresets.GameExePaths(doc), "game keys");
+
+        var game = ClassicFilterPresets.FindGame(doc, TestExe);
+        True(game is not null, "exact game lookup");
+        Same(game!, ClassicFilterPresets.FindGameByPath(doc, @"c:/games/example/EXAMPLE.exe"), "normalised path lookup");
+        Same(game!, ClassicFilterPresets.FindGameByExecutable(doc, "example.EXE"), "executable lookup");
+        True(ClassicFilterPresets.FindGame(doc, @"C:\Games\Nope\Nope.exe") is null, "missing exact game");
+        True(ClassicFilterPresets.FindGameByExecutable(doc, "Other.exe") is null, "missing executable");
+
+        var mods = ClassicFilterPresets.GetSlotGroup(game!, SlotGroupKind.GameFilters)!;
+        Equal(4, ClassicFilterPresets.SlotCountFor(SlotGroupKind.GameFilters), "mods slot count constant");
+        Equal(2, ClassicFilterPresets.SlotCountFor(SlotGroupKind.Ansel), "ansel slot count constant");
+        Equal("modsSlotsInfo", ClassicFilterPresets.GroupProperty(SlotGroupKind.GameFilters), "mods property");
+        Equal("anselSlotsInfo", ClassicFilterPresets.GroupProperty(SlotGroupKind.Ansel), "ansel property");
+
+        Equal(3, ClassicFilterPresets.GetSelectedSlotId(mods), "lastSlotIdx is selected slot");
+        Equal(3, ClassicFilterPresets.GetSlotId(ClassicFilterPresets.GetSelectedSlot(mods)!), "selected slot object");
+        Equal(2, ClassicFilterPresets.GetSlots(mods).Count, "fixture holds slots 0 and 3 only");
+        True(ClassicFilterPresets.GetSlot(mods, 1) is null, "missing slot is null");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.GetSlotId(new JsonObject()), "slot without id");
+
+        ClassicFilterPresets.EnsureSlots(mods, SlotGroupKind.GameFilters);
+        var slots = ClassicFilterPresets.GetSlots(mods);
+        Equal(4, slots.Count, "mods slots materialised");
+        SeqEqual(new[] { 0, 1, 2, 3 }, slots.Select(ClassicFilterPresets.GetSlotId), "slot ids 0..3");
+        Equal("settings.None", slots[0]["altText"]!.GetValue<string>(), "none label");
+        Equal("1", slots[1]["altText"]!.GetValue<string>(), "slot 1 label");
+        Equal("2", slots[2]["altText"]!.GetValue<string>(), "slot 2 label");
+        Equal("keep", slots[3]["customSlotField"]!.GetValue<string>(), "existing unknown slot field preserved");
+        Equal(1, ClassicFilterPresets.GetFilters(slots[3]).Count, "existing slot filters preserved");
+        Equal(0, ClassicFilterPresets.GetFilters(slots[1]).Count, "new slot empty");
+        var slot1Stack = slots[1]["filterStack"]!.AsObject();
+        True(slot1Stack["filters"] is JsonArray, "new slot stack shape");
+        Equal(0, slot1Stack["selectedFilterCount"]!.GetValue<int>(), "new slot selected count");
+        True(slot1Stack["upButtonDisabled"]!.GetValue<bool>(), "new slot up disabled");
+
+        string before = ClassicFilterPresets.Serialize(doc);
+        ClassicFilterPresets.EnsureSlots(mods, SlotGroupKind.GameFilters);
+        Equal(before, ClassicFilterPresets.Serialize(doc), "EnsureSlots idempotent");
+
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.AddFilter(slots[0], "NvVignette.fx", TestShaderDir), "slot 0 cannot take filters");
+        Equal(0, ClassicFilterPresets.GetSlotId(slots[0]), "slot 0 id");
+
+        ClassicFilterPresets.SetSelectedSlot(mods, 0, SlotGroupKind.GameFilters);
+        Equal(0, ClassicFilterPresets.GetSelectedSlotId(mods), "None selected");
+        True(ClassicFilterPresets.GetSelectedSlot(mods) is null, "None selected maps to null");
+        ClassicFilterPresets.SetSelectedSlot(mods, 2);
+        Equal(2, ClassicFilterPresets.GetSelectedSlotId(mods), "slot 2 selected");
+        Equal(2, ClassicFilterPresets.GetSlotId(ClassicFilterPresets.GetSelectedSlot(mods)!), "slot 2 object");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSelectedSlot(mods, 4), "slot id out of range");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSelectedSlot(mods, -1), "negative slot id");
+
+        var ansel = ClassicFilterPresets.EnsureSlotGroup(game!, SlotGroupKind.Ansel);
+        Equal(2, ClassicFilterPresets.GetSlots(ansel).Count, "ansel slots materialised");
+        SeqEqual(new[] { 0, 1 }, ClassicFilterPresets.GetSlots(ansel).Select(ClassicFilterPresets.GetSlotId), "ansel slot ids 0,1");
+        Equal(1, ClassicFilterPresets.GetSelectedSlotId(ansel), "ansel selection 1");
+        ClassicFilterPresets.SetSelectedSlot(ansel, 1, SlotGroupKind.Ansel);
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSelectedSlot(ansel, 0, SlotGroupKind.Ansel), "ansel pins selection to 1");
+        Same(ansel, ClassicFilterPresets.GetSlotGroup(game!, SlotGroupKind.Ansel), "group lookup");
+
+        var fresh = ClassicFilterPresets.EnsureGame(doc, @"C:\Games\New\new.exe");
+        Same(fresh, ClassicFilterPresets.EnsureGame(doc, @"C:\Games\New\new.exe"), "EnsureGame idempotent");
+        var freshMods = ClassicFilterPresets.EnsureSlotGroup(fresh, SlotGroupKind.GameFilters);
+        Equal(4, ClassicFilterPresets.GetSlots(freshMods).Count, "fresh group gets 4 slots");
+        Equal(1, ClassicFilterPresets.GetSelectedSlotId(freshMods), "fresh group selects slot 1");
+    }
+
+    private static void TestClassicPresetAddRemove()
+    {
+        JsonObject doc = NewPresetDocument();
+        var game = ClassicFilterPresets.FindGame(doc, TestExe)!;
+        var mods = ClassicFilterPresets.GetSlotGroup(game, SlotGroupKind.GameFilters)!;
+        ClassicFilterPresets.EnsureSlots(mods, SlotGroupKind.GameFilters);
+        var slot1 = ClassicFilterPresets.GetSlot(mods, 1)!;
+        var slot2 = ClassicFilterPresets.GetSlot(mods, 2)!;
+        var slot3 = ClassicFilterPresets.GetSlot(mods, 3)!;
+
+        Equal(1, ClassicFilterPresets.GetFilters(slot3).Count, "fixture has Details in slot 3");
+        True(ClassicFilterPresets.FindFilter(slot3, "Details.fx") is not null, "find existing filter");
+        True(ClassicFilterPresets.FindFilter(slot3, "Nope.fx") is null, "find missing filter");
+
+        JsonObject color = ClassicFilterPresets.AddFilter(slot3, "Color.fx");
+        Equal(TestShaderDir + @"\Color.fx", color["id"]!.GetValue<string>(), "inherits slot DriverStore directory");
+        Equal("Color", color["name"]!.GetValue<string>(), "display name stamped");
+        Equal(1, color["stackIdx"]!.GetValue<int>(), "appended stack index");
+        Equal(4, color["controls"]!.AsArray().Count, "Color has 4 controls");
+        True(color["isSelected"]!.GetValue<bool>(), "new filter selected");
+        True(!color["isExpanded"]!.GetValue<bool>(), "new filter collapsed");
+        True(!color["isPPEFilter"]!.GetValue<bool>(), "not a PPE filter");
+        Equal(0, color["errorCodes"]!.AsArray().Count, "no error codes");
+        True(!color["isVisible"]!.GetValue<bool>(), "isVisible false");
+
+        var tintColor = color["controls"]!.AsArray().OfType<JsonObject>().First(c => c["id"]!.GetValue<int>() == 0);
+        Equal("TintColor", tintColor["displayName"]!.GetValue<string>(), "tint color label");
+        Equal("slider", tintColor["controlType"]!.GetValue<string>(), "tint color controlType");
+        Equal("float", tintColor["dataType"]!.GetValue<string>(), "tint color dataType");
+        Equal(0.2, tintColor["currentValue"]!.GetValue<double>(), "tint color default raw");
+        Equal(20.0, tintColor["currentUIValue"]!.GetValue<double>(), "tint color default ui");
+        Equal(20.0, tintColor["defaultValue"]!.GetValue<double>(), "tint color recorded default");
+        Equal(0.2, tintColor["currentValueArray"]![0]!.GetValue<double>(), "tint color array default");
+
+        var stack3 = slot3["filterStack"]!.AsObject();
+        Equal(2, stack3["selectedFilterCount"]!.GetValue<int>(), "selectedFilterCount updated");
+        Equal(false, stack3["upButtonDisabled"]!.GetValue<bool>(), "up enabled with two filters");
+        Equal(false, stack3["downButtonDisabled"]!.GetValue<bool>(), "down enabled with two filters");
+        Equal("keep", slot3["customSlotField"]!.GetValue<string>(), "slot unknown field kept");
+        Equal(7, stack3["customStackField"]!.GetValue<int>(), "stack unknown field kept");
+
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.AddFilter(slot3, "color.FX"), "duplicate shader");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.AddFilter(slot3, TestShaderDir + @"\Color.fx", TestShaderDir), "duplicate by path");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.AddFilter(slot3, "Nope.fx", TestShaderDir), "unknown shader");
+        Equal(2, ClassicFilterPresets.GetFilters(slot3).Count, "rejected adds changed nothing");
+
+        JsonObject vignette = ClassicFilterPresets.AddFilter(slot1, "NvVignette.fx", document: doc);
+        Equal(TestShaderDir + @"\NvVignette.fx", vignette["id"]!.GetValue<string>(), "inherits document DriverStore directory");
+        var stack1 = slot1["filterStack"]!.AsObject();
+        Equal(1, stack1["selectedFilterCount"]!.GetValue<int>(), "slot 1 count");
+        Equal(true, stack1["upButtonDisabled"]!.GetValue<bool>(), "single filter disables up");
+        Equal(true, stack1["downButtonDisabled"]!.GetValue<bool>(), "single filter disables down");
+        Equal(1, vignette["controls"]!.AsArray().Count, "Vignette has 1 control");
+        Equal("Intensity", vignette["controls"]!.AsArray()[0]!["displayName"]!.GetValue<string>(), "vignette control label");
+
+        JsonObject sharpen = ClassicFilterPresets.AddFilter(slot2, "Sharpen.fx", @"D:\Other\NvCamera");
+        Equal(@"D:\Other\NvCamera\Sharpen.fx", sharpen["id"]!.GetValue<string>(), "explicit directory base");
+        JsonObject details = ClassicFilterPresets.AddFilter(slot2, "Details.fx", @"E:\Template\NvCamera\OldFilm.fx");
+        Equal(@"E:\Template\NvCamera\Details.fx", details["id"]!.GetValue<string>(), "template .fx path base");
+        Equal(1, details["stackIdx"]!.GetValue<int>(), "second filter stackIdx 1");
+
+        JsonObject bareDoc = ClassicFilterPresets.Parse(
+            "{\"filterPresets\":{\"C:\\\\g.exe\":{\"modsSlotsInfo\":{\"lastSlotIdx\":1,\"slots\":[{\"id\":1,\"filterStack\":{\"filters\":[]}}]}}}}");
+        var bareSlot = ClassicFilterPresets.GetSlot(
+            ClassicFilterPresets.GetSlotGroup(ClassicFilterPresets.FindGame(bareDoc, @"C:\g.exe")!, SlotGroupKind.GameFilters)!,
+            1)!;
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.AddFilter(bareSlot, "NvVignette.fx"), "no template refuses");
+        True(ClassicFilterPresets.FindShaderDirectory(bareDoc) is null, "bare document has no shader directory");
+        Equal(TestShaderDir, ClassicFilterPresets.FindShaderDirectory(doc), "document template directory");
+        Equal(TestShaderDir, ClassicFilterPresets.FindShaderDirectoryInSlot(slot3), "slot template directory");
+
+        JsonObject removed = ClassicFilterPresets.RemoveFilter(slot3, "Color.fx");
+        Equal("Color.fx", Path.GetFileName(removed["id"]!.GetValue<string>()), "removed node returned");
+        Equal(1, ClassicFilterPresets.GetFilters(slot3).Count, "one filter left");
+        Equal("Details.fx", Path.GetFileName(ClassicFilterPresets.GetFilters(slot3)[0]["id"]!.GetValue<string>()), "remaining filter");
+        Equal(0, ClassicFilterPresets.GetFilters(slot3)[0]["stackIdx"]!.GetValue<int>(), "renumbered to 0");
+        Equal(1, slot3["filterStack"]!.AsObject()["selectedFilterCount"]!.GetValue<int>(), "selected count after remove");
+        Equal(true, slot3["filterStack"]!.AsObject()["upButtonDisabled"]!.GetValue<bool>(), "up disabled again");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.RemoveFilter(slot3, "Color.fx"), "remove missing throws");
+
+        JsonObject allSlot = SlotNode(1, "1");
+        foreach (ClassicFilterDefinition definition in ClassicFilterCatalog.All)
+            ClassicFilterPresets.AddFilter(allSlot, definition.Shader, TestShaderDir);
+        var all = ClassicFilterPresets.GetFilters(allSlot);
+        Equal(18, all.Count, "all 18 filters added");
+        SeqEqual(Enumerable.Range(0, 18), all.Select(filter => filter["stackIdx"]!.GetValue<int>()), "indices 0..17");
+        SeqEqual(ClassicFilterCatalog.All.Select(definition => definition.Shader), Shaders(allSlot), "catalog order kept");
+        Equal(18, allSlot["filterStack"]!.AsObject()["selectedFilterCount"]!.GetValue<int>(), "all selected count");
+
+        JsonObject cappedSlot = SlotNode(1, "1");
+        var capFilters = cappedSlot["filterStack"]!.AsObject()["filters"]!.AsArray();
+        for (int i = 0; i < 18; i++)
+        {
+            capFilters.Add(new JsonObject
+            {
+                ["id"] = TestShaderDir + @"\Unknown" + i + ".fx",
+                ["name"] = "Unknown " + i,
+                ["isSelected"] = false,
+                ["stackIdx"] = i,
+                ["controls"] = new JsonArray(),
+            });
+        }
+
+        ThrowsContaining<ClassicFilterException>(
+            () => ClassicFilterPresets.AddFilter(cappedSlot, "NvVignette.fx", TestShaderDir),
+            "stack cap", "stack cap enforced");
+    }
+
+    private static void TestClassicPresetReorder()
+    {
+        JsonObject doc = NewPresetDocument();
+        var slot = TestSlot(doc, 3);
+        ClassicFilterPresets.AddFilter(slot, "Color.fx");
+        ClassicFilterPresets.AddFilter(slot, "Sharpen.fx");
+        ClassicFilterPresets.AddFilter(slot, "NvVignette.fx");
+
+        SeqEqual(new[] { "Details.fx", "Color.fx", "Sharpen.fx", "NvVignette.fx" }, Shaders(slot), "initial order");
+
+        ClassicFilterPresets.MoveFilter(slot, "NvVignette.fx", 0);
+        SeqEqual(new[] { "NvVignette.fx", "Details.fx", "Color.fx", "Sharpen.fx" }, Shaders(slot), "moved to front");
+        SeqEqual(new[] { 0, 1, 2, 3 }, ClassicFilterPresets.GetFilters(slot).Select(filter => filter["stackIdx"]!.GetValue<int>()), "stackIdx stamped 0..3");
+        SeqEqual(Shaders(slot), ((JsonArray)slot["filterStack"]!.AsObject()["filters"]!).Select(node => Path.GetFileName(node!["id"]!.GetValue<string>())), "array rewritten in stack order");
+
+        ClassicFilterPresets.MoveFilter(slot, "NvVignette.fx", 2);
+        SeqEqual(new[] { "Details.fx", "Color.fx", "NvVignette.fx", "Sharpen.fx" }, Shaders(slot), "moved to middle");
+
+        ClassicFilterPresets.MoveFilter(slot, "Details.fx", 3);
+        SeqEqual(new[] { "Color.fx", "NvVignette.fx", "Sharpen.fx", "Details.fx" }, Shaders(slot), "moved to end");
+        SeqEqual(new[] { 0, 1, 2, 3 }, ClassicFilterPresets.GetFilters(slot).Select(filter => filter["stackIdx"]!.GetValue<int>()), "stackIdx contiguous");
+        True(ClassicFilterPresets.FindControl(slot, "Color.fx", 0) is not null, "control lookup survives reorder");
+
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.MoveFilter(slot, "Color.fx", 4), "target out of range");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.MoveFilter(slot, "Color.fx", -1), "negative target");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.MoveFilter(slot, "Nope.fx", 0), "unknown shader move");
+
+        var filters = slot["filterStack"]!.AsObject()["filters"]!.AsArray();
+        filters[0]!["stackIdx"] = 40;
+        filters[1]!["stackIdx"] = 7;
+        filters[2]!["stackIdx"] = 7;
+        filters[3]!["stackIdx"] = 1;
+        ClassicFilterPresets.NormalizeStack(slot);
+        SeqEqual(new[] { "Details.fx", "NvVignette.fx", "Sharpen.fx", "Color.fx" }, Shaders(slot), "normalised by stackIdx, ties stable");
+        SeqEqual(new[] { 0, 1, 2, 3 }, ClassicFilterPresets.GetFilters(slot).Select(filter => filter["stackIdx"]!.GetValue<int>()), "normalised indices");
+
+        ClassicFilterPresets.ClearSlot(slot);
+        Equal(0, ClassicFilterPresets.GetFilters(slot).Count, "slot cleared");
+        Equal(0, slot["filterStack"]!.AsObject()["selectedFilterCount"]!.GetValue<int>(), "count reset");
+        Equal(true, slot["filterStack"]!.AsObject()["upButtonDisabled"]!.GetValue<bool>(), "empty stack buttons disabled");
+        Equal("keep", slot["customSlotField"]!.GetValue<string>(), "slot fields survive edits");
+    }
+
+    private static void TestClassicPresetSliders()
+    {
+        Near(48, ClassicFilterPresets.SnapSliderValue(50, -50, 250, 7), 1e-9, "snap 50 -> 48");
+        Near(48, ClassicFilterPresets.SnapSliderValue(48, -50, 250, 7), 1e-9, "on-grid value unchanged");
+        Near(-50, ClassicFilterPresets.SnapSliderValue(-9999, -50, 250, 7), 1e-9, "clamped low");
+        Near(244, ClassicFilterPresets.SnapSliderValue(9999, -50, 250, 7), 1e-9, "grid max is last point at or below uiMax");
+        Near(-43, ClassicFilterPresets.SnapSliderValue(-46, -50, 250, 7), 1e-9, "rounds to nearest grid point");
+        Near(250, ClassicFilterPresets.SnapSliderValue(9999, 0, 250, 0), 1e-9, "zero step clamps only");
+        Near(37, ClassicFilterPresets.SnapSliderValue(37, 0, 250, double.NaN), 1e-9, "NaN step clamps only");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SnapSliderValue(double.NaN, 0, 1, 1), "NaN value rejected");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SnapSliderValue(0, 1, 1, 1), "empty range rejected");
+
+        Near(0.3, ClassicFilterPresets.UiToRaw(30, -100, 100, -1, 1), 1e-12, "raw from ui");
+        Near(0.5, ClassicFilterPresets.UiToRaw(50, 0, 100, 0, 1), 1e-12, "raw 0..1");
+        Near(50, ClassicFilterPresets.RawToUi(0.5, 0, 1, 0, 100), 1e-12, "ui from raw");
+        Near(14, ClassicFilterPresets.RawToUi(14, 1, 30, 1, 30), 1e-12, "int identity");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.UiToRaw(1, 0, 0, 0, 1), "zero ui span rejected");
+
+        JsonObject doc = NewPresetDocument();
+        var slot = TestSlot(doc, 3);
+        ClassicFilterPresets.AddFilter(slot, "Adjustments.fx");
+
+        Equal(54.0, ClassicFilterPresets.SetSliderValue(slot, "Adjustments.fx", 0, 53.2), "snapped 53.2 -> 54");
+        JsonObject exposure = ClassicFilterPresets.FindControl(slot, "Adjustments.fx", 0)!;
+        Equal(54.0, exposure["currentUIValue"]!.GetValue<double>(), "currentUIValue written");
+        Near(0.54, exposure["currentValue"]!.GetValue<double>(), 1e-12, "currentValue mapped");
+        Near(0.54, exposure["currentValueArray"]![0]!.GetValue<double>(), 1e-12, "currentValueArray synced");
+        Equal(54.0, ClassicFilterPresets.GetSliderUiValue(exposure), "ui value read back");
+        Equal(10.0, ClassicFilterPresets.GetDefaultUiValue(exposure)!.Value, "default value exposed");
+        Equal(1, exposure["currentValueArray"]!.AsArray().Count, "array length preserved");
+
+        Equal(37.0, ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 0, 37), "sharpen snapped");
+        JsonObject sharpen = ClassicFilterPresets.FindControl(slot, "Details.fx", 0)!;
+        Equal(37.0, sharpen["currentUIValue"]!.GetValue<double>(), "sharpen ui");
+        Near(0.37, sharpen["currentValue"]!.GetValue<double>(), 1e-12, "sharpen raw");
+        Near(0.37, sharpen["currentValueArray"]![0]!.GetValue<double>(), 1e-12, "sharpen array");
+
+        ClassicFilterPresets.AddFilter(slot, "Letterbox.fx");
+        Equal(14.0, ClassicFilterPresets.SetSliderValue(slot, "Letterbox.fx", 0, 14), "int slider accepted");
+        JsonObject horizontal = ClassicFilterPresets.FindControl(slot, "Letterbox.fx", 0)!;
+        Equal("int", horizontal["dataType"]!.GetValue<string>(), "letterbox dataType");
+        Equal(14.0, horizontal["currentValue"]!.GetValue<double>(), "int raw identity");
+        Equal(14.0, horizontal["currentUIValue"]!.GetValue<double>(), "int ui");
+        Equal(14.0, horizontal["currentValueArray"]![0]!.GetValue<double>(), "int array");
+        True(!ClassicFilterPresets.Serialize(doc).Contains("14.0", StringComparison.Ordinal), "integral doubles serialise without .0");
+        Equal(ControlResetResult.Reset, ClassicFilterPresets.ResetControl(slot, "Letterbox.fx", 0), "int reset");
+        Equal(21.0, horizontal["currentUIValue"]!.GetValue<double>(), "letterbox default 21");
+
+        ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 1, 0);
+        Equal(ControlResetResult.Reset, ClassicFilterPresets.ResetControl(slot, "Details.fx", 1), "clarity reset");
+        JsonObject clarity = ClassicFilterPresets.FindControl(slot, "Details.fx", 1)!;
+        Equal(70.0, clarity["currentUIValue"]!.GetValue<double>(), "clarity default ui");
+        Near(0.7, clarity["currentValue"]!.GetValue<double>(), 1e-12, "clarity default raw");
+        Near(0.7, clarity["currentValueArray"]![0]!.GetValue<double>(), 1e-12, "clarity default array");
+
+        JsonObject probeSlot = ProbeSlot();
+        Equal(48.0, ClassicFilterPresets.SetSliderValue(probeSlot, "Probe.fx", 0, 50), "probe snaps 50 -> 48");
+        JsonObject probe = ClassicFilterPresets.FindControl(probeSlot, "Probe.fx", 0)!;
+        Near(5.0 * (48.0 + 50.0) / 300.0, probe["currentValue"]!.GetValue<double>(), 1e-12, "probe normalised");
+        Near(probe["currentValue"]!.GetValue<double>(), probe["currentValueArray"]![0]!.GetValue<double>(), 0.0, "probe array synced");
+        Equal(244.0, ClassicFilterPresets.SetSliderValue(probeSlot, "Probe.fx", 0, 250), "probe max reachable 244");
+        Near(5.0 * (244.0 + 50.0) / 300.0, probe["currentValue"]!.GetValue<double>(), 1e-12, "probe max raw");
+        Equal(ControlResetResult.Reset, ClassicFilterPresets.ResetControl(probeSlot, "Probe.fx", 0), "probe reset");
+        Equal(-1.0, probe["currentUIValue"]!.GetValue<double>(), "probe reset snaps off-grid default 0 to -1");
+        Near(5.0 * 49.0 / 300.0, probe["currentValue"]!.GetValue<double>(), 1e-12, "probe reset raw follows snapped default");
+
+        ClassicFilterPresets.SetSliderValue(probeSlot, "Probe.fx", 0, 48);
+        probe.Remove("defaultValue");
+        Equal(ControlResetResult.NoRecordedDefault, ClassicFilterPresets.ResetControl(probeSlot, "Probe.fx", 0), "missing default is explicit");
+        Equal(48.0, probe["currentUIValue"]!.GetValue<double>(), "value untouched without default");
+        True(ClassicFilterPresets.GetDefaultUiValue(probe) is null, "no default readable");
+
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 0, 101), "above uiMax");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 0, -1), "below uiMin");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 0, double.NaN), "NaN rejected");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 0, double.PositiveInfinity), "infinity rejected");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 99, 10), "unknown control id");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSliderValue(slot, "Nope.fx", 0, 10), "unknown shader");
+        ClassicFilterPresets.AddFilter(slot, "BeautifyDOF.fx");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSliderValue(slot, "BeautifyDOF.fx", 2, 1), "slider setter rejects boolean");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetBooleanValue(slot, "Details.fx", 0, true), "boolean setter rejects slider");
+
+        JsonObject brokenSlot = ProbeSlot();
+        JsonObject broken = ClassicFilterPresets.FindControl(brokenSlot, "Probe.fx", 0)!;
+        broken.Remove("uiStepSize");
+        ThrowsContaining<ClassicFilterException>(
+            () => ClassicFilterPresets.SetSliderValue(brokenSlot, "Probe.fx", 0, 10),
+            "uiStepSize", "missing stored uiStepSize refuses");
+
+        JsonObject noArraySlot = ProbeSlot();
+        JsonObject noArray = ClassicFilterPresets.FindControl(noArraySlot, "Probe.fx", 0)!;
+        noArray.Remove("currentValueArray");
+        ClassicFilterPresets.SetSliderValue(noArraySlot, "Probe.fx", 0, 20);
+        Equal(1, noArray["currentValueArray"]!.AsArray().Count, "missing array created for slider");
+        Near(noArray["currentValue"]!.GetValue<double>(), noArray["currentValueArray"]![0]!.GetValue<double>(), 0.0, "created array synced");
+
+        JsonObject dimSlot = ProbeSlot();
+        JsonObject dimControl = ClassicFilterPresets.FindControl(dimSlot, "Probe.fx", 0)!;
+        dimControl["dimension"] = 1;
+        dimControl["currentValueArray"] = new JsonArray(0.0, 0.0);
+        ClassicFilterPresets.SetSliderValue(dimSlot, "Probe.fx", 0, 48);
+        Near(0.0, dimControl["currentValueArray"]![0]!.GetValue<double>(), 0.0, "other dimension untouched");
+        Near(dimControl["currentValue"]!.GetValue<double>(), dimControl["currentValueArray"]![1]!.GetValue<double>(), 0.0, "dimension slot synced");
+    }
+
+    private static void TestClassicPresetBooleans()
+    {
+        JsonObject doc = NewPresetDocument();
+        var slot = TestSlot(doc, 3);
+        ClassicFilterPresets.AddFilter(slot, "BeautifyDOF.fx");
+
+        JsonObject axis = ClassicFilterPresets.FindControl(slot, "BeautifyDOF.fx", 2)!;
+        True(ClassicFilterPresets.IsBooleanControl(axis), "boolean detected");
+        Equal(JsonValueKind.True, axis["currentValue"]!.GetValueKind(), "initial value from catalog");
+        True(ClassicFilterPresets.GetBooleanValue(axis), "initial true");
+        True(ClassicFilterPresets.GetDefaultUiValue(axis) is null, "boolean has no default");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.GetSliderUiValue(axis), "boolean is not a slider");
+
+        string[] absentFields =
+        [
+            "minValue", "maxValue", "stepSize", "uiMinValue", "uiMaxValue",
+            "uiStepSize", "currentUIValue", "defaultValue",
+        ];
+        foreach (string field in absentFields)
+            True(!axis.ContainsKey(field), $"authored boolean lacks {field}");
+
+        ClassicFilterPresets.SetBooleanValue(slot, "BeautifyDOF.fx", 2, false);
+        Equal(JsonValueKind.False, axis["currentValue"]!.GetValueKind(), "currentValue stays a JSON bool");
+        Equal(JsonValueKind.False, axis["currentValueArray"]![0]!.GetValueKind(), "array synced as JSON bool");
+        True(!ClassicFilterPresets.GetBooleanValue(axis), "value false");
+        foreach (string field in absentFields)
+            True(!axis.ContainsKey(field), $"{field} never written on a boolean");
+
+        True(ClassicFilterPresets.ToggleBoolean(slot, "BeautifyDOF.fx", 2), "toggle to true");
+        True(axis["currentValue"]!.GetValue<bool>(), "toggled true");
+        Equal(JsonValueKind.True, axis["currentValueArray"]![0]!.GetValueKind(), "array toggled true");
+        True(!ClassicFilterPresets.ToggleBoolean(slot, "BeautifyDOF.fx", 2), "toggle to false");
+
+        Equal(ControlResetResult.NoRecordedDefault, ClassicFilterPresets.ResetControl(slot, "BeautifyDOF.fx", 2), "booleans have no default");
+        Equal(JsonValueKind.False, axis["currentValue"]!.GetValueKind(), "reset left boolean alone");
+        foreach (string field in absentFields)
+            True(!axis.ContainsKey(field), $"{field} not invented by reset");
+
+        JsonObject flagSlot = FlagSlot();
+        JsonObject flag = ClassicFilterPresets.FindControl(flagSlot, "Flag.fx", 0)!;
+        ClassicFilterPresets.SetBooleanValue(flagSlot, "Flag.fx", 0, true);
+        Equal(JsonValueKind.True, flag["currentValue"]!.GetValueKind(), "bare boolean set");
+        True(!flag.ContainsKey("currentValueArray"), "absent array not invented");
+        foreach (string field in absentFields)
+            True(!flag.ContainsKey(field), $"{field} not invented on bare boolean");
+
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetSliderValue(slot, "BeautifyDOF.fx", 2, 1), "slider setter rejects boolean");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetBooleanValue(slot, "BeautifyDOF.fx", 0, true), "boolean setter rejects slider");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.ToggleBoolean(slot, "BeautifyDOF.fx", 99), "unknown boolean id");
+        Throws<ClassicFilterException>(() => ClassicFilterPresets.SetBooleanValue(slot, "Nope.fx", 0, true), "unknown filter");
+        Throws<ClassicFilterException>(
+            () => ClassicFilterPresets.GetBooleanValue(ClassicFilterPresets.FindControl(slot, "BeautifyDOF.fx", 0)!),
+            "GetBooleanValue rejects slider");
+    }
+
+    private static void TestClassicPresetRoundTrip()
+    {
+        const string json =
+            "{\"filterPresets\":{\"C:\\\\Games\\\\Example\\\\Example.exe\":{\"futureGameField\":{\"nested\":[1,2,3]}," +
+            "\"modsSlotsInfo\":{\"lastSlotIdx\":3,\"futureGroupField\":true,\"slots\":[{\"id\":3,\"altText\":\"3\",\"custom\":[1.5,true,null]," +
+            "\"filterStack\":{\"filters\":[{\"id\":\"C:\\\\Windows\\\\system32\\\\DriverStore\\\\FileRepository\\\\nvmdi.inf_amd64_test\\\\NvCamera\\\\Details.fx\"," +
+            "\"name\":\"Details\",\"isSelected\":true,\"stackIdx\":0,\"controls\":[{\"controlType\":\"slider\",\"displayName\":\"Schärfen\"," +
+            "\"currentValueArray\":[0.19999999999999996],\"id\":0,\"dataType\":\"float\",\"minValue\":0,\"maxValue\":1,\"stepSize\":0.01," +
+            "\"currentValue\":0.19999999999999996,\"uiMinValue\":0,\"uiMaxValue\":100,\"uiStepSize\":1,\"currentUIValue\":20,\"defaultValue\":50," +
+            "\"futureControlField\":\"x\"},{\"controlType\":\"boolean\",\"displayName\":\"Flag\",\"currentValueArray\":[true],\"id\":1," +
+            "\"dataType\":\"bool\",\"currentValue\":true,\"futureBoolField\":1}],\"isPPEFilter\":false,\"isExpanded\":true,\"errorCodes\":[]," +
+            "\"isVisible\":false,\"futureFilterField\":null}],\"selectedFilterCount\":1,\"upButtonDisabled\":true,\"downButtonDisabled\":true," +
+            "\"futureStackField\":\"s\"}}]}}},\"futureTopLevel\":{\"nested\":[1,2,3]}}";
+
+        JsonObject doc = ClassicFilterPresets.Parse(json);
+        Equal(json, ClassicFilterPresets.Serialize(doc), "round-trip is byte-identical (raw non-ASCII, float noise, unknown fields)");
+        True(!ClassicFilterPresets.Serialize(doc).Contains("\\u00", StringComparison.Ordinal), "non-ASCII stays raw");
+        Throws<InvalidDataException>(() => ClassicFilterPresets.Parse("{\"other\":1}"), "non-preset rejected");
+        Throws<InvalidDataException>(() => ClassicFilterPresets.Parse("[]"), "non-object rejected");
+        Throws<InvalidDataException>(() => ClassicFilterPresets.Parse("{not json"), "invalid json rejected");
+        Throws<InvalidDataException>(() => ClassicFilterPresets.Serialize(new JsonObject()), "serialize validates shape");
+
+        var game = ClassicFilterPresets.FindGame(doc, TestExe)!;
+        var mods = ClassicFilterPresets.GetSlotGroup(game, SlotGroupKind.GameFilters)!;
+        var slot = ClassicFilterPresets.GetSlot(mods, 3)!;
+
+        ClassicFilterPresets.AddFilter(slot, "Color.fx");
+        ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 0, 37);
+        ClassicFilterPresets.SetBooleanValue(slot, "Details.fx", 1, false);
+
+        string edited = ClassicFilterPresets.Serialize(doc);
+        JsonObject again = ClassicFilterPresets.Parse(edited);
+        var game2 = ClassicFilterPresets.FindGame(again, TestExe)!;
+        var mods2 = ClassicFilterPresets.GetSlotGroup(game2, SlotGroupKind.GameFilters)!;
+        var slot2 = ClassicFilterPresets.GetSlot(mods2, 3)!;
+        var stack2 = slot2["filterStack"]!.AsObject();
+        var details2 = ClassicFilterPresets.FindFilter(slot2, "Details.fx")!;
+        var controls2 = details2["controls"]!.AsArray();
+        var sharpen2 = controls2.OfType<JsonObject>().First(control => control["id"]!.GetValue<int>() == 0);
+        var flag2 = controls2.OfType<JsonObject>().First(control => control["id"]!.GetValue<int>() == 1);
+
+        Equal("s", stack2["futureStackField"]!.GetValue<string>(), "unknown stack field preserved");
+        Equal(2, stack2["filters"]!.AsArray().Count, "filter added alongside");
+        True(ClassicFilterPresets.FindFilter(slot2, "Color.fx") is not null, "added filter survives");
+        Equal("x", sharpen2["futureControlField"]!.GetValue<string>(), "unknown control field preserved");
+        Equal("Schärfen", sharpen2["displayName"]!.GetValue<string>(), "localised displayName preserved");
+        Equal(37.0, sharpen2["currentUIValue"]!.GetValue<double>(), "edit applied");
+        Equal(1, flag2["futureBoolField"]!.GetValue<int>(), "unknown boolean field preserved");
+        Equal(JsonValueKind.False, flag2["currentValue"]!.GetValueKind(), "boolean edit applied");
+        True(details2.ContainsKey("futureFilterField") && details2["futureFilterField"] is null, "null unknown filter field preserved");
+        Equal(true, game2["modsSlotsInfo"]!.AsObject()["futureGroupField"]!.GetValue<bool>(), "unknown group field preserved");
+        Equal(3, game2["futureGameField"]!.AsObject()["nested"]!.AsArray()[2]!.GetValue<int>(), "unknown game field preserved");
+        Equal(1.5, slot2["custom"]!.AsArray()[0]!.GetValue<double>(), "unknown array entry preserved");
+        Equal(3, again["futureTopLevel"]!.AsObject()["nested"]!.AsArray()[2]!.GetValue<int>(), "unknown top-level field preserved");
+        Equal("3", slot2["altText"]!.GetValue<string>(), "slot fields preserved");
+        True(!edited.Contains("\\u00", StringComparison.Ordinal), "edited output keeps non-ASCII raw");
+    }
+
+    private static byte[] PresetDataKey()
+    {
+        var key = new List<byte> { 0x00, 0x03, 0x0A, 0x01, 0x01, 0x10 };
+        key.AddRange(Encoding.BigEndianUnicode.GetBytes("FilterPresets_v1"));
+        return key.ToArray();
+    }
+
+    private static byte[] PresetExistsKey()
+    {
+        var key = new List<byte> { 0x00, 0x03, 0x0A, 0x02, 0x01, 0x10 };
+        key.AddRange(Encoding.BigEndianUnicode.GetBytes("FilterPresets_v1"));
+        return key.ToArray();
+    }
+
+    private static void WriteVarint(List<byte> bytes, ulong value)
+    {
+        while (value >= 0x80)
+        {
+            bytes.Add((byte)(value | 0x80));
+            value >>= 7;
+        }
+
+        bytes.Add((byte)value);
+    }
+
+    private static byte[] CloneValue(string json, ulong version)
+    {
+        var bytes = new List<byte>();
+        WriteVarint(bytes, version);
+        bytes.AddRange(new byte[]
+        {
+            0xFF, 0x15, 0xFE,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xFF, 0x0F, 0x22,
+        });
+        byte[] payload = Encoding.Latin1.GetBytes(json);
+        WriteVarint(bytes, (ulong)payload.Length);
+        bytes.AddRange(payload);
+        return bytes.ToArray();
+    }
+
+    private static void WriteSyntheticManifest(string storeDirectory, string name, ulong lastSequence)
+    {
+        var edit = new List<byte>();
+        WriteVarint(edit, 2);
+        WriteVarint(edit, 7);
+        WriteVarint(edit, 9);
+        WriteVarint(edit, 20);
+        WriteVarint(edit, 4);
+        WriteVarint(edit, lastSequence);
+        LevelDbLog.AppendBatch(Path.Combine(storeDirectory, name), edit.ToArray());
+        File.WriteAllText(Path.Combine(storeDirectory, "CURRENT"), name + "\n");
+    }
+
+    private static void TestFilterStoreIo()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nvoc-filterstore-" + Guid.NewGuid().ToString("N"));
+        string store = Path.Combine(root, "store");
+        string backups = Path.Combine(root, "backups");
+        Directory.CreateDirectory(store);
+
+        try
+        {
+            byte[] dataKey = PresetDataKey();
+            byte[] existsKey = PresetExistsKey();
+            JsonObject doc = NewPresetDocument();
+            string originalJson = ClassicFilterPresets.Serialize(doc);
+            string log = Path.Combine(store, "000004.log");
+
+            LevelDbLog.AppendBatch(log, LevelDbLog.BuildWriteBatch(100, new[] { (dataKey, (byte[]?)CloneValue(originalJson, 40)) }));
+            LevelDbLog.AppendBatch(log, LevelDbLog.BuildWriteBatch(200, new[] { (existsKey, (byte[]?)new byte[] { 1, 2, 3 }) }));
+            WriteSyntheticManifest(store, "MANIFEST-000001", 400);
+
+            Equal(log, FilterStoreIo.FindActiveLog(store), "active log is the highest numbered .log");
+            True(FilterStoreIo.IsLogUnlocked(store), "unlocked before write");
+            True(FilterStoreIo.ReadPresets(Path.Combine(root, "missing")) is null, "missing store reads null");
+
+            JsonObject? read = FilterStoreIo.ReadPresets(store);
+            True(read is not null, "synthetic preset read back");
+            Equal(originalJson, ClassicFilterPresets.Serialize(read!), "read document matches original");
+            SeqEqual(new[] { TestExe }, ClassicFilterPresets.GameExePaths(read!), "read games");
+
+            var mods = ClassicFilterPresets.GetSlotGroup(ClassicFilterPresets.FindGame(read!, TestExe)!, SlotGroupKind.GameFilters)!;
+            var slot = ClassicFilterPresets.GetSlot(mods, 3)!;
+            ClassicFilterPresets.SetSliderValue(slot, "Details.fx", 0, 37);
+            byte[] logBeforeWrite = File.ReadAllBytes(log);
+            string expectedBackupHash = Convert.ToHexString(SHA256.HashData(logBeforeWrite));
+
+            FilterStoreWriteResult result = FilterStoreIo.WriteOverlayClosed(store, read!, backups);
+            Equal(log, result.LogPath, "write targets active log");
+            Equal(401UL, result.Sequence, "sequence outranks manifest 400");
+            Equal(41UL, result.ValueVersion, "value version bumped from 40 to 41");
+            Equal((long)logBeforeWrite.Length, result.BytesBefore, "bytes before recorded");
+            True(result.BytesAfter > result.BytesBefore, "log grew");
+            Equal(result.Json, ClassicFilterPresets.Serialize(read!), "result carries written JSON");
+            True(Directory.Exists(result.BackupDirectory), "backup folder created");
+
+            string backupLog = Path.Combine(result.BackupDirectory, "000004.log");
+            True(File.Exists(backupLog), "backup contains the active log");
+            Equal(expectedBackupHash, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(backupLog))), "backup SHA-256 matches pre-write log");
+            JsonObject backupDoc = FilterStoreIo.ReadPresets(result.BackupDirectory)!;
+            Equal(10.0, TestControl(backupDoc, 3, "Details.fx", 0)["currentUIValue"]!.GetValue<double>(), "backup holds the old value");
+
+            JsonObject after = FilterStoreIo.ReadPresets(store)!;
+            Equal(result.Json, ClassicFilterPresets.Serialize(after), "stored document equals written document");
+            Equal(37.0, TestControl(after, 3, "Details.fx", 0)["currentUIValue"]!.GetValue<double>(), "new value persisted");
+
+            var lastOps = LevelDbLog.ParseWriteBatch(LevelDbLog.ReadBatches(log)[^1]);
+            Equal(1, lastOps.Count, "one put appended");
+            True(lastOps[0].Key!.SequenceEqual(dataKey), "existing data key bytes reused verbatim");
+            Equal(result.Json, FilterStore.DecodeCloneValue(lastOps[0].Value!), "one-byte value also decodes via FilterStore");
+
+            FilterStoreWriteResult second = FilterStoreIo.WriteOverlayClosed(store, after, backups);
+            Equal(42UL, second.ValueVersion, "second write version 42");
+            Equal(402UL, second.Sequence, "second write sequence 402");
+
+            JsonObject specialDoc = ClassicFilterPresets.Parse(second.Json);
+            TestControl(specialDoc, 3, "Details.fx", 0)["displayName"] = "Schärfen 強";
+            FilterStoreWriteResult third = FilterStoreIo.WriteOverlayClosed(store, specialDoc, backups);
+            byte[] thirdValue = LevelDbLog.ParseWriteBatch(LevelDbLog.ReadBatches(log)[^1])[0].Value!;
+            Equal((byte)0x63, thirdValue[1 + 17], "two-byte V8 string tag used");
+            JsonObject specialRead = FilterStoreIo.ReadPresets(store)!;
+            Equal(third.Json, ClassicFilterPresets.Serialize(specialRead), "two-byte document round-trips");
+            Equal("Schärfen 強", TestControl(specialRead, 3, "Details.fx", 0)["displayName"]!.GetValue<string>(), "two-byte displayName preserved");
+
+            JsonObject bigDoc = ClassicFilterPresets.Parse(third.Json);
+            ClassicFilterPresets.FindGame(bigDoc, TestExe)!["padding"] = new string('p', 50_000);
+            FilterStoreWriteResult big = FilterStoreIo.WriteOverlayClosed(store, bigDoc, backups);
+            Equal(big.Json, ClassicFilterPresets.Serialize(FilterStoreIo.ReadPresets(store)!), "large document round-trips");
+            True(big.BytesAfter - big.BytesBefore > 32768, "large batch fragmented across blocks");
+
+            long lengthBeforeLockedAttempt = new FileInfo(log).Length;
+            using (var holder = new FileStream(log, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+            {
+                True(!FilterStoreIo.IsLogUnlocked(store), "held log reports locked");
+                Throws<FilterStoreWriteException>(() => FilterStoreIo.WriteOverlayClosed(store, bigDoc, backups), "locked log refuses");
+            }
+
+            Equal(lengthBeforeLockedAttempt, new FileInfo(log).Length, "refused write left log untouched");
+            True(FilterStoreIo.IsLogUnlocked(store), "unlocked again after holder closes");
+
+            string emptyStore = Path.Combine(root, "empty");
+            Directory.CreateDirectory(emptyStore);
+            True(FilterStoreIo.FindActiveLog(emptyStore) is null, "no log found");
+            Throws<FilterStoreWriteException>(() => FilterStoreIo.WriteOverlayClosed(emptyStore, bigDoc, backups), "store without log refuses");
+
+            string noRecordStore = Path.Combine(root, "norecord");
+            Directory.CreateDirectory(noRecordStore);
+            LevelDbLog.AppendBatch(
+                Path.Combine(noRecordStore, "000003.log"),
+                LevelDbLog.BuildWriteBatch(5, new[] { (existsKey, (byte[]?)new byte[] { 9 }) }));
+            True(FilterStoreIo.ReadPresets(noRecordStore) is null, "exists-entry alone is not the document");
+            Throws<FilterStoreWriteException>(() => FilterStoreIo.WriteOverlayClosed(noRecordStore, bigDoc, backups), "store without record refuses");
+
+            string tableStore = Path.Combine(root, "tables");
+            Directory.CreateDirectory(tableStore);
+            LevelDbLog.AppendBatch(
+                Path.Combine(tableStore, "000004.log"),
+                LevelDbLog.BuildWriteBatch(100, new[] { (dataKey, (byte[]?)CloneValue(originalJson, 40)) }));
+            File.WriteAllBytes(Path.Combine(tableStore, "000005.ldb"), new byte[] { 1, 2, 3 });
+            Throws<FilterStoreWriteException>(() => FilterStoreIo.WriteOverlayClosed(tableStore, doc, backups), "table without manifest refuses");
+            WriteSyntheticManifest(tableStore, "MANIFEST-000002", 900);
+            FilterStoreWriteResult tableWrite = FilterStoreIo.WriteOverlayClosed(tableStore, doc, backups);
+            Equal(901UL, tableWrite.Sequence, "manifest sequence outranks log and tables");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
+    }
+
     private static void Equal<T>(T expected, T actual, string label)
     {
         if (!EqualityComparer<T>.Default.Equals(expected, actual))
@@ -520,5 +1460,32 @@ internal static class Program
         }
 
         throw new InvalidOperationException($"{label}: expected {typeof(TException).Name}");
+    }
+
+    private static void ThrowsContaining<TException>(Action action, string expectedFragment, string label)
+        where TException : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TException ex)
+        {
+            if (ex.Message.Contains(expectedFragment, StringComparison.Ordinal))
+                return;
+            throw new InvalidOperationException(
+                $"{label}: {typeof(TException).Name} message '{ex.Message}' lacks '{expectedFragment}'");
+        }
+
+        throw new InvalidOperationException($"{label}: expected {typeof(TException).Name}");
+    }
+
+    private static void SeqEqual<T>(IEnumerable<T> expected, IEnumerable<T> actual, string label)
+    {
+        if (!expected.SequenceEqual(actual))
+        {
+            throw new InvalidOperationException(
+                $"{label}: expected [{string.Join(", ", expected)}], got [{string.Join(", ", actual)}]");
+        }
     }
 }
