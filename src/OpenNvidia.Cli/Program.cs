@@ -1276,8 +1276,29 @@ internal static class Program
 
         var received = new ConcurrentQueue<(DateTime At, BusMessage Message, byte[] Raw)>();
         string? failure = null;
+        AnselIpc.AnselFilterProperties? latestProps = null;
+        object propsLock = new();
         using var client = MessageBusClient.Connect(system, module);
-        client.MessageReceived += (message, raw) => received.Enqueue((DateTime.UtcNow, message, raw));
+        client.MessageReceived += (message, raw) =>
+        {
+            received.Enqueue((DateTime.UtcNow, message, raw));
+            try
+            {
+                if (message.Generic?.Data is { Length: > 0 } data)
+                {
+                    var props = AnselIpc.GetFilterProperties(AnselIpc.Parse(data));
+                    if (props is not null)
+                    {
+                        lock (propsLock)
+                            latestProps = props;
+                    }
+                }
+            }
+            catch
+            {
+                // Not an AnselIpc payload.
+            }
+        };
         client.ReceiveFailed += reason => failure ??= reason;
 
         if (!json)
@@ -1343,6 +1364,51 @@ internal static class Program
                 if (!json)
                     ConsoleUi.Info($"ansel-probe: {label} posted={posted} target=Ansel:NvCamera ansel={payload.Length}B");
                 Thread.Sleep(pauseMs);
+            }
+        }
+
+        if (options.Bool("ansel-control-demo"))
+        {
+            int stackIdx = options.IntValue("stack", 1);
+            double targetUi = options.DoubleValue("intensity", 85);
+            BusMessage MakeRequest(byte[] payload) => new()
+            {
+                UniqueId = MessageBusClient.NewUniqueId(),
+                SourceSystem = client.System,
+                SourceModule = client.Module,
+                TargetSystem = "Ansel",
+                TargetModule = "NvCamera",
+                Generic = new BusGeneric { Type = 0, Data = payload },
+            };
+
+            client.PostMessage(MakeRequest(AnselIpc.GetFilterInfoRequest(stackIdx)));
+            Thread.Sleep(800);
+            AnselIpc.AnselFilterProperties? props;
+            lock (propsLock)
+                props = latestProps;
+            var control = props?.Controls.FirstOrDefault(c => c.FloatValues.Count > 0);
+            if (props is null || control is null)
+            {
+                if (!json)
+                    ConsoleUi.Info($"ansel-control-demo: no float control captured for stack {stackIdx}");
+            }
+            else
+            {
+                var f = control.FloatValues[0];
+                float targetRaw = (float)(f.Minimum + (targetUi - control.MinValueUi) / (control.MaxValueUi - control.MinValueUi) * (f.Maximum - f.Minimum));
+                float originalRaw = f.Current;
+                if (!json)
+                    ConsoleUi.Info($"ansel-control-demo: {Path.GetFileName(props.FilterId)} stack {stackIdx} control #{control.ControlId} ({control.DisplayNameEnglish ?? control.DisplayName}) raw {originalRaw:0.###} -> {targetRaw:0.###} (UI {targetUi})");
+                client.PostMessage(MakeRequest(AnselIpc.SetFilterAttributeFloatRequest(props.FilterId, stackIdx, control.ControlId, targetRaw)));
+                Thread.Sleep(700);
+                client.PostMessage(MakeRequest(AnselIpc.GetFilterInfoRequest(stackIdx)));
+                Thread.Sleep(700);
+                if (!json)
+                    ConsoleUi.Info($"ansel-control-demo: restoring raw {originalRaw:0.###}");
+                client.PostMessage(MakeRequest(AnselIpc.SetFilterAttributeFloatRequest(props.FilterId, stackIdx, control.ControlId, originalRaw)));
+                Thread.Sleep(700);
+                client.PostMessage(MakeRequest(AnselIpc.GetFilterInfoRequest(stackIdx)));
+                Thread.Sleep(600);
             }
         }
 

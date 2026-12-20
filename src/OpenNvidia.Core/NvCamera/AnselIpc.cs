@@ -295,6 +295,296 @@ public static class AnselIpc
         return null;
     }
 
+    /// <summary><c>GetFilterInfoRequest</c> (oneof 22): <c>stackIdx = 1</c>.</summary>
+    public static byte[] GetFilterInfoRequest(int stackIdx)
+    {
+        var w = new ProtoWriter();
+        w.WriteUInt32(1, (uint)stackIdx);
+        return WrapRequest(EncodeRequest(RequestGetFilterInfo, w.ToArray()));
+    }
+
+    /// <summary>
+    /// <c>SetFilterAttributeRequest</c> (oneof 14) for a float control:
+    /// <c>filterId = 1</c>, <c>stackIdx = 2</c>, <c>controlId = 3</c>,
+    /// <c>floatValue = 4</c> (repeated, raw normalised values).
+    /// </summary>
+    public static byte[] SetFilterAttributeFloatRequest(string filterId, int stackIdx, int controlId, params float[] values)
+    {
+        ArgumentNullException.ThrowIfNull(filterId);
+        var w = new ProtoWriter();
+        w.WriteString(1, filterId);
+        w.WriteUInt32(2, (uint)stackIdx);
+        w.WriteUInt32(3, (uint)controlId);
+        foreach (float value in values)
+            w.WriteFloat(4, value);
+        return WrapRequest(EncodeRequest(RequestSetFilterAttribute, w.ToArray()));
+    }
+
+    /// <summary><c>SetFilterAttributeRequest</c> (oneof 14) for a boolean control: <c>boolValue = 5</c>.</summary>
+    public static byte[] SetFilterAttributeBoolRequest(string filterId, int stackIdx, int controlId, params bool[] values)
+    {
+        ArgumentNullException.ThrowIfNull(filterId);
+        var w = new ProtoWriter();
+        w.WriteString(1, filterId);
+        w.WriteUInt32(2, (uint)stackIdx);
+        w.WriteUInt32(3, (uint)controlId);
+        foreach (bool value in values)
+            w.WriteBool(5, value);
+        return WrapRequest(EncodeRequest(RequestSetFilterAttribute, w.ToArray()));
+    }
+
+    /// <summary><c>InsertFilterRequest</c> (oneof 44): <c>filterId = 1</c>, <c>stackIdx = 2</c>.</summary>
+    public static byte[] InsertFilterRequest(string filterId, int stackIdx)
+    {
+        ArgumentNullException.ThrowIfNull(filterId);
+        var w = new ProtoWriter();
+        w.WriteString(1, filterId);
+        w.WriteUInt32(2, (uint)stackIdx);
+        return WrapRequest(EncodeRequest(RequestInsertFilter, w.ToArray()));
+    }
+
+    /// <summary><c>RemoveFilterRequest</c> (oneof 45): <c>stackIdx = 1</c>.</summary>
+    public static byte[] RemoveFilterRequest(int stackIdx)
+    {
+        var w = new ProtoWriter();
+        w.WriteUInt32(1, (uint)stackIdx);
+        return WrapRequest(EncodeRequest(RequestRemoveFilter, w.ToArray()));
+    }
+
+    /// <summary><c>MoveFilterRequest</c> (oneof 46): repeated <c>desiredStackIndices = 1</c>.</summary>
+    public static byte[] MoveFilterRequest(params uint[] desiredStackIndices)
+    {
+        ArgumentNullException.ThrowIfNull(desiredStackIndices);
+        var w = new ProtoWriter();
+        foreach (uint index in desiredStackIndices)
+            w.WriteUInt32(1, index);
+        return WrapRequest(EncodeRequest(RequestMoveFilter, w.ToArray()));
+    }
+
+    /// <summary><c>ResetFilterValuesRequest</c> (oneof 23): <c>stackIdx = 1</c>.</summary>
+    public static byte[] ResetFilterValuesRequest(int stackIdx)
+    {
+        var w = new ProtoWriter();
+        w.WriteUInt32(1, (uint)stackIdx);
+        return WrapRequest(EncodeRequest(RequestResetFilterValues, w.ToArray()));
+    }
+
+    /// <summary><c>ResetEntireStackRequest</c> (oneof 37, empty).</summary>
+    public static byte[] ResetEntireStackRequest() => WrapRequest(EncodeRequest(RequestResetEntireStack));
+
+    /// <summary>Decoded <c>AnselIpc.FilterProperties</c> (filter id, display names, controls).</summary>
+    public sealed class AnselFilterProperties
+    {
+        public string FilterId { get; set; } = "";
+        public string FilterDisplayName { get; set; } = "";
+        public string? FilterDisplayNameEnglish { get; set; }
+        public List<AnselControlInfo> Controls { get; } = new();
+    }
+
+    /// <summary>One <c>FilterProperties.ControlDescription</c> with decoded typed values.</summary>
+    public sealed class AnselControlInfo
+    {
+        public int ControlId { get; set; }
+        public string DisplayName { get; set; } = "";
+        public string? DisplayNameEnglish { get; set; }
+        public float MinValueUi { get; set; }
+        public float MaxValueUi { get; set; }
+        public int ControlType { get; set; }
+        public int UiPrecision { get; set; }
+        public string? MeasurementUnit { get; set; }
+        public string? Tooltip { get; set; }
+        public List<AnselFloatValue> FloatValues { get; } = new();
+        public List<AnselBoolValue> BoolValues { get; } = new();
+    }
+
+    /// <summary><c>FilterProperties.ValuesFloat</c> (raw normalised float range).</summary>
+    public sealed record AnselFloatValue(
+        float Current,
+        float Default,
+        float Minimum,
+        float Maximum,
+        float StepSize,
+        float? StepSizeUi,
+        float? MinValueUi,
+        float? MaxValueUi);
+
+    /// <summary><c>FilterProperties.ValuesBool</c>.</summary>
+    public sealed record AnselBoolValue(bool Current, bool Default, bool Minimum, bool Maximum);
+
+    /// <summary>Extracts decoded <c>filterProperties</c> from a GetFilterInfo/SetFilter/InsertFilter response, if present.</summary>
+    public static AnselFilterProperties? GetFilterProperties(AnselIpcMessage message)
+    {
+        if (message.Direction != AnselIpcDirection.Response)
+            return null;
+        byte[]? props = null;
+        if (message.OneofField is ResponseGetFilterInfo or ResponseSetFilter or ResponseInsertFilter)
+        {
+            props = ReadBytes(message.Payload, 3);
+        }
+        else if (message.OneofField == ResponseSetFilterAndAttributes)
+        {
+            byte[]? setFilter = ReadBytes(message.Payload, 1);
+            if (setFilter is not null)
+                props = ReadBytes(setFilter, 3);
+        }
+
+        return props is null ? null : DecodeFilterProperties(props);
+    }
+
+    /// <summary>Decodes the nested <c>filterProperties = 3</c> submessage used by filter responses.</summary>
+    public static AnselFilterProperties DecodeFilterProperties(byte[] payload)
+    {
+        var result = new AnselFilterProperties();
+        var r = new ProtoReader(payload);
+        while (!r.End)
+        {
+            var tag = r.ReadVarint();
+            var field = (int)(tag >> 3);
+            var wire = (int)(tag & 7);
+            switch (field)
+            {
+                case 1 when wire == 2:
+                    result.FilterId = Encoding.UTF8.GetString(r.ReadBytes());
+                    break;
+                case 2 when wire == 2:
+                    result.FilterDisplayName = Encoding.UTF8.GetString(r.ReadBytes());
+                    break;
+                case 3 when wire == 2:
+                    result.Controls.Add(DecodeControl(r.ReadBytes().ToArray()));
+                    break;
+                case 4 when wire == 2:
+                    result.FilterDisplayNameEnglish = Encoding.UTF8.GetString(r.ReadBytes());
+                    break;
+                default:
+                    r.Skip(wire);
+                    break;
+            }
+        }
+
+        return result;
+    }
+
+    private static AnselControlInfo DecodeControl(byte[] payload)
+    {
+        var c = new AnselControlInfo();
+        var r = new ProtoReader(payload);
+        while (!r.End)
+        {
+            var tag = r.ReadVarint();
+            var field = (int)(tag >> 3);
+            var wire = (int)(tag & 7);
+            switch (field)
+            {
+                case 1 when wire == 0:
+                    c.ControlId = (int)r.ReadVarint();
+                    break;
+                case 2 when wire == 2:
+                    c.DisplayName = Encoding.UTF8.GetString(r.ReadBytes());
+                    break;
+                case 3 when wire == 5:
+                    c.MinValueUi = BitConverter.UInt32BitsToSingle(r.ReadFixed32());
+                    break;
+                case 4 when wire == 5:
+                    c.MaxValueUi = BitConverter.UInt32BitsToSingle(r.ReadFixed32());
+                    break;
+                case 5 when wire == 0:
+                    c.ControlType = (int)r.ReadVarint();
+                    break;
+                case 6 when wire == 2:
+                    c.FloatValues.Add(DecodeFloatValue(r.ReadBytes().ToArray()));
+                    break;
+                case 7 when wire == 2:
+                    c.BoolValues.Add(DecodeBoolValue(r.ReadBytes().ToArray()));
+                    break;
+                case 10 when wire == 0:
+                    c.UiPrecision = (int)r.ReadVarint();
+                    break;
+                case 11 when wire == 2:
+                    c.MeasurementUnit = Encoding.UTF8.GetString(r.ReadBytes());
+                    break;
+                case 13 when wire == 2:
+                    c.Tooltip = Encoding.UTF8.GetString(r.ReadBytes());
+                    break;
+                case 14 when wire == 2:
+                    c.DisplayNameEnglish = Encoding.UTF8.GetString(r.ReadBytes());
+                    break;
+                default:
+                    r.Skip(wire);
+                    break;
+            }
+        }
+
+        return c;
+    }
+
+    private static AnselFloatValue DecodeFloatValue(byte[] payload)
+    {
+        float current = 0, @default = 0, minimum = 0, maximum = 0, stepSize = 0;
+        float? stepSizeUi = null, minValueUi = null, maxValueUi = null;
+        var r = new ProtoReader(payload);
+        while (!r.End)
+        {
+            var tag = r.ReadVarint();
+            var field = (int)(tag >> 3);
+            var wire = (int)(tag & 7);
+            if (wire == 5)
+            {
+                float f = BitConverter.UInt32BitsToSingle(r.ReadFixed32());
+                switch (field)
+                {
+                    case 1: current = f; break;
+                    case 2: @default = f; break;
+                    case 3: minimum = f; break;
+                    case 4: maximum = f; break;
+                    case 5: stepSize = f; break;
+                    case 6: stepSizeUi = f; break;
+                    case 7: minValueUi = f; break;
+                    case 8: maxValueUi = f; break;
+                }
+            }
+            else
+            {
+                r.Skip(wire);
+            }
+        }
+
+        return new AnselFloatValue(current, @default, minimum, maximum, stepSize, stepSizeUi, minValueUi, maxValueUi);
+    }
+
+    private static AnselBoolValue DecodeBoolValue(byte[] payload)
+    {
+        var values = new bool[4];
+        var r = new ProtoReader(payload);
+        while (!r.End)
+        {
+            var tag = r.ReadVarint();
+            var field = (int)(tag >> 3);
+            var wire = (int)(tag & 7);
+            if (wire == 0 && field is >= 1 and <= 4)
+                values[field - 1] = r.ReadVarint() != 0;
+            else
+                r.Skip(wire);
+        }
+
+        return new AnselBoolValue(values[0], values[1], values[2], values[3]);
+    }
+
+    private static byte[]? ReadBytes(byte[] message, int field)
+    {
+        var r = new ProtoReader(message);
+        while (!r.End)
+        {
+            var tag = r.ReadVarint();
+            var number = (int)(tag >> 3);
+            var wire = (int)(tag & 7);
+            if (number == field && wire == 2)
+                return r.ReadBytes().ToArray();
+            r.Skip(wire);
+        }
+
+        return null;
+    }
+
     /// <summary>Human-readable one-line summary of an AnselIpc message for diagnostics.</summary>
     public static string Summarize(AnselIpcMessage message)
     {
@@ -332,6 +622,45 @@ public static class AnselIpc
             else if (message.Direction == AnselIpcDirection.Response && message.OneofField == ResponseGetFeatureSet)
             {
                 detail = $" sdkDetected={ReadVarint(message.Payload, 1)} modsAvailable={ReadVarint(message.Payload, 2)} restyleAvailable={ReadVarint(message.Payload, 3)} allowOffline={ReadVarint(message.Payload, 4)}";
+            }
+            else if (message.Direction == AnselIpcDirection.Response
+                && message.OneofField is ResponseGetFilterInfo or ResponseSetFilter or ResponseInsertFilter or ResponseSetFilterAndAttributes)
+            {
+                var props = GetFilterProperties(message);
+                if (props is null)
+                {
+                    detail = $" status={ReadVarint(message.Payload, 1)} payload={message.Payload.Length}B";
+                }
+                else
+                {
+                    var controls = new List<string>();
+                    foreach (var c in props.Controls)
+                    {
+                        string controlName = c.DisplayNameEnglish ?? c.DisplayName;
+                        if (c.FloatValues.Count > 0)
+                        {
+                            var f = c.FloatValues[0];
+                            double ui = f.Maximum > f.Minimum
+                                ? c.MinValueUi + (f.Current - f.Minimum) / (f.Maximum - f.Minimum) * (c.MaxValueUi - c.MinValueUi)
+                                : f.Current;
+                            double defUi = f.Maximum > f.Minimum
+                                ? c.MinValueUi + (f.Default - f.Minimum) / (f.Maximum - f.Minimum) * (c.MaxValueUi - c.MinValueUi)
+                                : f.Default;
+                            controls.Add($"#{c.ControlId} {controlName} raw={f.Current:0.###} ui={ui:0.##} [{c.MinValueUi:0.#}..{c.MaxValueUi:0.#}] def={defUi:0.##} step={f.StepSize:0.###}");
+                        }
+                        else if (c.BoolValues.Count > 0)
+                        {
+                            var b = c.BoolValues[0];
+                            controls.Add($"#{c.ControlId} {controlName} bool={(b.Current ? 1 : 0)} def={(b.Default ? 1 : 0)}");
+                        }
+                        else
+                        {
+                            controls.Add($"#{c.ControlId} {controlName} type={c.ControlType}");
+                        }
+                    }
+
+                    detail = $" filter={Path.GetFileName(props.FilterId)} ({props.FilterDisplayNameEnglish ?? props.FilterDisplayName}) controls=[{string.Join("; ", controls)}]";
+                }
             }
             else if (message.Direction == AnselIpcDirection.Response)
             {

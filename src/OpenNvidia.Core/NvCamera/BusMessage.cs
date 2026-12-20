@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 namespace OpenNvidia.Core.NvCamera;
@@ -442,6 +443,14 @@ internal struct ProtoWriter
         WriteVarint(value ? 1UL : 0UL);
     }
 
+    public void WriteFloat(int field, float value)
+    {
+        WriteVarint(((ulong)field << 3) | 5);
+        Ensure(4);
+        BinaryPrimitives.WriteUInt32LittleEndian(_buffer.AsSpan(_length, 4), BitConverter.SingleToUInt32Bits(value));
+        _length += 4;
+    }
+
     public void WriteString(int field, string value)
     {
         WriteBytes(field, Encoding.UTF8.GetBytes(value));
@@ -527,6 +536,15 @@ internal ref struct ProtoReader
         var slice = _bytes.Slice(_position, (int)len);
         _position += (int)len;
         return slice;
+    }
+
+    public uint ReadFixed32()
+    {
+        if (_position + 4 > _bytes.Length)
+            throw new InvalidDataException("Truncated fixed32 field.");
+        uint value = BinaryPrimitives.ReadUInt32LittleEndian(_bytes.Slice(_position, 4));
+        _position += 4;
+        return value;
     }
 
     public void Skip(int wireType)
