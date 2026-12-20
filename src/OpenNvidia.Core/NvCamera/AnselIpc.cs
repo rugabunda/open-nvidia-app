@@ -44,22 +44,35 @@ public static class AnselIpc
     public const int OuterResponseField = 2;
 
     // AnselIPCRequest oneof fields (selection).
+    public const int RequestSetAnselEnabled = 1;
     public const int RequestGetFilterList = 3;
+    public const int RequestGetAnselEnabled = 11;
     public const int RequestSetFilter = 13;
     public const int RequestSetFilterAttribute = 14;
+    public const int RequestIsAnselAvailable = 17;
     public const int RequestGetFilterInfo = 22;
     public const int RequestResetFilterValues = 23;
     public const int RequestResetAllFilterValues = 24;
     public const int RequestIpcVersion = 26;
+    public const int RequestUIReady = 28;
+    public const int RequestGetProcessInfo = 33;
     public const int RequestResetEntireStack = 37;
+    public const int RequestGetFeatureSet = 38;
     public const int RequestInsertFilter = 44;
     public const int RequestRemoveFilter = 45;
     public const int RequestMoveFilter = 46;
     public const int RequestGetStackInfo = 47;
+    public const int RequestGetEnabledFeatureSet = 56;
+    public const int RequestAnselReady = 58;
     public const int RequestSetFilterAndAttributes = 60;
 
     // AnselIPCResponse oneof fields (selection).
     public const int ResponseGetFilterList = 1;
+    public const int ResponseSetAnselEnabled = 11;
+    public const int ResponseGetAnselEnabled = 13;
+    public const int ResponseIsAnselAvailable = 19;
+    public const int ResponseGetProcessInfo = 34;
+    public const int ResponseGetFeatureSet = 39;
     public const int ResponseSetFilter = 17;
     public const int ResponseSetFilterAttribute = 18;
     public const int ResponseGetFilterInfo = 24;
@@ -78,14 +91,22 @@ public static class AnselIpc
 
     private static readonly Dictionary<int, string> RequestNames = new()
     {
+        [RequestSetAnselEnabled] = "SetAnselEnabledRequest",
         [RequestGetFilterList] = "GetFilterListRequest",
+        [RequestGetAnselEnabled] = "GetAnselEnabledRequest",
         [RequestSetFilter] = "SetFilterRequest",
         [RequestSetFilterAttribute] = "SetFilterAttributeRequest",
+        [RequestIsAnselAvailable] = "IsAnselAvailableRequest",
         [RequestGetFilterInfo] = "GetFilterInfoRequest",
         [RequestResetFilterValues] = "ResetFilterValuesRequest",
         [RequestResetAllFilterValues] = "ResetAllFilterValuesRequest",
         [RequestIpcVersion] = "IpcVersionRequest",
+        [RequestUIReady] = "UIReadyRequest",
+        [RequestGetProcessInfo] = "GetProcessInfoRequest",
         [RequestResetEntireStack] = "ResetEntireStackRequest",
+        [RequestGetFeatureSet] = "GetFeatureSetRequest",
+        [RequestGetEnabledFeatureSet] = "GetEnabledFeatureSetRequest",
+        [RequestAnselReady] = "AnselReadyRequest",
         [RequestInsertFilter] = "InsertFilterRequest",
         [RequestRemoveFilter] = "RemoveFilterRequest",
         [RequestMoveFilter] = "MoveFilterRequest",
@@ -96,6 +117,11 @@ public static class AnselIpc
     private static readonly Dictionary<int, string> ResponseNames = new()
     {
         [ResponseGetFilterList] = "GetFilterListResponse",
+        [ResponseSetAnselEnabled] = "SetAnselEnabledResponse",
+        [ResponseGetAnselEnabled] = "GetAnselEnabledResponse",
+        [ResponseIsAnselAvailable] = "IsAnselAvailableResponse",
+        [ResponseGetProcessInfo] = "GetProcessInfoResponse",
+        [ResponseGetFeatureSet] = "GetFeatureSetResponse",
         [ResponseSetFilter] = "SetFilterResponse",
         [ResponseSetFilterAttribute] = "SetFilterAttributeResponse",
         [ResponseGetFilterInfo] = "GetFilterInfoResponse",
@@ -134,6 +160,29 @@ public static class AnselIpc
 
     /// <summary><c>IpcVersionRequest</c> (oneof field 26, empty).</summary>
     public static byte[] IpcVersionRequest() => WrapRequest(EncodeRequest(RequestIpcVersion));
+
+    /// <summary>
+    /// <c>SetAnselEnabledRequest</c> (oneof field 1): <c>major=1</c>, <c>minor=2</c>,
+    /// <c>patch=3</c>, <c>enabled=4</c>, <c>leaveFiltersEnabled=5</c>,
+    /// <c>pauseApplication=6</c>.
+    /// </summary>
+    public static byte[] SetAnselEnabledRequest(
+        uint major,
+        uint minor,
+        uint patch,
+        bool enabled,
+        bool leaveFiltersEnabled = true,
+        bool pauseApplication = false)
+    {
+        var w = new ProtoWriter();
+        w.WriteUInt32(1, major);
+        w.WriteUInt32(2, minor);
+        w.WriteUInt32(3, patch);
+        w.WriteBool(4, enabled);
+        w.WriteBool(5, leaveFiltersEnabled);
+        w.WriteBool(6, pauseApplication);
+        return WrapRequest(EncodeRequest(RequestSetAnselEnabled, w.ToArray()));
+    }
 
     /// <summary>
     /// Parses an <c>AnselIPCMessage</c> byte payload. Throws
@@ -212,6 +261,23 @@ public static class AnselIpc
         return result;
     }
 
+    /// <summary>Reads an optional length-delimited string field from a submessage.</summary>
+    public static string? ReadString(byte[] message, int field)
+    {
+        var r = new ProtoReader(message);
+        while (!r.End)
+        {
+            var tag = r.ReadVarint();
+            var number = (int)(tag >> 3);
+            var wire = (int)(tag & 7);
+            if (number == field && wire == 2)
+                return Encoding.UTF8.GetString(r.ReadBytes());
+            r.Skip(wire);
+        }
+
+        return null;
+    }
+
     /// <summary>Reads an optional varint field (e.g. status = 1) from a submessage.</summary>
     public static ulong? ReadVarint(byte[] message, int field)
     {
@@ -250,6 +316,22 @@ public static class AnselIpc
             else if (message.Direction == AnselIpcDirection.Response && message.OneofField == ResponseIpcVersion)
             {
                 detail = $" major={ReadVarint(message.Payload, 1)} minor={ReadVarint(message.Payload, 2)} patch={ReadVarint(message.Payload, 3)}";
+            }
+            else if (message.Direction == AnselIpcDirection.Response && message.OneofField == ResponseGetAnselEnabled)
+            {
+                detail = $" enabled={ReadVarint(message.Payload, 1)}";
+            }
+            else if (message.Direction == AnselIpcDirection.Response && message.OneofField == ResponseIsAnselAvailable)
+            {
+                detail = $" available={ReadVarint(message.Payload, 1)}";
+            }
+            else if (message.Direction == AnselIpcDirection.Response && message.OneofField == ResponseGetProcessInfo)
+            {
+                detail = $" processId={ReadVarint(message.Payload, 2)} processPath={ReadString(message.Payload, 3)}";
+            }
+            else if (message.Direction == AnselIpcDirection.Response && message.OneofField == ResponseGetFeatureSet)
+            {
+                detail = $" sdkDetected={ReadVarint(message.Payload, 1)} modsAvailable={ReadVarint(message.Payload, 2)} restyleAvailable={ReadVarint(message.Payload, 3)} allowOffline={ReadVarint(message.Payload, 4)}";
             }
             else if (message.Direction == AnselIpcDirection.Response)
             {

@@ -1452,6 +1452,25 @@ internal static class Program
         Equal(AnselIpc.RequestIpcVersion, version.OneofField, "version field");
         Equal("IpcVersionRequest", version.OneofName, "version name");
 
+        // SetAnselEnabledRequest(7, 9, 0, enabled=true, leave=true, pause=false):
+        // request{oneof 1{1:7, 2:9, 3:0, 4:true, 5:true, 6:false}} -> 16 bytes on the wire.
+        byte[] enable = AnselIpc.SetAnselEnabledRequest(7, 9, 0, enabled: true);
+        Equal(16, enable.Length, "session enable length");
+        SeqEqual(new byte[] { 0x0A, 0x0E, 0x0A, 0x0C, 0x08, 0x07, 0x10, 0x09, 0x18, 0x00, 0x20, 0x01, 0x28, 0x01, 0x30, 0x00 },
+            enable, "session enable bytes");
+        AnselIpcMessage enabled = AnselIpc.Parse(enable);
+        Equal(AnselIpc.RequestSetAnselEnabled, enabled.OneofField, "session enable oneof");
+        Equal("SetAnselEnabledRequest", enabled.OneofName, "session enable name");
+        Equal((ulong?)7, AnselIpc.ReadVarint(enabled.Payload, 1), "major");
+        Equal((ulong?)9, AnselIpc.ReadVarint(enabled.Payload, 2), "minor");
+        Equal((ulong?)0, AnselIpc.ReadVarint(enabled.Payload, 3), "patch");
+        Equal((ulong?)1, AnselIpc.ReadVarint(enabled.Payload, 4), "enabled flag");
+        Equal((ulong?)1, AnselIpc.ReadVarint(enabled.Payload, 5), "leave filters flag");
+        Equal((ulong?)0, AnselIpc.ReadVarint(enabled.Payload, 6), "pause flag");
+
+        byte[] disable = AnselIpc.SetAnselEnabledRequest(7, 9, 0, enabled: false);
+        Equal((ulong?)0, AnselIpc.ReadVarint(AnselIpc.Parse(disable).Payload, 4), "disabled flag");
+
         Throws<InvalidDataException>(() => AnselIpc.Parse(new byte[] { 0x0A, 0x05, 0x1A }), "truncated inner");
         Throws<InvalidDataException>(() => AnselIpc.Parse(new byte[] { 0x08, 0x01 }), "wrong outer wire type");
         Throws<InvalidDataException>(() => AnselIpc.Parse(new byte[] { 0x12, 0x00 }), "empty response");

@@ -1308,13 +1308,27 @@ internal static class Program
 
         if (options.Bool("ansel-requests"))
         {
-            var requests = new (string Label, byte[] Payload)[]
+            // Handshake first (the in-game NvCamera answered IpcVersionRequest in live
+            // testing before any other request did), then the filter queries.
+            bool enableSession = options.Bool("ansel-enable-session");
+            var requestList = new List<(string Label, byte[] Payload, int PauseMs)>
             {
-                ("GetFilterListRequest", AnselIpc.GetFilterListRequest()),
-                ("GetStackInfoRequest", AnselIpc.GetStackInfoRequest()),
-                ("IpcVersionRequest", AnselIpc.IpcVersionRequest()),
+                ("IpcVersionRequest", AnselIpc.IpcVersionRequest(), 700),
             };
-            foreach ((string label, byte[] payload) in requests)
+            if (enableSession)
+            {
+                requestList.Add(("SetAnselEnabledRequest(enable)", AnselIpc.SetAnselEnabledRequest(7, 9, 0, enabled: true), 700));
+                requestList.Add(("GetAnselEnabledRequest", AnselIpc.WrapRequest(AnselIpc.EncodeRequest(AnselIpc.RequestGetAnselEnabled)), 500));
+            }
+
+            requestList.Add(("IsAnselAvailableRequest", AnselIpc.WrapRequest(AnselIpc.EncodeRequest(AnselIpc.RequestIsAnselAvailable)), 500));
+            requestList.Add(("GetProcessInfoRequest", AnselIpc.WrapRequest(AnselIpc.EncodeRequest(AnselIpc.RequestGetProcessInfo)), 500));
+            requestList.Add(("GetFeatureSetRequest", AnselIpc.WrapRequest(AnselIpc.EncodeRequest(AnselIpc.RequestGetFeatureSet)), 500));
+            requestList.Add(("GetEnabledFeatureSetRequest", AnselIpc.WrapRequest(AnselIpc.EncodeRequest(AnselIpc.RequestGetEnabledFeatureSet)), 500));
+            requestList.Add(("GetFilterListRequest", AnselIpc.GetFilterListRequest(), 700));
+            requestList.Add(("GetStackInfoRequest", AnselIpc.GetStackInfoRequest(), 700));
+            var requests = requestList.ToArray();
+            foreach ((string label, byte[] payload, int pauseMs) in requests)
             {
                 var request = new BusMessage
                 {
@@ -1328,7 +1342,7 @@ internal static class Program
                 bool posted = client.PostMessage(request);
                 if (!json)
                     ConsoleUi.Info($"ansel-probe: {label} posted={posted} target=Ansel:NvCamera ansel={payload.Length}B");
-                Thread.Sleep(400);
+                Thread.Sleep(pauseMs);
             }
         }
 
@@ -1338,6 +1352,23 @@ internal static class Program
         var deadline = DateTime.UtcNow.AddSeconds(seconds);
         while (DateTime.UtcNow < deadline)
             Thread.Sleep(100);
+
+        if (options.Bool("ansel-enable-session"))
+        {
+            var disable = new BusMessage
+            {
+                UniqueId = MessageBusClient.NewUniqueId(),
+                SourceSystem = client.System,
+                SourceModule = client.Module,
+                TargetSystem = "Ansel",
+                TargetModule = "NvCamera",
+                Generic = new BusGeneric { Type = 0, Data = AnselIpc.SetAnselEnabledRequest(7, 9, 0, enabled: false, leaveFiltersEnabled: true, pauseApplication: false) },
+            };
+            bool posted = client.PostMessage(disable);
+            if (!json)
+                ConsoleUi.Info($"ansel-probe: SetAnselEnabledRequest(disable) posted={posted}");
+            Thread.Sleep(300);
+        }
 
         var items = received.ToArray();
         if (json)
