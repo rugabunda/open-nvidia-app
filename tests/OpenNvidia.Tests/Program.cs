@@ -55,6 +55,8 @@ internal static class Program
         Run("bus message required fields", TestBusMessageRequiredFields);
         Run("bus message unknown fields", TestBusMessageUnknownFields);
         Run("bus message malformed", TestBusMessageMalformed);
+        Run("ansel ipc request envelope", TestAnselIpcRequestEnvelope);
+        Run("ansel ipc response parse", TestAnselIpcResponseParse);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -1427,6 +1429,101 @@ internal static class Program
             if (Directory.Exists(root))
                 Directory.Delete(root, true);
         }
+    }
+
+    private static void TestAnselIpcRequestEnvelope()
+    {
+        // AnselIPCMessage{request(1): AnselIPCRequest{getFilterListRequest(3): {}}}
+        SeqEqual(new byte[] { 0x0A, 0x02, 0x1A, 0x00 }, AnselIpc.GetFilterListRequest(), "get filter list request bytes");
+        // getStackInfoRequest is oneof field 47 -> tag 0x17A -> FA 02.
+        SeqEqual(new byte[] { 0x0A, 0x03, 0xFA, 0x02, 0x00 }, AnselIpc.GetStackInfoRequest(), "get stack info request bytes");
+
+        AnselIpcMessage list = AnselIpc.Parse(AnselIpc.GetFilterListRequest());
+        Equal(AnselIpcDirection.Request, list.Direction, "direction");
+        Equal(AnselIpc.RequestGetFilterList, list.OneofField, "oneof field");
+        Equal("GetFilterListRequest", list.OneofName, "oneof name");
+        Equal(0, list.Payload.Length, "empty payload");
+
+        AnselIpcMessage stack = AnselIpc.Parse(AnselIpc.GetStackInfoRequest());
+        Equal(AnselIpc.RequestGetStackInfo, stack.OneofField, "stack info field");
+        Equal("GetStackInfoRequest", stack.OneofName, "stack info name");
+
+        AnselIpcMessage version = AnselIpc.Parse(AnselIpc.IpcVersionRequest());
+        Equal(AnselIpc.RequestIpcVersion, version.OneofField, "version field");
+        Equal("IpcVersionRequest", version.OneofName, "version name");
+
+        Throws<InvalidDataException>(() => AnselIpc.Parse(new byte[] { 0x0A, 0x05, 0x1A }), "truncated inner");
+        Throws<InvalidDataException>(() => AnselIpc.Parse(new byte[] { 0x08, 0x01 }), "wrong outer wire type");
+        Throws<InvalidDataException>(() => AnselIpc.Parse(new byte[] { 0x12, 0x00 }), "empty response");
+    }
+
+    private static void TestAnselIpcResponseParse()
+    {
+        static byte[] Utf8Field(int field, string text)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(text);
+            var list = new List<byte>();
+            list.Add((byte)((field << 3) | 2));
+            list.Add((byte)bytes.Length);
+            list.AddRange(bytes);
+            return list.ToArray();
+        }
+
+        static byte[] Wrap(int field, byte[] payload)
+        {
+            static byte[] Varint(ulong value)
+            {
+                var bytes = new List<byte>();
+                while (value >= 0x80)
+                {
+                    bytes.Add((byte)(value | 0x80));
+                    value >>= 7;
+                }
+
+                bytes.Add((byte)value);
+                return bytes.ToArray();
+            }
+
+            var result = new List<byte>();
+            result.AddRange(Varint(((ulong)field << 3) | 2));
+            result.AddRange(Varint((ulong)payload.Length));
+            result.AddRange(payload);
+            return result.ToArray();
+        }
+
+        byte[] filterList = Utf8Field(1, @"C:\DriverStore\FileRepository\nv_dispsi.inf_amd64_x\NvCamera\Details.fx")
+            .Concat(Utf8Field(1, @"C:\DriverStore\FileRepository\nv_dispsi.inf_amd64_x\NvCamera\NvVignette.fx"))
+            .Concat(Utf8Field(2, "Details"))
+            .Concat(Utf8Field(2, "Vignette"))
+            .ToArray();
+        byte[] inner = Wrap(AnselIpc.ResponseGetFilterList, filterList);
+        byte[] outer = Wrap(AnselIpc.OuterResponseField, inner);
+
+        AnselIpcMessage response = AnselIpc.Parse(outer);
+        Equal(AnselIpcDirection.Response, response.Direction, "response direction");
+        Equal(AnselIpc.ResponseGetFilterList, response.OneofField, "response field");
+        Equal("GetFilterListResponse", response.OneofName, "response name");
+        List<string> ids = AnselIpc.ReadStrings(response.Payload, 1);
+        List<string> names = AnselIpc.ReadStrings(response.Payload, 2);
+        Equal(2, ids.Count, "id count");
+        Equal("Details.fx", Path.GetFileName(ids[0]), "first id");
+        SeqEqual(new[] { "Details", "Vignette" }, names, "names");
+
+        string summary = AnselIpc.Summarize(response);
+        True(summary.Contains("response GetFilterListResponse", StringComparison.Ordinal), "summary names operation");
+        True(summary.Contains("Details.fx", StringComparison.Ordinal), "summary lists ids");
+
+        // A generic status response: setFilterAttributeResponse (oneof 18) / status kOk (1).
+        byte[] statusInner = Wrap(AnselIpc.ResponseSetFilterAttribute, new byte[] { 0x08, 0x01 });
+        AnselIpcMessage status = AnselIpc.Parse(Wrap(AnselIpc.OuterResponseField, statusInner));
+        Equal(AnselIpc.ResponseSetFilterAttribute, status.OneofField, "status response field");
+        Equal((ulong?)1, AnselIpc.ReadVarint(status.Payload, 1), "status kOk");
+        Equal((ulong?)null, AnselIpc.ReadVarint(status.Payload, 9), "missing varint is null");
+
+        // Unmapped oneof fields keep a null name instead of guessing.
+        AnselIpcMessage unknown = AnselIpc.Parse(Wrap(AnselIpc.OuterResponseField, Wrap(99, Array.Empty<byte>())));
+        Equal(99, unknown.OneofField, "unknown field number");
+        True(unknown.OneofName is null, "unknown field has no name");
     }
 
     private static void TestBusMessageRoundTrip()

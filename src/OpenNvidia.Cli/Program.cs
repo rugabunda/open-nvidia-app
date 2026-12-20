@@ -1284,27 +1284,56 @@ internal static class Program
         {
             ConsoleUi.Info($"joined MessageBus as {client.System}:{client.Module}");
             ConsoleUi.Info($"library: {client.LibraryPath}");
-            if (sendTest)
+        }
+
+        if (sendTest)
+        {
+            var probe = new BusMessage
             {
-                var probe = new BusMessage
+                UniqueId = MessageBusClient.NewUniqueId(),
+                SourceSystem = client.System,
+                SourceModule = client.Module,
+                TargetSystem = "Nvoc",
+                TargetModule = "ProbeSink",
+                Generic = new BusGeneric
+                {
+                    Type = 0,
+                    Data = Encoding.UTF8.GetBytes("{\"nvoc\":\"bus-probe\"}"),
+                },
+            };
+            bool posted = client.PostMessage(probe);
+            if (!json)
+                ConsoleUi.Info($"send-test: posted={posted} target=Nvoc:ProbeSink bytes={probe.Encode().Length}");
+        }
+
+        if (options.Bool("ansel-requests"))
+        {
+            var requests = new (string Label, byte[] Payload)[]
+            {
+                ("GetFilterListRequest", AnselIpc.GetFilterListRequest()),
+                ("GetStackInfoRequest", AnselIpc.GetStackInfoRequest()),
+                ("IpcVersionRequest", AnselIpc.IpcVersionRequest()),
+            };
+            foreach ((string label, byte[] payload) in requests)
+            {
+                var request = new BusMessage
                 {
                     UniqueId = MessageBusClient.NewUniqueId(),
                     SourceSystem = client.System,
                     SourceModule = client.Module,
-                    TargetSystem = "Nvoc",
-                    TargetModule = "ProbeSink",
-                    Generic = new BusGeneric
-                    {
-                        Type = 0,
-                        Data = Encoding.UTF8.GetBytes("{\"nvoc\":\"bus-probe\"}"),
-                    },
+                    TargetSystem = "Ansel",
+                    TargetModule = "NvCamera",
+                    Generic = new BusGeneric { Type = 0, Data = payload },
                 };
-                bool posted = client.PostMessage(probe);
-                ConsoleUi.Info($"send-test: posted={posted} target=Nvoc:ProbeSink bytes={probe.Encode().Length}");
+                bool posted = client.PostMessage(request);
+                if (!json)
+                    ConsoleUi.Info($"ansel-probe: {label} posted={posted} target=Ansel:NvCamera ansel={payload.Length}B");
+                Thread.Sleep(400);
             }
-
-            ConsoleUi.Info($"listening for {seconds}s ...");
         }
+
+        if (!json)
+            ConsoleUi.Info($"listening for {seconds}s ...");
 
         var deadline = DateTime.UtcNow.AddSeconds(seconds);
         while (DateTime.UtcNow < deadline)
@@ -1327,6 +1356,7 @@ internal static class Program
                 genericPreview = BusPreview(i.Message.Generic?.Data),
                 peers = i.Message.Peers.Count,
                 peerNames = i.Message.Peers.Select(p => p.System + ":" + p.Module).ToArray(),
+                ansel = BusAnselSummary(i.Message.Generic?.Data),
                 referenceUniqueId = i.Message.ReferenceUniqueId,
                 bytes = i.Raw.Length,
             }).ToArray());
@@ -1352,12 +1382,29 @@ internal static class Program
             }
             if (m.Generic is not null)
                 extras.Add($"generic.type={m.Generic.Type?.ToString() ?? "-"} data={m.Generic.Data?.Length ?? 0}B {BusPreview(m.Generic.Data)}");
+            string? ansel = BusAnselSummary(m.Generic?.Data);
+            if (ansel is not null)
+                extras.Add("ansel: " + ansel);
             if (!string.IsNullOrEmpty(m.ReferenceUniqueId))
                 extras.Add($"ref={m.ReferenceUniqueId}");
             ConsoleUi.Info($"[{item.At:HH:mm:ss.fff}] {m.SourceSystem}:{m.SourceModule} -> {target}  {string.Join(" ", extras)}".TrimEnd());
         }
 
         return ExitOk;
+    }
+
+    private static string? BusAnselSummary(byte[]? data)
+    {
+        if (data is null || data.Length == 0)
+            return null;
+        try
+        {
+            return AnselIpc.Summarize(AnselIpc.Parse(data));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static string BusPreview(byte[]? data)
