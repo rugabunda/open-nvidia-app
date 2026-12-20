@@ -147,6 +147,9 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<SettingRow> ProfileSettings { get; }
     public ICollectionView SettingsView { get; }
 
+    /// <summary>Live in-game filter stack driven through NvCamera AnselIpc (Classic filters panel).</summary>
+    public LiveFiltersViewModel LiveFilters { get; } = new();
+
     public string[] HdrModes { get; } = { "Off", "Driver", "Overlay" };
     public string[] Themes { get; } = { ThemeManager.Dark, ThemeManager.Light };
 

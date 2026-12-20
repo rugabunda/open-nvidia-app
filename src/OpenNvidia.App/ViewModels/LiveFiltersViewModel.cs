@@ -1,0 +1,702 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using OpenNvidia.Core.NvCamera;
+
+namespace OpenNvidia.App.ViewModels;
+
+/// <summary>
+/// Drives the running game's live NvCamera filter stack over MessageBus /
+/// AnselIpc: connect as <c>Ansel:NvCameraControl</c>, open the Mods-only
+/// session, read the catalogue and stack, push slider and boolean changes, and
+/// insert/remove/reset filters. Nothing here writes DRS profiles.
+/// </summary>
+/// <remarks>
+/// AnselIpc has no request ids (responses are matched FIFO by response field),
+/// so every single request on the session goes through <see cref="_sessionGate"/>.
+/// High-level mutations (connect, disconnect, add, remove, reset) additionally
+/// serialize through <see cref="_opsGate"/>. All public members are meant to be
+/// called from the UI thread; failures are reported through <see cref="StatusText"/>.
+/// </remarks>
+public sealed class LiveFiltersViewModel : ObservableObject
+{
+    private const string DefaultStatus =
+        "Not connected. Start a game with its NVIDIA NvCamera/overlay IPC active, then connect.";
+
+    private readonly SemaphoreSlim _opsGate = new(1, 1);
+    private readonly SemaphoreSlim _sessionGate = new(1, 1);
+
+    private NvCameraSession? _session;
+    private bool _isConnected;
+    private bool _isBusy;
+    private string _statusText = DefaultStatus;
+    private LiveFilterChoice? _selectedAddFilter;
+    private int _stackGeneration;
+
+    /// <summary>Filter catalogue reported by the game (GetFilterList).</summary>
+    public ObservableCollection<LiveFilterChoice> AvailableFilters { get; } = new();
+
+    /// <summary>Filters currently stacked in the game, rebuilt whenever the stack changes.</summary>
+    public ObservableCollection<LiveStackFilter> Stack { get; } = new();
+
+    public bool IsConnected
+    {
+        get => _isConnected;
+        private set
+        {
+            if (!Set(ref _isConnected, value))
+                return;
+            RaiseConnectionState();
+        }
+    }
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set
+        {
+            if (!Set(ref _isBusy, value))
+                return;
+            OnPropertyChanged(nameof(IsNotBusy));
+            RaiseCommandStates();
+        }
+    }
+
+    public bool IsNotBusy => !_isBusy;
+
+    /// <summary>Friendly connection / operation message, including failures.</summary>
+    public string StatusText
+    {
+        get => _statusText;
+        private set => Set(ref _statusText, value);
+    }
+
+    public LiveFilterChoice? SelectedAddFilter
+    {
+        get => _selectedAddFilter;
+        set
+        {
+            if (Set(ref _selectedAddFilter, value))
+                OnPropertyChanged(nameof(CanAddFilter));
+        }
+    }
+
+    /// <summary>True while a session or an in-flight connect exists (used when the window closes).</summary>
+    public bool HasActiveSession => _session is not null || IsConnected || IsBusy;
+
+    public bool CanConnect => !IsBusy && !IsConnected;
+    public bool CanDisconnect => !IsBusy && IsConnected;
+    public bool CanChooseFilter => IsConnected && !IsBusy && AvailableFilters.Count > 0;
+    public bool CanAddFilter => CanChooseFilter && SelectedAddFilter is not null;
+    public bool CanEditStack => IsConnected && !IsBusy;
+
+    public Visibility EmptyStackVisibility => Stack.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public string EmptyStackText => !IsConnected
+        ? "Connect while the game is running to read and edit its live filter stack."
+        : Stack.Count == 0
+            ? "No filters are stacked in the game. Pick a filter above and add it."
+            : string.Empty;
+
+    /// <summary>
+    /// Connects to the game's NvCamera peer, opens the Mods-only session, reads
+    /// the filter catalogue and the current stack, and builds editable controls.
+    /// Never throws: failures reset the state and land in <see cref="StatusText"/>.
+    /// </summary>
+    public async Task ConnectAsync()
+    {
+        if (!await _opsGate.WaitAsync(0))
+            return;
+
+        try
+        {
+            if (IsConnected)
+                return;
+
+            IsBusy = true;
+            StatusText = "Connecting to the in-game NvCamera peer...";
+            NvCameraSession? session = null;
+
+            try
+            {
+                await _sessionGate.WaitAsync();
+                try
+                {
+                    // The MessageBus join blocks while it waits for the broadcaster; keep the UI thread free.
+                    session = await Task.Run(() => NvCameraSession.Connect());
+                    await session.EnableModsSessionAsync();
+                    IReadOnlyList<(string Id, string Name)> filterList = await session.GetFilterListAsync();
+                    IReadOnlyList<string> stackIds = await session.GetStackInfoAsync();
+
+                    var choices = new List<LiveFilterChoice>(filterList.Count);
+                    foreach (var (id, name) in filterList)
+                    {
+                        if (string.IsNullOrWhiteSpace(id))
+                            continue;
+                        choices.Add(new LiveFilterChoice(id, name));
+                    }
+
+                    int generation = _stackGeneration + 1;
+                    var items = new List<LiveStackFilter>();
+                    for (int i = 1; i < stackIds.Count; i++)
+                    {
+                        string id = stackIds[i];
+                        if (IsNoneFilter(id))
+                            continue;
+                        items.Add(await ReadStackFilterAsync(session, choices, id, i, generation));
+                    }
+
+                    _session = session;
+                    session = null;
+
+                    AvailableFilters.Clear();
+                    foreach (LiveFilterChoice choice in choices)
+                        AvailableFilters.Add(choice);
+                    SelectedAddFilter = AvailableFilters.FirstOrDefault();
+
+                    IsConnected = true;
+                    ReplaceStack(items, generation);
+
+                    var version = _session.IpcVersion;
+                    string text = $"Connected · IPC {version.Major}.{version.Minor}.{version.Patch} · {AvailableFilters.Count} filters available";
+                    if (Stack.Count > 0)
+                        text += $" · {Stack.Count} in stack";
+                    StatusText = text;
+                }
+                finally
+                {
+                    _sessionGate.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    session?.Dispose();
+                }
+                catch
+                {
+                    // Best-effort cleanup of a half-open session.
+                }
+
+                ClearState();
+                StatusText = DescribeConnectFailure(ex);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+        finally
+        {
+            _opsGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Best-effort DisableSessionAsync, then disposes the session and clears
+    /// state so a later <see cref="ConnectAsync"/> starts fresh. Never throws.
+    /// </summary>
+    public async Task DisconnectAsync()
+    {
+        await _opsGate.WaitAsync();
+        try
+        {
+            if (_session is null && !IsConnected)
+                return;
+
+            IsBusy = true;
+            StatusText = "Disconnecting...";
+            string? disableError = null;
+
+            await _sessionGate.WaitAsync();
+            try
+            {
+                NvCameraSession? session = _session;
+                _session = null;
+                if (session is not null)
+                {
+                    try
+                    {
+                        if (session.IsConnected)
+                            await session.DisableSessionAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        disableError = DescribeFailure(ex);
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            session.Dispose();
+                        }
+                        catch
+                        {
+                            // Disposing a dead bus client is best-effort.
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                _sessionGate.Release();
+            }
+
+            ClearState();
+            StatusText = disableError is null
+                ? "Disconnected."
+                : $"Disconnected (the game did not acknowledge the disable request: {disableError}).";
+        }
+        finally
+        {
+            IsBusy = false;
+            _opsGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Inserts <see cref="SelectedAddFilter"/> at the first free stack index
+    /// (&gt;= 1), then re-reads the stack and rebuilds the controls.
+    /// </summary>
+    public async Task AddSelectedFilterAsync()
+    {
+        if (!await _opsGate.WaitAsync(0))
+            return;
+
+        try
+        {
+            if (!IsConnected || IsBusy || _session is null)
+                return;
+
+            LiveFilterChoice? choice = SelectedAddFilter;
+            if (choice is null)
+            {
+                StatusText = "Pick a filter to add first.";
+                return;
+            }
+
+            IsBusy = true;
+            await _sessionGate.WaitAsync();
+            try
+            {
+                NvCameraSession? session = _session;
+                if (session is null || !IsConnected)
+                    return;
+
+                int nextIndex = NextFreeStackIndex();
+                StatusText = $"Adding {choice.Name} at stack index {nextIndex}...";
+
+                int status;
+                try
+                {
+                    status = await session.InsertFilterAsync(choice.Id, nextIndex);
+                }
+                catch (Exception ex)
+                {
+                    StatusText = $"Add filter failed: {DescribeFailure(ex)}.";
+                    return;
+                }
+
+                if (status != NvCameraSession.StatusOk)
+                {
+                    StatusText = $"Add filter failed: the game returned status {status}.";
+                    return;
+                }
+
+                try
+                {
+                    await RefreshStackCoreAsync(session, AvailableFilters.ToList());
+                }
+                catch (Exception ex)
+                {
+                    StatusText = $"Added {choice.DisplayName} at stack index {nextIndex}, but refreshing the stack failed: {DescribeFailure(ex)}.";
+                    return;
+                }
+
+                StatusText = $"Added {choice.DisplayName} at stack index {nextIndex}.";
+            }
+            finally
+            {
+                _sessionGate.Release();
+                IsBusy = false;
+            }
+        }
+        finally
+        {
+            _opsGate.Release();
+        }
+    }
+
+    /// <summary>Removes a stacked filter and rebuilds the remaining stack.</summary>
+    public async Task RemoveFilterAsync(LiveStackFilter? filter)
+    {
+        if (filter is null || !await _opsGate.WaitAsync(0))
+            return;
+
+        try
+        {
+            if (!IsConnected || IsBusy || _session is null)
+                return;
+
+            IsBusy = true;
+            await _sessionGate.WaitAsync();
+            try
+            {
+                NvCameraSession? session = _session;
+                if (session is null || !IsConnected)
+                    return;
+
+                StatusText = $"Removing {filter.DisplayName}...";
+                int status;
+                try
+                {
+                    status = await session.RemoveFilterAsync(filter.StackIndex);
+                }
+                catch (Exception ex)
+                {
+                    StatusText = $"Remove {filter.DisplayName} failed: {DescribeFailure(ex)}.";
+                    return;
+                }
+
+                if (status != NvCameraSession.StatusOk)
+                {
+                    StatusText = $"Remove {filter.DisplayName} failed: the game returned status {status}.";
+                    return;
+                }
+
+                try
+                {
+                    await RefreshStackCoreAsync(session, AvailableFilters.ToList());
+                }
+                catch (Exception ex)
+                {
+                    StatusText = $"Removed {filter.DisplayName}, but refreshing the stack failed: {DescribeFailure(ex)}.";
+                    return;
+                }
+
+                StatusText = $"Removed {filter.DisplayName} from the stack.";
+            }
+            finally
+            {
+                _sessionGate.Release();
+                IsBusy = false;
+            }
+        }
+        finally
+        {
+            _opsGate.Release();
+        }
+    }
+
+    /// <summary>Resets one stacked filter to driver defaults and re-reads its values.</summary>
+    public async Task ResetFilterAsync(LiveStackFilter? filter)
+    {
+        if (filter is null || !await _opsGate.WaitAsync(0))
+            return;
+
+        try
+        {
+            if (!IsConnected || IsBusy || _session is null)
+                return;
+
+            IsBusy = true;
+            await _sessionGate.WaitAsync();
+            try
+            {
+                NvCameraSession? session = _session;
+                if (session is null || !IsConnected)
+                    return;
+
+                StatusText = $"Resetting {filter.DisplayName}...";
+                int status;
+                try
+                {
+                    status = await session.ResetFilterValuesAsync(filter.StackIndex);
+                }
+                catch (Exception ex)
+                {
+                    StatusText = $"Reset {filter.DisplayName} failed: {DescribeFailure(ex)}.";
+                    return;
+                }
+
+                if (status != NvCameraSession.StatusOk)
+                {
+                    StatusText = $"Reset {filter.DisplayName} failed: the game returned status {status}.";
+                    return;
+                }
+
+                try
+                {
+                    await RefreshStackCoreAsync(session, AvailableFilters.ToList());
+                }
+                catch (Exception ex)
+                {
+                    StatusText = $"Reset {filter.DisplayName}, but refreshing the stack failed: {DescribeFailure(ex)}.";
+                    return;
+                }
+
+                StatusText = $"Reset {filter.DisplayName} to its default values.";
+            }
+            finally
+            {
+                _sessionGate.Release();
+                IsBusy = false;
+            }
+        }
+        finally
+        {
+            _opsGate.Release();
+        }
+    }
+
+    /// <summary>Pushes one debounced slider value as raw normalised float(s).</summary>
+    internal async Task PushSliderAsync(LiveFilterControl control, double uiValue)
+    {
+        try
+        {
+            if (!IsConnected || control.Generation != _stackGeneration)
+                return;
+
+            float raw = control.ToRawValue(uiValue);
+            string formatted = control.FormatValue(uiValue);
+
+            await _sessionGate.WaitAsync();
+            try
+            {
+                NvCameraSession? session = _session;
+                if (session is null || !IsConnected || control.Generation != _stackGeneration)
+                    return;
+
+                int status = await session.SetFilterAttributeFloatAsync(
+                    control.FilterId, control.StackIndex, control.ControlId, new[] { raw });
+                if (status != NvCameraSession.StatusOk)
+                {
+                    StatusText = $"Could not set {control.DisplayName} on {control.FilterDisplayName}: the game returned status {status}.";
+                    return;
+                }
+
+                StatusText = $"{control.FilterDisplayName} · {control.DisplayName}: {formatted}";
+            }
+            finally
+            {
+                _sessionGate.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not set {control.DisplayName} on {control.FilterDisplayName}: {DescribeFailure(ex)}.";
+        }
+    }
+
+    /// <summary>Pushes one boolean toggle (serialized per control, so the latest toggle wins).</summary>
+    internal async Task PushBoolAsync(LiveFilterControl control, bool value)
+    {
+        try
+        {
+            if (!IsConnected || control.Generation != _stackGeneration)
+                return;
+
+            await _sessionGate.WaitAsync();
+            try
+            {
+                NvCameraSession? session = _session;
+                if (session is null || !IsConnected || control.Generation != _stackGeneration)
+                    return;
+
+                int status = await session.SetFilterAttributeBoolAsync(
+                    control.FilterId, control.StackIndex, control.ControlId, new[] { value });
+                if (status != NvCameraSession.StatusOk)
+                {
+                    StatusText = $"Could not set {control.DisplayName} on {control.FilterDisplayName}: the game returned status {status}.";
+                    return;
+                }
+
+                StatusText = $"{control.FilterDisplayName} · {control.DisplayName}: {(value ? "On" : "Off")}";
+            }
+            finally
+            {
+                _sessionGate.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not set {control.DisplayName} on {control.FilterDisplayName}: {DescribeFailure(ex)}.";
+        }
+    }
+
+    /// <summary>
+    /// Last-resort synchronous dispose for process exit: releases the MessageBus
+    /// identity without waiting for a DisableSession reply.
+    /// </summary>
+    public void DisposeSession()
+    {
+        NvCameraSession? session = _session;
+        _session = null;
+        _isConnected = false;
+        _stackGeneration++;
+        try
+        {
+            session?.Dispose();
+        }
+        catch
+        {
+            // Process exit path; never throw.
+        }
+    }
+
+    /// <summary>Records an unexpected handler failure in the section status instead of crashing the UI.</summary>
+    public void ReportFailure(string action, Exception ex)
+        => StatusText = $"{action} failed: {DescribeFailure(ex)}.";
+
+    private async Task RefreshStackCoreAsync(NvCameraSession session, IReadOnlyList<LiveFilterChoice> catalogue)
+    {
+        IReadOnlyList<string> stackIds = await session.GetStackInfoAsync();
+        int generation = _stackGeneration + 1;
+        var items = new List<LiveStackFilter>();
+        for (int i = 1; i < stackIds.Count; i++)
+        {
+            string id = stackIds[i];
+            if (IsNoneFilter(id))
+                continue;
+            items.Add(await ReadStackFilterAsync(session, catalogue, id, i, generation));
+        }
+
+        ReplaceStack(items, generation);
+    }
+
+    private async Task<LiveStackFilter> ReadStackFilterAsync(
+        NvCameraSession session,
+        IReadOnlyList<LiveFilterChoice> catalogue,
+        string stackEntryId,
+        int stackIndex,
+        int generation)
+    {
+        AnselIpc.AnselFilterProperties info = await session.GetFilterInfoAsync(stackIndex);
+        string filterId = string.IsNullOrWhiteSpace(info.FilterId) ? stackEntryId : info.FilterId;
+        string shaderFileName = Path.GetFileName(filterId);
+
+        string? catalogueName = null;
+        foreach (LiveFilterChoice entry in catalogue)
+        {
+            if (string.Equals(entry.Id, filterId, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(entry.ShaderFileName, shaderFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                catalogueName = entry.Name;
+                break;
+            }
+        }
+
+        string displayName = FirstNonEmpty(
+            info.FilterDisplayNameEnglish,
+            info.FilterDisplayName,
+            catalogueName,
+            Path.GetFileNameWithoutExtension(filterId),
+            filterId);
+
+        var controls = new List<LiveFilterControl>(info.Controls.Count);
+        foreach (AnselIpc.AnselControlInfo controlInfo in info.Controls)
+        {
+            LiveFilterControl? control = LiveFilterControl.Create(
+                this, displayName, filterId, stackIndex, generation, controlInfo);
+            if (control is not null)
+                controls.Add(control);
+        }
+
+        return new LiveStackFilter(stackIndex, filterId, displayName, controls);
+    }
+
+    private void ReplaceStack(IReadOnlyList<LiveStackFilter> items, int generation)
+    {
+        _stackGeneration = generation;
+        Stack.Clear();
+        foreach (LiveStackFilter item in items)
+            Stack.Add(item);
+        OnPropertyChanged(nameof(EmptyStackVisibility));
+        OnPropertyChanged(nameof(EmptyStackText));
+    }
+
+    private void ClearState()
+    {
+        _session = null;
+        _stackGeneration++;
+        Stack.Clear();
+        AvailableFilters.Clear();
+        SelectedAddFilter = null;
+        IsConnected = false;
+        OnPropertyChanged(nameof(EmptyStackVisibility));
+        OnPropertyChanged(nameof(EmptyStackText));
+        RaiseCommandStates();
+    }
+
+    private int NextFreeStackIndex()
+    {
+        var occupied = new HashSet<int>();
+        foreach (LiveStackFilter item in Stack)
+            occupied.Add(item.StackIndex);
+
+        int index = 1;
+        while (occupied.Contains(index))
+            index++;
+        return index;
+    }
+
+    private void RaiseConnectionState()
+    {
+        OnPropertyChanged(nameof(HasActiveSession));
+        RaiseCommandStates();
+        OnPropertyChanged(nameof(EmptyStackVisibility));
+        OnPropertyChanged(nameof(EmptyStackText));
+    }
+
+    private void RaiseCommandStates()
+    {
+        OnPropertyChanged(nameof(CanConnect));
+        OnPropertyChanged(nameof(CanDisconnect));
+        OnPropertyChanged(nameof(CanChooseFilter));
+        OnPropertyChanged(nameof(CanAddFilter));
+        OnPropertyChanged(nameof(CanEditStack));
+    }
+
+    private static bool IsNoneFilter(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return true;
+        string trimmed = id.Trim();
+        return string.Equals(trimmed, "None", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(Path.GetFileNameWithoutExtension(trimmed), "None", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string DescribeConnectFailure(Exception ex) => ex switch
+    {
+        TimeoutException =>
+            "Connect failed: the game's NvCamera peer did not answer. If the official NVIDIA overlay is running, " +
+            "it holds the Ansel:NvCameraControl address — close the overlay and try again.",
+        FileNotFoundException =>
+            "Connect failed: NvMessageBus.dll was not found. Install the NVIDIA App/driver components that provide " +
+            "the MessageBus library, then try again.",
+        DllNotFoundException or BadImageFormatException =>
+            "Connect failed: the NVIDIA MessageBus library could not be loaded. Check the NVIDIA App/driver installation.",
+        NvCameraException => $"Connect failed: {ex.Message.TrimEnd('.')}.",
+        _ => $"Connect failed: {ex.Message.TrimEnd('.')}.",
+    };
+
+    private static string DescribeFailure(Exception ex) => ex switch
+    {
+        TimeoutException => "the game's NvCamera peer did not answer (it may have exited or left the session)",
+        ObjectDisposedException => "the live session was closed; reconnect",
+        FileNotFoundException => "NvMessageBus.dll was not found",
+        _ => ex.Message.TrimEnd('.'),
+    };
+
+    private static string FirstNonEmpty(params string?[] candidates)
+    {
+        foreach (string? candidate in candidates)
+        {
+            if (!string.IsNullOrWhiteSpace(candidate))
+                return candidate.Trim();
+        }
+
+        return string.Empty;
+    }
+}

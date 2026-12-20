@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.ComponentModel;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using OpenNvidia.App.Theming;
@@ -9,6 +10,8 @@ namespace OpenNvidia.App;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
+    private bool _closeDisconnectStarted;
+    private bool _allowClose;
 
     public MainWindow()
     {
@@ -16,6 +19,8 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
         Loaded += OnLoaded;
+        Closing += OnClosing;
+        Closed += (_, _) => _viewModel.LiveFilters.DisposeSession();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -37,6 +42,102 @@ public partial class MainWindow : Window
 
     private async void ToggleFilters_Click(object sender, RoutedEventArgs e)
         => await _viewModel.SetGameFiltersAsync(!_viewModel.ClassicFiltersEnabled);
+
+    private async void ConnectLiveFilters_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _viewModel.LiveFilters.ConnectAsync();
+        }
+        catch (Exception ex)
+        {
+            _viewModel.LiveFilters.ReportFailure("Connect", ex);
+        }
+    }
+
+    private async void DisconnectLiveFilters_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _viewModel.LiveFilters.DisconnectAsync();
+        }
+        catch (Exception ex)
+        {
+            _viewModel.LiveFilters.ReportFailure("Disconnect", ex);
+        }
+    }
+
+    private async void AddLiveFilter_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _viewModel.LiveFilters.AddSelectedFilterAsync();
+        }
+        catch (Exception ex)
+        {
+            _viewModel.LiveFilters.ReportFailure("Add filter", ex);
+        }
+    }
+
+    private async void RemoveLiveFilter_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: LiveStackFilter filter })
+            return;
+
+        try
+        {
+            await _viewModel.LiveFilters.RemoveFilterAsync(filter);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.LiveFilters.ReportFailure("Remove filter", ex);
+        }
+    }
+
+    private async void ResetLiveFilter_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: LiveStackFilter filter })
+            return;
+
+        try
+        {
+            await _viewModel.LiveFilters.ResetFilterAsync(filter);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.LiveFilters.ReportFailure("Reset filter", ex);
+        }
+    }
+
+    private void LiveFilterSlider_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Slider { DataContext: LiveFilterControl control })
+            control.Arm();
+    }
+
+    private async void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_allowClose || !_viewModel.LiveFilters.HasActiveSession)
+            return;
+
+        // Best-effort: disable and dispose the session so the game's NvCamera peer leaves the bus cleanly.
+        e.Cancel = true;
+        if (_closeDisconnectStarted)
+            return;
+
+        _closeDisconnectStarted = true;
+        try
+        {
+            await _viewModel.LiveFilters.DisconnectAsync();
+        }
+        catch
+        {
+            // Closing must never be blocked by a failed disconnect; Closed() disposes any leftover session.
+        }
+
+        _allowClose = true;
+        Close();
+    }
 
     private void ResetSetting_Click(object sender, RoutedEventArgs e)
     {
