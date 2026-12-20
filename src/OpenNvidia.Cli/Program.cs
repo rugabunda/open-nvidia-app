@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
+using System.Text;
 using OpenNvidia.Core.Backup;
 using OpenNvidia.Core.Hdr;
 using OpenNvidia.Core.Nvapi;
+using OpenNvidia.Core.NvCamera;
 using OpenNvidia.Core.Profiles;
 using OpenNvidia.Core.Programs;
 using OpenNvidia.Core.Safety;
@@ -74,6 +77,7 @@ internal static class Program
             "backup" => Backup(options),
             "reset" => Reset(options),
             "doctor" => Doctor(options),
+            "bus-probe" => BusProbe(options),
             "about" => About(),
             "help" or "-h" or "/?" => PrintHelp(),
             _ => Unknown(command),
@@ -1065,6 +1069,115 @@ internal static class Program
         return ExitUsage;
     }
 
+    private static int BusProbe(Options options)
+    {
+        string system = options.Value("system") ?? "Nvoc";
+        string module = options.Value("module") ?? "Probe";
+        int seconds = Math.Clamp(options.IntValue("seconds", 6), 1, 120);
+        bool sendTest = options.Bool("send-test");
+        bool json = options.Bool("json");
+
+        var received = new ConcurrentQueue<(DateTime At, BusMessage Message, byte[] Raw)>();
+        string? failure = null;
+        using var client = MessageBusClient.Connect(system, module);
+        client.MessageReceived += (message, raw) => received.Enqueue((DateTime.UtcNow, message, raw));
+        client.ReceiveFailed += reason => failure ??= reason;
+
+        if (!json)
+        {
+            ConsoleUi.Info($"joined MessageBus as {client.System}:{client.Module}");
+            ConsoleUi.Info($"library: {client.LibraryPath}");
+            if (sendTest)
+            {
+                var probe = new BusMessage
+                {
+                    UniqueId = MessageBusClient.NewUniqueId(),
+                    SourceSystem = client.System,
+                    SourceModule = client.Module,
+                    TargetSystem = "Nvoc",
+                    TargetModule = "ProbeSink",
+                    Generic = new BusGeneric
+                    {
+                        Type = 0,
+                        Data = Encoding.UTF8.GetBytes("{\"nvoc\":\"bus-probe\"}"),
+                    },
+                };
+                bool posted = client.PostMessage(probe);
+                ConsoleUi.Info($"send-test: posted={posted} target=Nvoc:ProbeSink bytes={probe.Encode().Length}");
+            }
+
+            ConsoleUi.Info($"listening for {seconds}s ...");
+        }
+
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < deadline)
+            Thread.Sleep(100);
+
+        var items = received.ToArray();
+        if (json)
+        {
+            ConsoleUi.Json(items.Select(i => new
+            {
+                at = i.At.ToString("O"),
+                sourceSystem = i.Message.SourceSystem,
+                sourceModule = i.Message.SourceModule,
+                targetSystem = i.Message.TargetSystem,
+                targetModule = i.Message.TargetModule,
+                joined = i.Message.Joined,
+                statusCode = i.Message.Status?.Code,
+                genericType = i.Message.Generic?.Type,
+                genericLength = i.Message.Generic?.Data?.Length ?? 0,
+                genericPreview = BusPreview(i.Message.Generic?.Data),
+                peers = i.Message.Peers.Count,
+                peerNames = i.Message.Peers.Select(p => p.System + ":" + p.Module).ToArray(),
+                referenceUniqueId = i.Message.ReferenceUniqueId,
+                bytes = i.Raw.Length,
+            }).ToArray());
+            return ExitOk;
+        }
+
+        ConsoleUi.Info($"received {items.Length} message(s)" + (failure is null ? "" : $" (last decode failure: {failure})"));
+        foreach (var item in items)
+        {
+            var m = item.Message;
+            string target = string.IsNullOrEmpty(m.TargetSystem) && string.IsNullOrEmpty(m.TargetModule)
+                ? "*"
+                : $"{m.TargetSystem}:{m.TargetModule}";
+            var extras = new List<string>();
+            if (m.Joined is not null)
+                extras.Add($"joined={m.Joined}");
+            if (m.Status?.Code is not null)
+                extras.Add($"status={m.Status.Code}");
+            if (m.Peers.Count > 0)
+            {
+                var names = string.Join(", ", m.Peers.Take(8).Select(p => p.System + ":" + p.Module));
+                extras.Add($"peers={m.Peers.Count}[{names}{(m.Peers.Count > 8 ? ", ..." : "")}]");
+            }
+            if (m.Generic is not null)
+                extras.Add($"generic.type={m.Generic.Type?.ToString() ?? "-"} data={m.Generic.Data?.Length ?? 0}B {BusPreview(m.Generic.Data)}");
+            if (!string.IsNullOrEmpty(m.ReferenceUniqueId))
+                extras.Add($"ref={m.ReferenceUniqueId}");
+            ConsoleUi.Info($"[{item.At:HH:mm:ss.fff}] {m.SourceSystem}:{m.SourceModule} -> {target}  {string.Join(" ", extras)}".TrimEnd());
+        }
+
+        return ExitOk;
+    }
+
+    private static string BusPreview(byte[]? data)
+    {
+        if (data is null || data.Length == 0)
+            return "";
+        int n = Math.Min(data.Length, 96);
+        for (var i = 0; i < n; i++)
+        {
+            if (data[i] < 0x20 || data[i] > 0x7E)
+                return "";
+        }
+
+        string text = Encoding.ASCII.GetString(data, 0, n);
+        return "\"" + (text.Length > 72 ? text[..72] : text) + (data.Length > n ? "..." : "") + "\"";
+    }
+
     private static int PrintHelp()
     {
         ConsoleUi.Info($"nvoc {Version} — Open NVIDIA App");
@@ -1088,6 +1201,8 @@ internal static class Program
         ConsoleUi.Info("  backup [--label TEXT] | --list          back up the DRS store (SHA-256 verified)");
         ConsoleUi.Info("  reset <profile|global> <setting>        restore a setting to the driver default");
         ConsoleUi.Info("  doctor [--json]                         environment and catalog checks");
+        ConsoleUi.Info("  bus-probe [--system S] [--module M] [--seconds N] [--send-test] [--json]");
+        ConsoleUi.Info("                                          MessageBus transport probe (diagnostic; default Nvoc:Probe)");
         ConsoleUi.Info("  about                                   version and scope");
         ConsoleUi.Info("");
         ConsoleUi.Info("global options:");
