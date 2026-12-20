@@ -1,0 +1,172 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+
+namespace OpenNvidia.App.Theming;
+
+public static class ThemeManager
+{
+    public const string Dark = "Dark";
+    public const string Light = "Light";
+
+    private static string SettingsPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "OpenNvidia",
+        "gui-settings.json");
+
+    public static string Current { get; private set; } = Dark;
+
+    public static void Initialize()
+    {
+        Current = Load();
+        ApplyToResources(Current);
+    }
+
+    public static void Apply(string theme)
+    {
+        Current = string.Equals(theme, Light, StringComparison.OrdinalIgnoreCase) ? Light : Dark;
+        ApplyToResources(Current);
+        ApplyTitleBarToMainWindow();
+    }
+
+    public static void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current }));
+        }
+        catch (IOException)
+        {
+            // Theme persistence is best-effort.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Theme persistence is best-effort.
+        }
+    }
+
+    public static void ApplyTitleBar(Window window)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero)
+            return;
+
+        var dark = Current == Dark ? 1 : 0;
+        var cornerPreference = 2; // DWMWCP_ROUND
+        try
+        {
+            _ = DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, 19, ref dark, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, 33, ref cornerPreference, sizeof(int));
+        }
+        catch (DllNotFoundException)
+        {
+            // Older Windows without dwmapi; title bar keeps the system theme.
+        }
+        catch (EntryPointNotFoundException)
+        {
+            // Older dwmapi; title bar keeps the system theme.
+        }
+    }
+
+    private static void ApplyTitleBarToMainWindow()
+    {
+        if (Application.Current?.MainWindow is { } window)
+            ApplyTitleBar(window);
+    }
+
+    private static void ApplyToResources(string theme)
+    {
+        var resources = Application.Current?.Resources;
+        if (resources is null)
+            return;
+
+        if (theme == Dark)
+        {
+            Set(resources, "WindowBackgroundBrush", "#121212");
+            Set(resources, "CardBrush", "#1B1B1B");
+            Set(resources, "CardBorderBrush", "#2F2F2F");
+            Set(resources, "SubtleBrush", "#222222");
+            Set(resources, "InkBrush", "#ECECEC");
+            Set(resources, "MutedBrush", "#9B9B9B");
+            Set(resources, "AccentBrush", "#76B900");
+            Set(resources, "AccentHoverBrush", "#8BD000");
+            Set(resources, "AccentPressedBrush", "#5E9400");
+            Set(resources, "AccentTextBrush", "#0C0C0C");
+            Set(resources, "HeaderBrush", "#0E0E0E");
+            Set(resources, "HeaderTextBrush", "#F5F5F5");
+            Set(resources, "HeaderMutedBrush", "#A0A0A0");
+            Set(resources, "InputBrush", "#242424");
+            Set(resources, "InputBorderBrush", "#3A3A3A");
+            Set(resources, "ButtonBrush", "#2B2B2B");
+            Set(resources, "ButtonBorderBrush", "#3A3A3A");
+            Set(resources, "ButtonHoverBrush", "#363636");
+            Set(resources, "ButtonPressedBrush", "#1F1F1F");
+            Set(resources, "SelectionBrush", "#2C3C1C");
+            Set(resources, "StatusBarBrush", "#0F0F0F");
+        }
+        else
+        {
+            Set(resources, "WindowBackgroundBrush", "#F3F4F6");
+            Set(resources, "CardBrush", "#FFFFFF");
+            Set(resources, "CardBorderBrush", "#E5E7EB");
+            Set(resources, "SubtleBrush", "#F9FAFB");
+            Set(resources, "InkBrush", "#111827");
+            Set(resources, "MutedBrush", "#6B7280");
+            Set(resources, "AccentBrush", "#2563EB");
+            Set(resources, "AccentHoverBrush", "#3B82F6");
+            Set(resources, "AccentPressedBrush", "#1D4ED8");
+            Set(resources, "AccentTextBrush", "#FFFFFF");
+            Set(resources, "HeaderBrush", "#111827");
+            Set(resources, "HeaderTextBrush", "#F9FAFB");
+            Set(resources, "HeaderMutedBrush", "#9CA3AF");
+            Set(resources, "InputBrush", "#FFFFFF");
+            Set(resources, "InputBorderBrush", "#D1D5DB");
+            Set(resources, "ButtonBrush", "#FFFFFF");
+            Set(resources, "ButtonBorderBrush", "#D1D5DB");
+            Set(resources, "ButtonHoverBrush", "#F3F4F6");
+            Set(resources, "ButtonPressedBrush", "#E5E7EB");
+            Set(resources, "SelectionBrush", "#DBEAFE");
+            Set(resources, "StatusBarBrush", "#FFFFFF");
+        }
+    }
+
+    private static void Set(ResourceDictionary resources, string key, string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)!);
+        brush.Freeze();
+        resources[key] = brush;
+    }
+
+    private static string Load()
+    {
+        try
+        {
+            if (!File.Exists(SettingsPath))
+                return Dark;
+
+            var settings = JsonSerializer.Deserialize<GuiSettings>(File.ReadAllText(SettingsPath));
+            return settings?.Theme == Light ? Light : Dark;
+        }
+        catch (IOException)
+        {
+            return Dark;
+        }
+        catch (JsonException)
+        {
+            return Dark;
+        }
+    }
+
+    private sealed class GuiSettings
+    {
+        public string Theme { get; set; } = Dark;
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+}

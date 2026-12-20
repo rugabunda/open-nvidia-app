@@ -1,0 +1,33 @@
+# Local-only study material: cloned third-party repos (each has its own .git,
+# and references/nvidia-reverse holds ~2.8 GB of captured evidence that must
+# not be redistributed). Kept on disk; never committed.
+/references/
+
+# Local version backups (source/build ZIPs), see versions/README.md.
+/versions/
+
+# Pre-build / ad-hoc archives kept on disk only.
+*.zip
+
+# Build outputs
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+
+# Scratch / logs / local shortcuts
+/tmp/
+*.log
+*.lnk
+
+# Local-only working files
+/screenshots/
+/TODO.md
+/PROGRESS.md
+/PLAN.md
+/opencode.json
+
+# OS noise
+Thumbs.db
+.DS_Store

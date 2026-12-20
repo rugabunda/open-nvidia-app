@@ -1,0 +1,8 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>OpenNvidia.Core</AssemblyName>
+    <RootNamespace>OpenNvidia.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

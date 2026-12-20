@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>nvoc-gui</AssemblyName>
+    <RootNamespace>OpenNvidia.App</RootNamespace>
+    <!-- WPF's XmlLanguage breaks under invariant globalization. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ApplicationIcon>..\..\icons\nvidia2.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\icons\nvidia2.ico" Link="icons\nvidia2.ico" />
+    <Resource Include="..\..\icons\nvidia2.png" Link="icons\nvidia2.png" />
+    <Resource Include="..\..\icons\nvidia2-64.png" Link="icons\nvidia2-64.png" />
+    <Resource Include="..\..\icons\nvidia2-128.png" Link="icons\nvidia2-128.png" />
+    <Resource Include="..\..\icons\nvidia2-32.png" Link="icons\nvidia2-32.png" />
+    <Resource Include="..\..\icons\uac-shield-32.png" Link="icons\uac-shield-32.png" />
+    <Resource Include="..\..\icons\nvidia-eye-16.png" Link="icons\nvidia-eye-16.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenNvidia.Core\OpenNvidia.Core.csproj" />
+  </ItemGroup>
+
+</Project>

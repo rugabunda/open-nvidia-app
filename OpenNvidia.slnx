@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpenNvidia.App/OpenNvidia.App.csproj" />
+    <Project Path="src/OpenNvidia.Cli/OpenNvidia.Cli.csproj" />
+    <Project Path="src/OpenNvidia.Core/OpenNvidia.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpenNvidia.Tests/OpenNvidia.Tests.csproj" />
+  </Folder>
+</Solution>

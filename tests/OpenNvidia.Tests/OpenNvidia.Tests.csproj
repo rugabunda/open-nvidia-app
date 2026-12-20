@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>OpenNvidia.Tests</AssemblyName>
+    <RootNamespace>OpenNvidia.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OpenNvidia.Core\OpenNvidia.Core.csproj" />
+  </ItemGroup>
+
+</Project>

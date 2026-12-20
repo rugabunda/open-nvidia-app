@@ -1,0 +1,747 @@
+<Window x:Class="OpenNvidia.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Open NVIDIA App"
+        Icon="pack://application:,,,/nvoc-gui;component/icons/nvidia2.ico"
+        Height="760" Width="1080"
+        MinHeight="620" MinWidth="900"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource InkBrush}"
+        FontFamily="Segoe UI" FontSize="13"
+        TextOptions.TextFormattingMode="Display">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="88" ResizeBorderThickness="6"
+                      CornerRadius="8" GlassFrameThickness="0"
+                      UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+            CornerRadius="8">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="{DynamicResource HeaderBrush}" Padding="20,11,0,11">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.RowSpan="2">
+                    <Image Source="pack://application:,,,/nvoc-gui;component/icons/nvidia2-32.png"
+                           Width="32" Height="32" VerticalAlignment="Top" HorizontalAlignment="Left"
+                           Margin="-9,0,0,0"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <StackPanel VerticalAlignment="Top" Margin="42,0,0,0">
+                        <TextBlock Text="Open NVIDIA App"
+                                   Foreground="{DynamicResource HeaderTextBrush}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="RTX HDR + RTX Dynamic Vibrance · NVAPI/DRS · offline"
+                                   Foreground="{DynamicResource HeaderMutedBrush}" FontSize="12" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Grid.Column="1" Grid.Row="0" Orientation="Horizontal"
+                            HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Margin="0,0,138,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <TextBlock Text="Theme" Foreground="{DynamicResource HeaderMutedBrush}"
+                               VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Width="96" AutomationProperties.Name="Theme"
+                              ItemsSource="{Binding Themes}"
+                              SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Grid.Row="0" Orientation="Horizontal"
+                            HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Margin="0,-11,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;"
+                            Click="Minimize_Click" ToolTip="Minimize"/>
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE922;"
+                            Click="Maximize_Click" ToolTip="Maximize"/>
+                    <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;"
+                            Click="Close_Click" ToolTip="Close"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="2"
+                            HorizontalAlignment="Right" Margin="0,4,16,0">
+                    <TextBlock Text="{Binding DriverSummary}" Foreground="{DynamicResource HeaderTextBrush}"
+                               HorizontalAlignment="Right"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,3,0,0">
+                        <Button Click="Elevate_Click"
+                                Style="{StaticResource ShieldButton}"
+                                Margin="0,0,6,0"
+                                Visibility="{Binding NotElevatedVisibility}"
+                                ToolTip="Restart as administrator"
+                                AutomationProperties.Name="Restart as administrator"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Image Source="pack://application:,,,/nvoc-gui;component/icons/uac-shield-32.png"
+                                   Width="18" Height="18"
+                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Button>
+                        <TextBlock Text="{Binding ElevationSummary}" Foreground="{DynamicResource HeaderMutedBrush}"
+                                   FontSize="11" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Tabs + profile actions -->
+        <Border Grid.Row="1" Padding="20,4,20,4" BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton Style="{StaticResource TabButton}" Content="Games"
+                                 AutomationProperties.Name="Games tab"
+                                 IsChecked="{Binding IsGamesTab, Mode=TwoWay}"/>
+                    <RadioButton Style="{StaticResource TabButton}" Content="Profiles"
+                                 AutomationProperties.Name="Profiles tab"
+                                 IsChecked="{Binding IsProfilesTab, Mode=TwoWay}"/>
+                    <RadioButton Style="{StaticResource TabButton}" Content="Global"
+                                 AutomationProperties.Name="Global tab"
+                                 IsChecked="{Binding IsGlobalTab, Mode=TwoWay}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding ProfilePanelVisibility}">
+                    <Button Content="Apply" Style="{StaticResource PrimaryButton}"
+                            Click="Apply_Click" IsEnabled="{Binding IsNotBusy}"
+                            ToolTip="Write the changed P0 rows (RTX HDR / Dynamic Vibrance) to this profile. Backs up first, verifies read-back."
+                            Margin="0,0,8,0"/>
+                    <Button Content="Reload" Style="{StaticResource ActionButton}"
+                            Click="Reload_Click" IsEnabled="{Binding IsNotBusy}"
+                            ToolTip="Re-read this profile from the driver (picks up changes made outside this app)"
+                            Margin="0,0,8,0"/>
+                    <Button Content="Restart as administrator" Style="{StaticResource ActionButton}"
+                            Click="Elevate_Click" Visibility="{Binding ElevateVisibility}"
+                            Margin="8,0,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Content -->
+        <Grid Grid.Row="2" Margin="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: Games / Profiles -->
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="12"
+                    Visibility="{Binding LeftPanelVisibility}">
+                <Grid>
+                    <!-- Games -->
+                    <DockPanel Visibility="{Binding GamesPanelVisibility}">
+                        <TextBlock DockPanel.Dock="Top" Text="Games" Style="{StaticResource SectionTitle}"/>
+                        <TextBox DockPanel.Dock="Top" Margin="0,0,0,6"
+                                 AutomationProperties.Name="Program search"
+                                 Text="{Binding GameSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Filter detected programs by name, executable or profile"/>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button Content="Rescan" Click="ScanPrograms_Click"
+                                    Style="{StaticResource ActionButton}" MinWidth="72" Padding="10,4"
+                                    IsEnabled="{Binding IsNotScanningPrograms}"/>
+                            <Button Content="Add location…" Click="AddLocation_Click"
+                                    Style="{StaticResource ActionButton}" MinWidth="104" Padding="10,4"
+                                    IsEnabled="{Binding IsNotScanningPrograms}"/>
+                        </StackPanel>
+                        <CheckBox DockPanel.Dock="Top" Content="Show name-collision matches"
+                                  IsChecked="{Binding ShowAllMatches}" Margin="0,0,0,4"
+                                  ToolTip="Executables whose file name only collides with a driver profile (e.g. Git wc.exe)"/>
+                        <CheckBox DockPanel.Dock="Top" Content="Include every installed program"
+                                  IsChecked="{Binding IncludeBroadScan}" Margin="0,0,0,4"
+                                  ToolTip="Also scan all uninstall-registry entries and Program Files (browsers, media players, tools)"/>
+                        <CheckBox DockPanel.Dock="Top" Content="{Binding ShowHiddenLabel}"
+                                  IsChecked="{Binding ShowHidden}" Margin="0,0,0,6"
+                                  AutomationProperties.Name="Show hidden programs"
+                                  ToolTip="Show the programs you hid from this list; right-click one to put it back"/>
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}"
+                                   Text="{Binding GamesCountText}" Margin="0,8,0,0"/>
+                        <ListBox x:Name="GamesList" ItemsSource="{Binding GamesView}"
+                                 SelectedItem="{Binding SelectedGame, Mode=TwoWay}"
+                                 PreviewMouseRightButtonDown="GamesList_PreviewMouseRightButtonDown"
+                                 BorderThickness="0" Background="Transparent"
+                                 VirtualizingPanel.IsVirtualizing="True"
+                                 VirtualizingPanel.VirtualizationMode="Recycling"
+                                 ScrollViewer.CanContentScroll="True"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.Resources>
+                                <ContextMenu x:Key="GameRowMenu" x:Shared="False"
+                                             DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Click="ToggleGameHidden_Click">
+                                        <MenuItem.Style>
+                                            <Style TargetType="MenuItem"
+                                                   BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Header" Value="Hide from list"/>
+                                                <Setter Property="AutomationProperties.Name" Value="Hide from list"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsHidden}" Value="True">
+                                                        <Setter Property="Header" Value="Show in list"/>
+                                                        <Setter Property="AutomationProperties.Name" Value="Show in list"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </MenuItem.Style>
+                                    </MenuItem>
+                                </ContextMenu>
+                            </ListBox.Resources>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem"
+                                       BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="ContextMenu" Value="{StaticResource GameRowMenu}"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="2,3">
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsHidden}" Value="True">
+                                                        <Setter Property="Opacity" Value="0.45"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="26"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="&#xE7FC;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource MutedBrush}"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <DockPanel Margin="0,1,0,0">
+                                                <TextBlock DockPanel.Dock="Right" Text="hidden"
+                                                           FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AccentBrush}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsHidden}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}"
+                                                           FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+
+                    <!-- Profiles -->
+                    <DockPanel Visibility="{Binding ProfilesPanelVisibility}">
+                        <TextBlock DockPanel.Dock="Top" Text="Profiles" Style="{StaticResource SectionTitle}"/>
+                        <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"
+                                 AutomationProperties.Name="Profile search"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Filter profiles by name"/>
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Muted}"
+                                   Text="{Binding ProfileCountText}" Margin="0,8,0,0"/>
+                        <ListBox x:Name="ProfilesList" ItemsSource="{Binding ProfilesView}"
+                                 SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                                 BorderThickness="0" Background="Transparent"
+                                 VirtualizingPanel.IsVirtualizing="True"
+                                 VirtualizingPanel.VirtualizationMode="Recycling"
+                                 ScrollViewer.CanContentScroll="True"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="2,3">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}"
+                                                   FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Grid>
+            </Border>
+
+            <!-- Right: settings for the current target -->
+            <Border Grid.Column="{Binding DetailColumn}" Grid.ColumnSpan="{Binding DetailColumnSpan}"
+                    Style="{StaticResource Card}" Padding="0" Margin="12,0,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="{Binding CurrentTargetTitle}" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding CurrentTargetSubtitle}" Style="{StaticResource Muted}"
+                                   Margin="0,2,0,12"/>
+
+                        <!-- RTX HDR -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12"
+                                Visibility="{Binding ProfilePanelVisibility}">
+                            <StackPanel>
+                                <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Text="Driver mode uses the driver's own tone mapping; two rows need administrator rights. Overlay mode uses the four tone rows below. The driver path ignores those rows by design."/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Mode" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding HdrModes}"
+                                              AutomationProperties.Name="HDR mode"
+                                              SelectedIndex="{Binding HdrModeIndex, Mode=TwoWay}"/>
+                                </Grid>
+
+                                <StackPanel Visibility="{Binding DriverControlsVisibility}" Margin="0,8,0,0">
+                                    <CheckBox Content="RTX HDR Allow (requires admin)"
+                                              IsChecked="{Binding HdrAllow}"/>
+                                    <CheckBox Content="Game Filters Enable"
+                                              IsChecked="{Binding GameFilters}" Margin="0,4,0,0"/>
+                                </StackPanel>
+
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Peak brightness" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" Minimum="400" Maximum="2000"
+                                            SmallChange="10" LargeChange="100"
+                                            IsEnabled="{Binding IsOverlayMode}"
+                                            Value="{Binding PeakBrightness, Mode=TwoWay}"/>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Text="{Binding PeakBrightness, StringFormat={}{0:F0} nits}"/>
+                                </Grid>
+
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Middle grey" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" Minimum="1" Maximum="200"
+                                            SmallChange="1" LargeChange="10"
+                                            IsEnabled="{Binding IsOverlayMode}"
+                                            Value="{Binding MiddleGrey, Mode=TwoWay}"/>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Text="{Binding MiddleGrey, StringFormat={}{0:F0}}"/>
+                                </Grid>
+
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Contrast (overlay)" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="100"
+                                            SmallChange="1" LargeChange="10"
+                                            IsEnabled="{Binding IsOverlayMode}"
+                                            Value="{Binding Contrast, Mode=TwoWay}"/>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Text="{Binding Contrast, StringFormat={}+{0:F0}}"/>
+                                </Grid>
+
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Saturation" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" Minimum="-100" Maximum="100"
+                                            SmallChange="5" LargeChange="25"
+                                            IsEnabled="{Binding IsOverlayMode}"
+                                            Value="{Binding Saturation, Mode=TwoWay}"/>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Text="{Binding Saturation, StringFormat={}{0:F0}}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Dynamic Vibrance -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12"
+                                Visibility="{Binding ProfilePanelVisibility}">
+                            <StackPanel>
+                                <TextBlock Text="RTX Dynamic Vibrance" Style="{StaticResource SectionTitle}"/>
+                                <CheckBox Content="Enable Dynamic Vibrance"
+                                          IsChecked="{Binding DvEnabled}" Margin="0,0,0,10"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Intensity" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="100"
+                                            SmallChange="1" LargeChange="10"
+                                            Value="{Binding DvIntensity, Mode=TwoWay}"/>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Text="{Binding DvIntensity, StringFormat={}{0:F0}%}"/>
+                                </Grid>
+
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Saturation" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="100"
+                                            SmallChange="1" LargeChange="10"
+                                            Value="{Binding DvSaturation, Mode=TwoWay}"/>
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               Text="{Binding DvSaturation, StringFormat={}{0:F0}%}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Classic filters gate -->
+                        <Border Style="{StaticResource Card}" Padding="14" Margin="0,0,0,12"
+                                Visibility="{Binding ProfilePanelVisibility}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Classic filters" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding ClassicFiltersStateText}"
+                                               Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                </Grid>
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="The 18 classic overlay filters are gated by one DRS setting (Game Filters). Enable or disable them for this profile here, or toggle the same setting in the Driver Settings table below."/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="{Binding ToggleFiltersText}" Click="ToggleFilters_Click"
+                                            Style="{StaticResource ActionButton}"
+                                            IsEnabled="{Binding CanUnlockFilters}"
+                                            AutomationProperties.Name="Toggle classic filters"/>
+                                    <Button Content="Reset P0 rows" Style="{StaticResource ActionButton}"
+                                            Click="Reset_Click" IsEnabled="{Binding CanReset}"
+                                            Margin="8,0,0,0"
+                                            ToolTip="Restore every P0 row (RTX HDR + Dynamic Vibrance, incl. tone sliders) in this profile to the driver defaults. Backs up first, verifies read-back; driver-owned rows need administrator — use the shield above when prompted."/>
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding ClassicFilterNames}"
+                                              Visibility="{Binding ClassicFiltersListVisibility}"
+                                              Margin="0,10,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding DisplayName}" Margin="0,1,14,1" FontSize="12"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Driver settings table (DWORD rows editable, NPI-style) -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12"
+                                Visibility="{Binding ProfilePanelVisibility}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Driver Settings" Style="{StaticResource SectionTitle}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Muted}"
+                                               Text="{Binding SettingsCountText}" VerticalAlignment="Center"
+                                               Margin="0,0,12,0"/>
+                                    <Button Grid.Column="2" Content="&#xE72C;" FontFamily="Segoe MDL2 Assets"
+                                            FontSize="11" Width="26" Height="26" Padding="2"
+                                            Click="Reload_Click"
+                                            Style="{StaticResource RowIconButton}"
+                                            Margin="0,0,8,0" VerticalAlignment="Center"
+                                            IsEnabled="{Binding IsNotBusy}"
+                                            ToolTip="Reload settings from the driver (picks up changes made outside this app)"
+                                            AutomationProperties.Name="Reload settings"/>
+                                    <Button Grid.Column="3" Content="{Binding ApplySettingsText}"
+                                            Click="ApplySettings_Click"
+                                            Style="{StaticResource ActionButton}" Padding="10,4"
+                                            IsEnabled="{Binding CanApplySettings}"
+                                            ToolTip="Write the changed DWORD settings to this profile (backup + read-back check)"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox AutomationProperties.Name="Settings filter"
+                                             Text="{Binding SettingsFilter, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Filter driver settings by name or ID"/>
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                        <ComboBox ItemsSource="{Binding SettingsViewModes}"
+                                                  DisplayMemberPath="Label"
+                                                  SelectedValuePath="Mode"
+                                                  SelectedValue="{Binding SettingsViewMode, Mode=TwoWay}"
+                                                  Width="210" MinHeight="24" FontSize="12"
+                                                  AutomationProperties.Name="Settings view"
+                                                  ToolTip="Default (NVIDIA App style), all driver settings, or only settings stored in this profile"/>
+                                        <CheckBox Content="Legacy settings"
+                                                  IsChecked="{Binding ShowLegacySettings}"
+                                                  Margin="0,4,0,0"
+                                                  Visibility="{Binding LegacyVisibility}"
+                                                  AutomationProperties.Name="Legacy settings"
+                                                  ToolTip="Show the legacy group, like the NVIDIA App's Show Legacy Settings toggle"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <ListBox ItemsSource="{Binding SettingsView}" Height="360"
+                                         BorderBrush="{DynamicResource CardBorderBrush}"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Recycling"
+                                         ScrollViewer.CanContentScroll="True"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.Resources>
+                                        <ContextMenu x:Key="SettingRowMenu" x:Shared="False"
+                                                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                            <MenuItem Header="Use global"
+                                                      Click="UseGlobal_Click"
+                                                      IsEnabled="{Binding CanUseGlobal}"/>
+                                            <MenuItem Header="Reset to driver default"
+                                                      Click="ResetSetting_Click"
+                                                      IsEnabled="{Binding IsEditable}"/>
+                                            <MenuItem Header="Undo change"
+                                                      Click="UndoSetting_Click"
+                                                      IsEnabled="{Binding IsDirty}"/>
+                                            <MenuItem Header="Copy setting ID"
+                                                      Click="CopySettingId_Click"/>
+                                        </ContextMenu>
+                                    </ListBox.Resources>
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem"
+                                               BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                            <Setter Property="ContextMenu" Value="{StaticResource SettingRowMenu}"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid ToolTip="{Binding Detail}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="196"/>
+                                                    <ColumnDefinition Width="36"/>
+                                                    <ColumnDefinition Width="24"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsChangedFromDefault}" Value="True">
+                                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+
+                                                <Grid Grid.Column="1" Margin="8,0,0,0">
+                                                    <TextBlock Text="{Binding Value}" FontFamily="Consolas"
+                                                               FontSize="11" TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsEditable}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+
+                                                    <ComboBox ItemsSource="{Binding Options}"
+                                                              SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                                                              MinHeight="24" FontSize="12">
+                                                        <ComboBox.Style>
+                                                            <Style TargetType="ComboBox"
+                                                                   BasedOn="{StaticResource {x:Type ComboBox}}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding UseOptions}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </ComboBox.Style>
+                                                    </ComboBox>
+
+                                                    <TextBox Text="{Binding EditText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                             FontFamily="Consolas" FontSize="12" Padding="6,2"
+                                                             VerticalContentAlignment="Center"
+                                                             ToolTip="Raw DWORD: 0x hex or decimal">
+                                                        <TextBox.Style>
+                                                            <Style TargetType="TextBox"
+                                                                   BasedOn="{StaticResource {x:Type TextBox}}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsEditable}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding UseOptions}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Invalid}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="#C42B1C"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsUseGlobalSelected}" Value="True">
+                                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBox.Style>
+                                                    </TextBox>
+                                                </Grid>
+
+                                                <Grid Grid.Column="2">
+                                                    <Button Click="UndoSettingButton_Click"
+                                                            ToolTip="Undo pending change"
+                                                            AutomationProperties.Name="Undo pending change">
+                                                        <Path Data="{StaticResource IconRestore}"
+                                                              Fill="{DynamicResource AccentBrush}"
+                                                              Width="14" Height="14" Stretch="Uniform"
+                                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <Button.Style>
+                                                            <Style TargetType="Button"
+                                                                   BasedOn="{StaticResource RowIconButton}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding ShowUndoButton}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                    <Button Click="ResetSettingButton_Click"
+                                                            ToolTip="Revert to driver default"
+                                                            AutomationProperties.Name="Revert setting to default">
+                                                        <Image Source="pack://application:,,,/nvoc-gui;component/icons/nvidia-eye-16.png"
+                                                               Width="16" Height="16"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                                        <Button.Style>
+                                                            <Style TargetType="Button"
+                                                                   BasedOn="{StaticResource RowIconButton}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding ShowResetButton}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </Grid>
+
+                                                <Path Grid.Column="3" Data="{StaticResource IconSettings}"
+                                                      Stretch="Uniform" Width="15" Height="15"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      ToolTip="{Binding DisplayState}">
+                                                    <Path.Style>
+                                                        <Style TargetType="Path">
+                                                            <Setter Property="Fill" Value="{DynamicResource MutedBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsModifiedOrPending}" Value="True">
+                                                                    <Setter Property="Data" Value="{StaticResource IconUser}"/>
+                                                                    <Setter Property="Fill" Value="{DynamicResource InkBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Path.Style>
+                                                </Path>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="DWORD settings are editable (hex or decimal; Off/On and enumerations use the driver's accepted values). Apply backs up the DRS store and verifies read-back; other types stay read-only. NVIDIA's own value labels are not available offline."/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Discovery -->
+                        <Expander Header="Driver setting discovery (runtime IDs)" Margin="0,8,0,0">
+                            <StackPanel Margin="0,8,0,0">
+                                <Button Content="Scan available setting IDs"
+                                        Click="Scan_Click" HorizontalAlignment="Left"
+                                        Style="{StaticResource ActionButton}" Margin="0"/>
+                                <ListBox ItemsSource="{Binding DiscoveredSettings}" Height="190"
+                                         Margin="0,8,0,0" BorderBrush="{DynamicResource CardBorderBrush}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding HexId}" FontFamily="Consolas"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- Footer -->
+        <Border Grid.Row="3" Background="{DynamicResource StatusBarBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="0,1,0,0" Padding="16,8">
+            <DockPanel>
+                <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}"
+                           Text="{Binding VersionText, StringFormat={}nvoc {0} · MIT · no NVIDIA App required}"
+                           Margin="12,0,0,0"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+    </Border>
+</Window>

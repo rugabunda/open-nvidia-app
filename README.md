@@ -1,0 +1,236 @@
+# Open NVIDIA App (`nvoc` / `nvoc-gui`)
+
+An open-source, offline, zero-telemetry controller for NVIDIA's built-in
+filters. **P0 scope: RTX HDR and RTX Dynamic Vibrance**, driven through the
+public NVAPI Driver Settings (DRS) API. The official NVIDIA App is not required
+and nothing is redistributed.
+
+Status: **P0 alpha** — CLI and WPF GUI read/write verification is done on this
+machine; the elevated RTX HDR driver-path write awaits a UAC confirmation.
+
+Versioning: the public release is **0.1.0**; local development builds use an
+unpadded `0.1.0.N` counter in `Directory.Build.props`. Max-compression
+source/build backups live under local-only `versions/` (see `versions/README.md`).
+
+## Releases
+
+Pushing a `v*` tag runs `.github/workflows/release.yml` (Windows runner): it
+runs the tests, publishes self-contained single-file `nvoc` and `nvoc-gui`
+(`win-x64`), and attaches `nvoc-<version>-win-x64.zip` and
+`nvoc-gui-<version>-win-x64.zip` to the GitHub release. Binaries are never
+committed to the repository.
+
+## What works today
+
+| Capability | State |
+| --- | --- |
+| NVAPI/DRS session, driver version, profile enumeration | verified live |
+| Runtime setting-ID discovery (`nvoc discover`) | verified live (TrueHDR rows named by the driver) |
+| Read RTX HDR / Dynamic Vibrance rows from any profile | verified live |
+| Create/delete a named profile (with DRS backup) | verified live |
+| Dynamic Vibrance enable/intensity/saturation writes (unelevated) | verified live, read-back checked |
+| RTX HDR driver-row write (`0x00432F84`, `0x1077A11A`) | implemented; needs elevation (`--elevate`) |
+| RTX HDR overlay tone rows (enable, peak, middle grey, contrast, saturation) | implemented; not visually verified |
+| Pre-write DRS store backup (SHA-256 verified) | verified live |
+| Fullscreen-game write guard | implemented (D3D fullscreen/presentation only) |
+| WPF GUI: profile search, P0 controls, apply/reload/reset, discovery scan | verified rendering + reads live |
+| WPF GUI: Games / Profiles / Global tabs | verified rendering; Games detection and the full settings table read live |
+| Program detection (`nvoc programs`) | verified live: 1,031 executables scanned, 52 driver-profile matches |
+| Games tab: right-click hide/show, persisted in `%LOCALAPPDATA%\OpenNvidia\hidden-programs.json` | verified live (hide, filter, re-show, store round-trip) |
+| Full driver-settings table (`nvoc settings <profile> --all`) | verified live: 200 settings exposed by driver 621.47 |
+| Curated default settings view (NVIDIA App style; legacy toggle) | verified live: 14 default rows, 23 with the legacy group, on driver 621.47 |
+| GUI driver-settings editing (NPI-style, DWORD/boolean/enum) | editing bindings verified live; writes reuse the verified DRS write+backup path |
+
+"Verified" means observed on this machine (RTX 3080 Ti, driver 621.47). Values
+read from the existing `Clair Obscur: Expedition 33` profile matched the
+locally recorded RTX HDR values exactly (enable, driver flags `0x06`, allow,
+game filters, peak 1100, contrast 125, saturation -25).
+
+## Build
+
+Requires the .NET SDK 10 and an NVIDIA driver (x64).
+
+```powershell
+dotnet build OpenNvidia.slnx -c Release
+```
+
+Outputs:
+
+- CLI: `src/OpenNvidia.Cli/bin/Release/net10.0-windows/nvoc.exe`
+- GUI: `src/OpenNvidia.App/bin/Release/net10.0-windows/nvoc-gui.exe`
+
+Tests are dependency-free:
+
+```powershell
+dotnet run --project tests/OpenNvidia.Tests/OpenNvidia.Tests.csproj -c Release
+```
+
+## GUI (`nvoc-gui`)
+
+Launch `nvoc-gui.exe` or `dotnet run --project src/OpenNvidia.App -c Release`.
+
+Three tabs, like the NVIDIA App's *Program Settings* / *Global Settings* pages:
+
+- **Games** — programs detected on this PC that the driver has a profile for.
+  Roots are scanned in priority order: per-drive `Games` folders, Steam
+  appmanifests, Epic manifests, EA/Origin and Ubisoft/GOG registry entries, then
+  uninstall-registry entries filtered by driver-profile name tokens. *Include
+  every installed program* adds the full registry sweep and Program Files;
+  *Show name-collision matches* reveals executables whose file name only collides
+  with a profile (Git's `wc.exe`, Photoshop's `convert.exe`). *Add location…*
+  adds a custom folder. Every entry is resolved with
+  `NvAPI_DRS_FindApplicationByName`, the same lookup the NVIDIA App does through
+  `Nvapp.Nvcplplugin.GetProfileNameFromExe`. Right-click a row to hide it;
+  *Show hidden (n)* brings hidden rows back, dimmed with a `hidden` caption and
+  a *Show in list* menu item. The hidden set is keyed by normalized executable
+  path and persists in `%LOCALAPPDATA%\OpenNvidia\hidden-programs.json`.
+- **Profiles** — search and select any of the ~8,000 DRS profiles.
+- **Global** — the driver-wide profile. The settings table defaults to the
+  curated view below; the *All driver settings* / *Stored in profile* modes are
+  one selector away.
+
+Shared detail pane for all three tabs:
+
+- RTX HDR: mode `Off` / `Driver` / `Overlay`, Allow and Game Filters toggles,
+  and the overlay tone sliders (peak, middle grey, contrast, saturation).
+- RTX Dynamic Vibrance: enable, intensity, saturation.
+- Only changed rows are written; rows that are absent/default display neutral
+  values instead of pretending to be set.
+- Apply always backs up the DRS store and verifies read-back. Elevated rows
+  (driver HDR) show a warning and a **Restart as administrator** button.
+- Reload, Reset P0 rows, and a runtime driver-ID discovery scan.
+- Dark theme by default (NVIDIA-green accent, custom dark chrome) with a
+  Dark/Light selector in the header. The choice persists in
+  `%LOCALAPPDATA%\OpenNvidia\gui-settings.json`.
+
+The driver-settings table is editable in NVIDIA Profile Inspector style for
+DWORD settings. Its view selector defaults to **Default (NVIDIA App style)**:
+the curated gaming-relevant defaults (frame-rate limiter, low-latency,
+power mode, vertical sync, resizable BAR, RTX HDR / Dynamic Vibrance, the DLSS
+overrides, and friends) with the legacy group behind a *Legacy settings*
+toggle — matching is by driver-reported name, so nothing is vendored. Switch to
+*All driver settings* for the full 200-row table or *Stored in profile* for
+only what this profile explicitly sets. booleans and short enumerations use a combo box built from the
+driver's accepted values, other DWORDs take a hex/decimal field, and rows that
+differ from the driver default are highlighted. Right-click a row to reset it to
+the driver default, undo its edit, or copy its setting ID. *Apply settings*
+writes only changed rows through `NvAPI_DRS_SetSetting` after a SHA-256-verified
+DRS backup, with the fullscreen guard and read-back verification; writes that
+need administrator rights show the **Restart as administrator** button.
+Non-DWORD (binary/string) rows stay read-only. Inherited values render
+NVIDIA-App-style (`Global - Off`, `Use global - Allow (Default)`), well-known
+values show friendly labels (e.g. Vertical Sync's *Use 3D application
+setting*), booleans show Off/On, and everything else falls back to raw hex —
+the driver exposes no labels offline. Option lists merge the driver's enumerated
+values with known values and are deduplicated: Maximum pre-rendered frames
+offers 0–8 even though this driver enumerates only `[0, 0xFF]`. The two P0
+filters keep their dedicated preset controls above; the raw table is an advanced
+escape hatch.
+
+The GUI is an out-of-game configuration shell; it is not an in-game overlay.
+
+## Usage
+
+```powershell
+nvoc status
+nvoc profiles --filter "Stellar"
+nvoc get "Stellar Blade"
+nvoc get "Stellar Blade" hdr.enable
+nvoc discover --filter "TrueHDR,Vibrance,Ansel"
+nvoc doctor
+
+# Detected programs and driver settings (read-only)
+nvoc programs
+nvoc programs --broad --all --json
+nvoc settings global
+nvoc settings global --all
+
+# RTX Dynamic Vibrance (unelevated)
+nvoc dv "Stellar Blade" on --intensity 30 --saturation 20
+nvoc dv "Stellar Blade" status
+
+# RTX HDR driver path (two rows need elevation -> UAC)
+nvoc hdr "Stellar Blade" on --elevate
+nvoc hdr "Stellar Blade" status
+
+# RTX HDR overlay tone rows (no elevation; only clearing a non-zero
+# driver-flags row needs elevation)
+nvoc hdr "Stellar Blade" on --overlay --peak 1000 --gamma 2.2 --saturation -25
+
+# Backups and raw writes
+nvoc backup --label before-tuning
+nvoc backup --list
+nvoc set "Stellar Blade" dv.intensity 40
+nvoc set "Stellar Blade" 0x00ABAB22 40
+nvoc reset "Stellar Blade" dv.intensity
+```
+
+Global options: `--dry-run`, `--no-backup`, `--elevate`, `--json`.
+
+### How writes are made safe
+
+1. NVAPI/DRS is the only write path; the `.bin` store is never hand-edited.
+   The driver owns locking and atomicity.
+2. Every real write first copies `nvdrsdb0.bin`, `nvdrsdb1.bin` and
+   `nvdrssel.bin` to `%LOCALAPPDATA%\OpenNvidia\backups\<timestamp>-...`,
+   verifying the copies by SHA-256.
+3. Writes are refused while Windows reports a fullscreen D3D app or
+   presentation mode. Borderless-windowed games are not detectable this way.
+4. `--elevate` relaunches through UAC only when a requested row requires it.
+
+## RTX HDR: two different paths
+
+- **Driver path** (`hdr.driver-flags` non-zero): driver-side tone mapping.
+  Requires elevation for `0x00432F84` and `0x1077A11A`. The four tone rows are
+  ignored on this path.
+- **Overlay path** (`hdr.driver-flags` = 0): the peak/middle-grey/contrast/
+  saturation rows are consumed by the NVIDIA App/Freestyle overlay, not the
+  driver. `nvoc hdr ... --overlay` computes them (BT.2408 paper white, gamma).
+
+Do not expect both sets of tone controls to act at once; they are alternatives.
+
+## Layout
+
+```
+open-nvidia-app/
+├─ OpenNvidia.slnx                 Solution
+├─ Directory.Build.props           net10.0-windows, warnings-as-errors, version
+├─ src/OpenNvidia.Core/            NVAPI/DRS, catalog, discovery, HDR math, backup, safety
+├─ src/OpenNvidia.Cli/             `nvoc` command line
+├─ src/OpenNvidia.App/             `nvoc-gui` WPF shell
+├─ tests/OpenNvidia.Tests/         dependency-free test runner
+├─ PLAN.md                         Locked filter-first plan, tiers, GUI amendment (local-only, gitignored)
+├─ AGENTS.md                       Project rules and current decisions
+├─ PROGRESS.md                     Session log (INDEX first), local-only (gitignored)
+├─ docs/CHANGELOG.md               Public milestone summary (full progress log stays local)
+├─ docs/                           Technical report + implementation blueprint
+├─ patchers/                       Official-app scenario tooling, not product code:
+│                                  overlay_unlock_patcher.py (RTX HDR overlay unlock,
+│                                  content-addressed + idempotent, --status/--dry-run/
+│                                  --apply/--rollback) + FINDINGS and narrative docs
+└─ references/                     Local-only study clones, gitignored (not on GitHub)
+```
+
+### Patchers
+
+`patchers/overlay_unlock_patcher.py` unlocks the official app's Alt+F3 RTX HDR
+sliders (support flag / peak fallback / slider-disable binding) plus the NPI
+visibility of DRS `0x00980896`; it re-applies cleanly after NVIDIA App updates
+and has `--rollback`. The remaining gates are environmental and manual on
+purpose: Windows HDR on, `nvoc set <game> game-filters 1` with the game closed,
+and a `NvContainerLocalSystem` restart. Details: `patchers/README.md`,
+`patchers/FINDINGS.md`.
+
+## Scope
+
+P0 is filter-only: RTX HDR and RTX Dynamic Vibrance, with a desktop configuration
+GUI as the P0 shell. Per-game auto-detection, in-game overlay/OSD, monitoring,
+capture and stats are deferred until P0 and P1 work offline. See the Scope
+section in `AGENTS.md`; the local working plan (`PLAN.md`) is gitignored. Public
+milestones are in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+
+## Licence
+
+MIT. Reference projects under `references/` keep their own licences and are
+local-only study clones (excluded by `.gitignore`); see `THIRD_PARTY_NOTICES.md`.
+No NVIDIA binaries, shaders, assets or schemas are redistributed.

@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>nvoc</AssemblyName>
+    <RootNamespace>OpenNvidia.Cli</RootNamespace>
+    <ApplicationIcon>..\..\icons\nvidia2.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenNvidia.Core\OpenNvidia.Core.csproj" />
+  </ItemGroup>
+
+</Project>

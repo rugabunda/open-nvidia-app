@@ -1,0 +1,1430 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Data;
+using OpenNvidia.App.Theming;
+using OpenNvidia.Core.Backup;
+using OpenNvidia.Core.Nvapi;
+using OpenNvidia.Core.Profiles;
+using OpenNvidia.Core.Programs;
+using OpenNvidia.Core.Safety;
+using OpenNvidia.Core.Settings;
+
+namespace OpenNvidia.App.ViewModels;
+
+/// <summary>Which rows the driver-settings table shows.</summary>
+public enum SettingsViewMode
+{
+    /// <summary>Curated defaults, NVIDIA App style (legacy rows behind a toggle).</summary>
+    Default,
+
+    /// <summary>Every setting the driver exposes.</summary>
+    All,
+
+    /// <summary>Only the settings stored in the profile.</summary>
+    Stored,
+}
+
+/// <summary>One entry of the settings-view selector.</summary>
+public sealed record SettingsViewModeEntry(string Label, SettingsViewMode Mode)
+{
+    public override string ToString() => Label;
+}
+
+public sealed class MainViewModel : ObservableObject
+{
+    private const int TabGames = 0;
+    private const int TabProfiles = 1;
+    private const int TabGlobal = 2;
+
+    private static readonly SettingDefinition HdrEnableDef = SettingCatalog.RtxHdrEnable;
+    private static readonly SettingDefinition HdrFlagsDef = SettingCatalog.RtxHdrDriverFlags;
+    private static readonly SettingDefinition HdrAllowDef = SettingCatalog.RtxHdrAllow;
+    private static readonly SettingDefinition GameFiltersDef = SettingCatalog.GameFiltersEnable;
+    private static readonly SettingDefinition HdrPeakDef = SettingCatalog.RtxHdrPeakBrightness;
+    private static readonly SettingDefinition HdrMiddleGreyDef = SettingCatalog.RtxHdrMiddleGrey;
+    private static readonly SettingDefinition HdrContrastDef = SettingCatalog.RtxHdrContrast;
+    private static readonly SettingDefinition HdrSaturationDef = SettingCatalog.RtxHdrSaturation;
+    private static readonly SettingDefinition DvEnableDef = SettingCatalog.DynamicVibranceEnable;
+    private static readonly SettingDefinition DvIntensityDef = SettingCatalog.DynamicVibranceIntensity;
+    private static readonly SettingDefinition DvSaturationDef = SettingCatalog.DynamicVibranceSaturation;
+
+    private readonly Dictionary<uint, SnapshotValue> _snapshot = new();
+    private bool _hasSnapshot;
+    private int _loadVersion;
+    private bool _loading;
+    private bool _isScanning;
+    private int _programScanVersion;
+    private readonly record struct SnapshotValue(uint Raw, bool Explicit);
+
+    private readonly GlobalTarget _globalTarget = new();
+    private readonly List<string> _extraRoots = new();
+    private readonly HashSet<string> _hidden = HiddenPrograms.Load();
+    private readonly List<SettingRow> _trackedSettings = new();
+    private IProfileTarget? _currentTarget;
+    private int _selectedTab = TabGames;
+
+    private string _searchText = string.Empty;
+    private string _gameSearchText = string.Empty;
+    private string _settingsFilter = string.Empty;
+    private bool _showLegacySettings;
+    private SettingsViewMode _settingsViewMode = SettingsViewMode.Default;
+    private string _settingsCountText = string.Empty;
+    private bool _showAllMatches;
+    private bool _showHidden;
+    private bool _includeProgramFiles;
+    private bool _isScanningPrograms;
+    private ProfileListItem? _selectedProfile;
+    private GameListItem? _selectedGame;
+    private bool _isBusy;
+    private string _driverSummary = "Loading NVAPI...";
+    private string _elevationSummary = string.Empty;
+    private string _statusText = "Starting...";
+    private string _profileCountText = string.Empty;
+    private string _gamesCountText = string.Empty;
+    private bool _showElevateButton;
+    private bool _isElevated;
+
+    private int _hdrModeIndex;
+    private bool _hdrAllow;
+    private bool _gameFilters;
+    private double _peakBrightness = 1000;
+    private double _middleGrey = 50;
+    private double _contrast = 25;
+    private double _saturation = -25;
+    private bool _dvEnabled;
+    private double _dvIntensity = 50;
+    private double _dvSaturation = 50;
+
+    private bool _allowDirty;
+    private bool _gameFiltersDirty;
+    private bool _peakDirty;
+    private bool _middleDirty;
+    private bool _contrastDirty;
+    private bool _saturationDirty;
+    private bool _dvEnabledDirty;
+    private bool _dvIntensityDirty;
+    private bool _dvSaturationDirty;
+
+    public MainViewModel()
+    {
+        Profiles = new ObservableCollection<ProfileListItem>();
+        ProfilesView = CollectionViewSource.GetDefaultView(Profiles);
+        ProfilesView.Filter = item =>
+            item is ProfileListItem profile
+            && (string.IsNullOrWhiteSpace(SearchText)
+                || profile.Name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        Games = new ObservableCollection<GameListItem>();
+        GamesView = CollectionViewSource.GetDefaultView(Games);
+        GamesView.Filter = item =>
+            item is GameListItem game
+            && (ShowHidden || !game.IsHidden)
+            && (ShowAllMatches || game.IsStrongMatch)
+            && (string.IsNullOrWhiteSpace(GameSearchText)
+                || game.Title.Contains(GameSearchText.Trim(), StringComparison.OrdinalIgnoreCase)
+                || game.ExeName.Contains(GameSearchText.Trim(), StringComparison.OrdinalIgnoreCase)
+                || game.ProfileName.Contains(GameSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        DiscoveredSettings = new ObservableCollection<DiscoveredSetting>();
+        ProfileSettings = new ObservableCollection<SettingRow>();
+        SettingsView = CollectionViewSource.GetDefaultView(ProfileSettings);
+        SettingsView.Filter = item =>
+            item is SettingRow row
+            && (SettingsViewMode != SettingsViewMode.Default || ShowLegacySettings || !row.IsLegacy)
+            && (string.IsNullOrWhiteSpace(SettingsFilter)
+                || row.Name.Contains(SettingsFilter.Trim(), StringComparison.OrdinalIgnoreCase)
+                || row.HexId.Contains(SettingsFilter.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    public ObservableCollection<ProfileListItem> Profiles { get; }
+    public ICollectionView ProfilesView { get; }
+    public ObservableCollection<GameListItem> Games { get; }
+    public ICollectionView GamesView { get; }
+    public ObservableCollection<DiscoveredSetting> DiscoveredSettings { get; }
+    public ObservableCollection<SettingRow> ProfileSettings { get; }
+    public ICollectionView SettingsView { get; }
+
+    public string[] HdrModes { get; } = { "Off", "Driver", "Overlay" };
+    public string[] Themes { get; } = { ThemeManager.Dark, ThemeManager.Light };
+
+    private string _selectedTheme = ThemeManager.Current;
+
+    public string SelectedTheme
+    {
+        get => _selectedTheme;
+        set
+        {
+            if (!Set(ref _selectedTheme, value))
+                return;
+            ThemeManager.Apply(value);
+            ThemeManager.Save();
+        }
+    }
+
+    public string VersionText { get; } =
+        typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? "0.1.0";
+
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (!Set(ref _searchText, value))
+                return;
+            ProfilesView.Refresh();
+            UpdateProfileCount();
+        }
+    }
+
+    public string GameSearchText
+    {
+        get => _gameSearchText;
+        set
+        {
+            if (!Set(ref _gameSearchText, value))
+                return;
+            GamesView.Refresh();
+            UpdateGamesCount();
+        }
+    }
+
+    public bool ShowAllMatches
+    {
+        get => _showAllMatches;
+        set
+        {
+            if (!Set(ref _showAllMatches, value))
+                return;
+            GamesView.Refresh();
+            UpdateGamesCount();
+        }
+    }
+
+    public bool ShowHidden
+    {
+        get => _showHidden;
+        set
+        {
+            if (!Set(ref _showHidden, value))
+                return;
+            GamesView.Refresh();
+            UpdateGamesCount();
+
+            if (!value && SelectedGame is { IsHidden: true })
+                SelectedGame = GamesView.Cast<GameListItem>().FirstOrDefault();
+        }
+    }
+
+    public string ShowHiddenLabel => _hidden.Count > 0 ? $"Show hidden ({_hidden.Count})" : "Show hidden";
+
+    public string SettingsFilter
+    {
+        get => _settingsFilter;
+        set
+        {
+            if (!Set(ref _settingsFilter, value))
+                return;
+            SettingsView.Refresh();
+            UpdateSettingsCount();
+        }
+    }
+
+    public SettingsViewModeEntry[] SettingsViewModes { get; } =
+    {
+        new("Default (NVIDIA App style)", SettingsViewMode.Default),
+        new("All driver settings", SettingsViewMode.All),
+        new("Stored in profile", SettingsViewMode.Stored),
+    };
+
+    public SettingsViewMode SettingsViewMode
+    {
+        get => _settingsViewMode;
+        set
+        {
+            if (!Set(ref _settingsViewMode, value))
+                return;
+
+            OnPropertyChanged(nameof(LegacyVisibility));
+            if (_currentTarget is not null)
+                _ = LoadTargetAsync(_currentTarget);
+        }
+    }
+
+    public bool ShowLegacySettings
+    {
+        get => _showLegacySettings;
+        set
+        {
+            if (!Set(ref _showLegacySettings, value))
+                return;
+
+            SettingsView.Refresh();
+            UpdateSettingsCount();
+        }
+    }
+
+    public Visibility LegacyVisibility =>
+        _settingsViewMode == SettingsViewMode.Default ? Visibility.Visible : Visibility.Collapsed;
+
+    public string SettingsCountText
+    {
+        get => _settingsCountText;
+        private set => Set(ref _settingsCountText, value);
+    }
+
+    public int PendingSettingWrites => ProfileSettings.Count(row => row.IsDirty);
+
+    public string ApplySettingsText =>
+        PendingSettingWrites > 0 ? $"Apply settings ({PendingSettingWrites})" : "Apply settings";
+
+    public bool CanApplySettings => !IsBusy && _currentTarget is not null && PendingSettingWrites > 0;
+
+    public bool CanUnlockFilters => !IsBusy && _currentTarget is not null;
+
+    /// <summary>Snapshot state of the Game Filters gate for the current profile.</summary>
+    public bool ClassicFiltersEnabled => _hasSnapshot && RawOf(GameFiltersDef, 0) != 0;
+
+    public string ToggleFiltersText => ClassicFiltersEnabled ? "Disable filters" : "Enable filters";
+
+    public string ClassicFiltersStateText =>
+        !_hasSnapshot ? string.Empty : ClassicFiltersEnabled ? "Enabled" : "Disabled";
+
+    public Visibility ClassicFiltersListVisibility =>
+        ClassicFiltersEnabled ? Visibility.Visible : Visibility.Collapsed;
+
+    public IReadOnlyList<ClassicFilters.Info> ClassicFilterNames => ClassicFilters.All;
+
+    public bool IncludeBroadScan
+    {
+        get => _includeProgramFiles;
+        set
+        {
+            if (!Set(ref _includeProgramFiles, value))
+                return;
+            _ = ScanProgramsAsync();
+        }
+    }
+
+    public bool IsScanningPrograms
+    {
+        get => _isScanningPrograms;
+        private set
+        {
+            if (Set(ref _isScanningPrograms, value))
+                OnPropertyChanged(nameof(IsNotScanningPrograms));
+        }
+    }
+
+    public bool IsNotScanningPrograms => !_isScanningPrograms;
+
+    public bool IsGamesTab
+    {
+        get => _selectedTab == TabGames;
+        set
+        {
+            if (value)
+                SetTab(TabGames);
+        }
+    }
+
+    public bool IsProfilesTab
+    {
+        get => _selectedTab == TabProfiles;
+        set
+        {
+            if (value)
+                SetTab(TabProfiles);
+        }
+    }
+
+    public bool IsGlobalTab
+    {
+        get => _selectedTab == TabGlobal;
+        set
+        {
+            if (value)
+                SetTab(TabGlobal);
+        }
+    }
+
+    public Visibility GamesPanelVisibility => _selectedTab == TabGames ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ProfilesPanelVisibility => _selectedTab == TabProfiles ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility LeftPanelVisibility => _selectedTab == TabGlobal ? Visibility.Collapsed : Visibility.Visible;
+    public int DetailColumn => _selectedTab == TabGlobal ? 0 : 1;
+    public int DetailColumnSpan => _selectedTab == TabGlobal ? 2 : 1;
+
+    public ProfileListItem? SelectedProfile
+    {
+        get => _selectedProfile;
+        set
+        {
+            if (Set(ref _selectedProfile, value))
+                RefreshCurrentTarget();
+        }
+    }
+
+    public GameListItem? SelectedGame
+    {
+        get => _selectedGame;
+        set
+        {
+            if (Set(ref _selectedGame, value))
+                RefreshCurrentTarget();
+        }
+    }
+
+    public string CurrentTargetTitle => _currentTarget?.Title ?? "Select a program";
+    public string CurrentTargetSubtitle =>
+        _currentTarget?.Subtitle ?? "Pick a detected game, a driver profile, or the Global tab.";
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set
+        {
+            if (!Set(ref _isBusy, value))
+                return;
+            OnPropertyChanged(nameof(IsNotBusy));
+            OnPropertyChanged(nameof(CanReset));
+            OnPropertyChanged(nameof(CanApplySettings));
+            OnPropertyChanged(nameof(CanUnlockFilters));
+        }
+    }
+
+    public bool IsNotBusy => !_isBusy;
+
+    public bool IsElevated
+    {
+        get => _isElevated;
+        private set
+        {
+            if (Set(ref _isElevated, value))
+            {
+                OnPropertyChanged(nameof(CanReset));
+                OnPropertyChanged(nameof(NotElevatedVisibility));
+            }
+        }
+    }
+
+    public Visibility NotElevatedVisibility => _isElevated ? Visibility.Collapsed : Visibility.Visible;
+
+    public bool CanReset => _isElevated && !_isBusy;
+
+    public string DriverSummary
+    {
+        get => _driverSummary;
+        private set => Set(ref _driverSummary, value);
+    }
+
+    public string ElevationSummary
+    {
+        get => _elevationSummary;
+        private set => Set(ref _elevationSummary, value);
+    }
+
+    public string StatusText
+    {
+        get => _statusText;
+        private set => Set(ref _statusText, value);
+    }
+
+    public string ProfileCountText
+    {
+        get => _profileCountText;
+        private set => Set(ref _profileCountText, value);
+    }
+
+    public string GamesCountText
+    {
+        get => _gamesCountText;
+        private set => Set(ref _gamesCountText, value);
+    }
+
+    public bool ShowElevateButton
+    {
+        get => _showElevateButton;
+        private set
+        {
+            if (Set(ref _showElevateButton, value))
+                OnPropertyChanged(nameof(ElevateVisibility));
+        }
+    }
+
+    public Visibility ElevateVisibility => _showElevateButton ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ProfilePanelVisibility => _currentTarget is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public int HdrModeIndex
+    {
+        get => _hdrModeIndex;
+        set
+        {
+            if (!Set(ref _hdrModeIndex, value))
+                return;
+            OnPropertyChanged(nameof(IsDriverMode));
+            OnPropertyChanged(nameof(IsOverlayMode));
+            OnPropertyChanged(nameof(DriverControlsVisibility));
+        }
+    }
+
+    public bool IsDriverMode => _hdrModeIndex == 1;
+    public bool IsOverlayMode => _hdrModeIndex == 2;
+    public Visibility DriverControlsVisibility => _hdrModeIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+
+    public bool HdrAllow
+    {
+        get => _hdrAllow;
+        set
+        {
+            if (Set(ref _hdrAllow, value) && !_loading)
+                _allowDirty = true;
+        }
+    }
+
+    public bool GameFilters
+    {
+        get => _gameFilters;
+        set
+        {
+            if (Set(ref _gameFilters, value) && !_loading)
+                _gameFiltersDirty = true;
+        }
+    }
+
+    public double PeakBrightness
+    {
+        get => _peakBrightness;
+        set
+        {
+            if (Set(ref _peakBrightness, value) && !_loading)
+                _peakDirty = true;
+        }
+    }
+
+    public double MiddleGrey
+    {
+        get => _middleGrey;
+        set
+        {
+            if (Set(ref _middleGrey, value) && !_loading)
+                _middleDirty = true;
+        }
+    }
+
+    public double Contrast
+    {
+        get => _contrast;
+        set
+        {
+            if (Set(ref _contrast, value) && !_loading)
+                _contrastDirty = true;
+        }
+    }
+
+    public double Saturation
+    {
+        get => _saturation;
+        set
+        {
+            if (Set(ref _saturation, value) && !_loading)
+                _saturationDirty = true;
+        }
+    }
+
+    public bool DvEnabled
+    {
+        get => _dvEnabled;
+        set
+        {
+            if (Set(ref _dvEnabled, value) && !_loading)
+                _dvEnabledDirty = true;
+        }
+    }
+
+    public double DvIntensity
+    {
+        get => _dvIntensity;
+        set
+        {
+            if (Set(ref _dvIntensity, value) && !_loading)
+                _dvIntensityDirty = true;
+        }
+    }
+
+    public double DvSaturation
+    {
+        get => _dvSaturation;
+        set
+        {
+            if (Set(ref _dvSaturation, value) && !_loading)
+                _dvSaturationDirty = true;
+        }
+    }
+
+    public async Task InitializeAsync()
+    {
+        if (IsBusy)
+            return;
+
+        IsBusy = true;
+        StatusText = "Loading NVAPI and profiles...";
+
+        try
+        {
+            var data = await Task.Run(() =>
+            {
+                using var session = DrsSession.Open();
+                var profiles = session.ListProfiles()
+                    .Select(item => new ProfileListItem(
+                        item.Info.Name,
+                        item.Info.IsPredefined,
+                        item.Info.ApplicationCount,
+                        item.Info.SettingCount))
+                    .OrderBy(item => item.Name.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                    .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                return (
+                    Profiles: profiles,
+                    Driver: session.DriverVersion ?? "unknown",
+                    Global: session.GetGlobalProfile().Name,
+                    Count: session.ProfileCount);
+            });
+
+            Profiles.Clear();
+            foreach (var profile in data.Profiles)
+                Profiles.Add(profile);
+
+            ProfilesView.Refresh();
+            UpdateProfileCount();
+
+            DriverSummary = $"Driver {data.Driver} · {data.Count} profiles · global: {data.Global}";
+            IsElevated = GameStateGuard.IsElevated;
+            ElevationSummary = IsElevated
+                ? "Elevated — driver HDR rows writable"
+                : "Not elevated — driver HDR rows need admin";
+
+            var initial = Profiles.FirstOrDefault(profile =>
+                              string.Equals(profile.Name, data.Global, StringComparison.OrdinalIgnoreCase))
+                          ?? Profiles.FirstOrDefault();
+
+            if (initial is not null)
+                SelectedProfile = initial;
+
+            StatusText = "Ready.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Load failed: " + ex.Message;
+            MessageBox.Show(ex.Message, "Open NVIDIA App", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await ScanProgramsAsync();
+    }
+
+    public async Task ScanProgramsAsync()
+    {
+        if (IsScanningPrograms)
+            return;
+
+        IsScanningPrograms = true;
+        var version = ++_programScanVersion;
+        StatusText = "Scanning installed programs for driver profiles...";
+
+        try
+        {
+            var extraRoots = _extraRoots.ToArray();
+            var includeProgramFiles = _includeProgramFiles;
+            var scan = await Task.Run(() =>
+            {
+                using var session = DrsSession.Open();
+                return ProgramScanner.Detect(session, extraRoots, includeProgramFiles);
+            });
+
+            if (version != _programScanVersion)
+                return;
+
+            Games.Clear();
+            foreach (var program in scan.Programs)
+                Games.Add(new GameListItem(program)
+                {
+                    IsHidden = _hidden.Contains(HiddenPrograms.KeyFor(program)),
+                });
+
+            GamesView.Refresh();
+            UpdateGamesCount();
+            OnPropertyChanged(nameof(ShowHiddenLabel));
+
+            StatusText = $"Detected {scan.Programs.Count} program(s) with driver profiles " +
+                         $"({scan.ScannedExecutables} executables scanned).";
+
+            var initial = GamesView.Cast<GameListItem>().FirstOrDefault(game => game.IsStrongMatch)
+                          ?? GamesView.Cast<GameListItem>().FirstOrDefault();
+            if (initial is not null && (SelectedGame is null || (SelectedGame.IsHidden && !ShowHidden)))
+                SelectedGame = initial;
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Program scan failed: " + ex.Message;
+        }
+        finally
+        {
+            IsScanningPrograms = false;
+        }
+    }
+
+    public void AddScanLocation(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || _extraRoots.Contains(path, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        _extraRoots.Add(path);
+        _ = ScanProgramsAsync();
+    }
+
+    /// <summary>Hides a Games entry, or brings it back when "Show hidden" is on.</summary>
+    public void ToggleHidden(GameListItem game)
+    {
+        var key = HiddenPrograms.KeyFor(game.Program);
+        if (_hidden.Remove(key))
+        {
+            game.IsHidden = false;
+            StatusText = $"“{game.Title}” is back in Games.";
+        }
+        else
+        {
+            _hidden.Add(key);
+            game.IsHidden = true;
+            StatusText = $"Hidden “{game.Title}” from Games · {ShowHiddenLabel}.";
+        }
+
+        var storePath = HiddenPrograms.Save(_hidden);
+        if (storePath.Length == 0)
+            StatusText = "Could not save the hidden list (file access denied).";
+
+        GamesView.Refresh();
+        UpdateGamesCount();
+        OnPropertyChanged(nameof(ShowHiddenLabel));
+
+        if (!ShowHidden && SelectedGame is { IsHidden: true })
+            SelectedGame = GamesView.Cast<GameListItem>().FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Writes the pending DWORD rows of the driver-settings table to the current
+    /// profile, with a DRS backup, the fullscreen guard and read-back checks.
+    /// </summary>
+    public async Task ApplyDriverSettingsAsync(bool confirmWithUser = true)
+    {
+        if (IsBusy || _currentTarget is null)
+            return;
+
+        var rows = ProfileSettings.Where(row => row.IsDirty).ToList();
+        if (rows.Count == 0)
+        {
+            StatusText = "No driver-setting changes to apply.";
+            return;
+        }
+
+        var profileName = _currentTarget.ProfileName;
+        var title = _currentTarget.Title;
+        var writes = rows.Select(row => (row.Id, row.EditRaw, row.Name)).ToList();
+
+        if (confirmWithUser)
+        {
+            var confirm = MessageBox.Show(
+                $"Write {writes.Count} driver setting(s) to “{title}”?\n\n" +
+                "A DRS backup is created first and only DWORD settings are written.",
+                "Apply driver settings", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.OK)
+                return;
+        }
+
+        var (blocked, state) = GameStateGuard.CheckCanWrite();
+        if (blocked)
+        {
+            StatusText = $"Write blocked: {state}";
+            MessageBox.Show(
+                "Windows reports a fullscreen game or presentation mode. Close it before applying.",
+                "Write blocked", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        IsBusy = true;
+
+        try
+        {
+            StatusText = $"Backing up and writing {writes.Count} setting(s) to {title}...";
+
+            var (backupDirectory, applied) = await Task.Run(() =>
+            {
+                var backup = DrsBackupService.CreateBackup($"gui-settings-{profileName}");
+
+                using var session = DrsSession.Open();
+                var profile = session.Resolve(profileName);
+
+                foreach (var (id, value, name) in writes)
+                {
+                    try
+                    {
+                        if (value is { } raw)
+                            session.WriteDword(profile, id, raw);
+                        else
+                            session.DeleteSetting(profile, id);
+                    }
+                    catch (NvapiException ex)
+                    {
+                        throw new InvalidOperationException($"{name}: {ex.Message}", ex);
+                    }
+                }
+
+                session.Save();
+
+                foreach (var (id, value, name) in writes)
+                {
+                    var readBack = session.Read(profile, id);
+                    var ok = value is { } raw
+                        ? readBack is not null && readBack.CurrentRaw == raw
+                        : readBack is null || !readBack.IsExplicit;
+                    if (!ok)
+                        throw new InvalidOperationException($"Read-back mismatch for {name}.");
+                }
+
+                return (backup.Directory, writes.Count);
+            });
+
+            await LoadTargetAsync(_currentTarget);
+            StatusText = $"Wrote {applied} driver setting(s) to {title}. Backup: {backupDirectory}";
+        }
+        catch (NvapiException ex) when (ex.Status is NvapiStatus.InvalidUserPrivilege or NvapiStatus.AccessDenied)
+        {
+            ShowElevateButton = true;
+            StatusText = "Elevation required to write driver settings.";
+            MessageBox.Show(
+                ex.Message + "\n\nUse “Restart as administrator” and apply again.",
+                "Elevation required", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Driver settings write failed: " + ex.Message;
+            MessageBox.Show(ex.Message, "Apply failed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Enables Game Filters (0x00980896) for the current profile — the single
+    /// DRS gate on the 18 classic overlay filters. Idempotent; backs up first
+    /// and verifies by read-back.
+    /// </summary>
+    public async Task SetGameFiltersAsync(bool enable)
+    {
+        if (IsBusy || _currentTarget is null)
+            return;
+
+        var profileName = _currentTarget.ProfileName;
+        var title = _currentTarget.Title;
+        var value = enable ? 1u : 0u;
+        var verb = enable ? "Enable" : "Disable";
+
+        var confirm = MessageBox.Show(
+            $"{verb} Game Filters for “{title}”?\n\n" +
+            (enable
+                ? "This unlocks the 18 classic overlay filters for this profile (one DRS setting). "
+                : "This blocks the 18 classic overlay filters for this profile (one DRS setting). ") +
+            "A DRS backup is created first.",
+            enable ? "Unlock filters" : "Disable filters", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+
+        if (confirm != MessageBoxResult.OK)
+            return;
+
+        var (blocked, state) = GameStateGuard.CheckCanWrite();
+        if (blocked)
+        {
+            StatusText = $"Write blocked: {state}";
+            MessageBox.Show(
+                "Windows reports a fullscreen game or presentation mode. Close it before applying.",
+                "Write blocked", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        IsBusy = true;
+
+        try
+        {
+            StatusText = $"Backing up and {(enable ? "enabling" : "disabling")} Game Filters for {title}...";
+
+            var backupDirectory = await Task.Run(() =>
+            {
+                var backup = DrsBackupService.CreateBackup($"gui-filters-{profileName}");
+
+                using var session = DrsSession.Open();
+                var profile = session.Resolve(profileName);
+                session.WriteDword(profile, GameFiltersDef.Id, value);
+                session.Save();
+
+                var readBack = session.Read(profile, GameFiltersDef.Id);
+                if (readBack is null || readBack.CurrentRaw != value)
+                    throw new InvalidOperationException("Read-back mismatch for game-filters.");
+
+                return backup.Directory;
+            });
+
+            await LoadTargetAsync(_currentTarget);
+            StatusText = enable
+                ? $"Filters unlocked for {title}. Backup: {backupDirectory}"
+                : $"Filters disabled for {title}. Backup: {backupDirectory}";
+        }
+        catch (NvapiException ex) when (ex.Status is NvapiStatus.InvalidUserPrivilege or NvapiStatus.AccessDenied)
+        {
+            ShowElevateButton = true;
+            StatusText = "Elevation required to unlock filters.";
+            MessageBox.Show(
+                ex.Message + "\n\nUse the shield at the top right to restart as administrator.",
+                "Elevation required", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Unlock failed: " + ex.Message;
+            MessageBox.Show(ex.Message, "Unlock failed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task ApplyAsync()
+    {
+        if (IsBusy || !_hasSnapshot || _currentTarget is null)
+            return;
+
+        var writes = BuildWrites();
+        if (writes.Count == 0)
+        {
+            StatusText = "No changes to apply.";
+            return;
+        }
+
+        var elevatedRows = writes
+            .Where(write => write.Definition.RequiresElevation)
+            .Select(write => write.Definition.Key)
+            .Distinct()
+            .ToList();
+
+        if (elevatedRows.Count > 0 && !GameStateGuard.IsElevated)
+        {
+            ShowElevateButton = true;
+            StatusText = "Elevation required: " + string.Join(", ", elevatedRows);
+            MessageBox.Show(
+                "These rows require administrator rights:\n\n" + string.Join("\n", elevatedRows) +
+                "\n\nUse “Restart as administrator” and apply again.",
+                "Elevation required", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var (blocked, state) = GameStateGuard.CheckCanWrite();
+        if (blocked)
+        {
+            StatusText = $"Write blocked: {state}";
+            MessageBox.Show(
+                "Windows reports a fullscreen game or presentation mode. Close it before applying.",
+                "Write blocked", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        IsBusy = true;
+        var profileName = _currentTarget.ProfileName;
+        var title = _currentTarget.Title;
+
+        try
+        {
+            StatusText = $"Backing up and writing {writes.Count} row(s) to {title}...";
+
+            var (backupDirectory, applied) = await Task.Run(() =>
+            {
+                var backup = DrsBackupService.CreateBackup($"gui-{profileName}");
+
+                using var session = DrsSession.Open();
+                var profile = session.Resolve(profileName);
+
+                foreach (var (definition, value) in writes)
+                    session.WriteDword(profile, definition.Id, value);
+
+                session.Save();
+
+                foreach (var (definition, value) in writes)
+                {
+                    var readBack = session.Read(profile, definition.Id);
+                    if (readBack is null || readBack.CurrentRaw != value)
+                        throw new InvalidOperationException($"Read-back mismatch for {definition.Key}.");
+                }
+
+                return (backup.Directory, writes.Count);
+            });
+
+            await LoadTargetAsync(_currentTarget);
+            StatusText = $"Applied {applied} row(s) to {title}. Backup: {backupDirectory}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Apply failed: " + ex.Message;
+            MessageBox.Show(ex.Message, "Apply failed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task ReloadAsync()
+    {
+        if (_currentTarget is not null)
+            await LoadTargetAsync(_currentTarget);
+    }
+
+    public async Task ResetAsync()
+    {
+        if (IsBusy || _currentTarget is null)
+            return;
+
+        var title = _currentTarget.Title;
+        var profileName = _currentTarget.ProfileName;
+
+        var confirm = MessageBox.Show(
+            $"Restore every P0 row in “{title}” to the driver default?",
+            "Reset P0 rows", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.OK)
+            return;
+
+        if (!GameStateGuard.IsElevated)
+        {
+            ShowElevateButton = true;
+            StatusText = "Elevation required to reset driver-owned rows.";
+            return;
+        }
+
+        var (blocked, state) = GameStateGuard.CheckCanWrite();
+        if (blocked)
+        {
+            StatusText = $"Write blocked: {state}";
+            return;
+        }
+
+        IsBusy = true;
+
+        try
+        {
+            var backupDirectory = await Task.Run(() =>
+            {
+                var backup = DrsBackupService.CreateBackup($"gui-reset-{profileName}");
+
+                using var session = DrsSession.Open();
+                var profile = session.Resolve(profileName);
+
+                foreach (var definition in SettingCatalog.All)
+                {
+                    try
+                    {
+                        session.ResetSetting(profile, definition.Id);
+                    }
+                    catch (NvapiException ex) when (ex.Status == NvapiStatus.SettingNotFound)
+                    {
+                        // Row never existed in this profile; nothing to reset.
+                    }
+                }
+
+                session.Save();
+                return backup.Directory;
+            });
+
+            await LoadTargetAsync(_currentTarget);
+            StatusText = $"Reset P0 rows in {title}. Backup: {backupDirectory}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Reset failed: " + ex.Message;
+            MessageBox.Show(ex.Message, "Reset failed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task ScanDiscoveryAsync()
+    {
+        if (_isScanning)
+            return;
+
+        _isScanning = true;
+        StatusText = "Scanning exposed driver setting IDs...";
+
+        try
+        {
+            var found = await Task.Run(() => SettingDiscovery.Discover());
+            DiscoveredSettings.Clear();
+            foreach (var setting in found)
+                DiscoveredSettings.Add(setting);
+
+            StatusText = $"Discovery: {found.Count} match(es) for the default terms.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Discovery failed: " + ex.Message;
+        }
+        finally
+        {
+            _isScanning = false;
+        }
+    }
+
+    public void RestartElevated()
+    {
+        var path = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(path))
+        {
+            StatusText = "Cannot determine the executable path.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = path,
+                UseShellExecute = true,
+                Verb = "runas",
+            });
+
+            Application.Current.Shutdown();
+        }
+        catch (Win32Exception)
+        {
+            StatusText = "Elevation was cancelled.";
+        }
+    }
+
+    private void SetTab(int tab)
+    {
+        if (_selectedTab == tab)
+            return;
+
+        _selectedTab = tab;
+        OnPropertyChanged(nameof(IsGamesTab));
+        OnPropertyChanged(nameof(IsProfilesTab));
+        OnPropertyChanged(nameof(IsGlobalTab));
+        OnPropertyChanged(nameof(GamesPanelVisibility));
+        OnPropertyChanged(nameof(ProfilesPanelVisibility));
+        OnPropertyChanged(nameof(LeftPanelVisibility));
+        OnPropertyChanged(nameof(DetailColumn));
+        OnPropertyChanged(nameof(DetailColumnSpan));
+        RefreshCurrentTarget();
+    }
+
+    private void RefreshCurrentTarget()
+    {
+        IProfileTarget? target = _selectedTab switch
+        {
+            TabGames => _selectedGame,
+            TabProfiles => _selectedProfile,
+            _ => _globalTarget,
+        };
+
+        if (ReferenceEquals(target, _currentTarget))
+            return;
+
+        _currentTarget = target;
+        OnPropertyChanged(nameof(CurrentTargetTitle));
+        OnPropertyChanged(nameof(CurrentTargetSubtitle));
+        OnPropertyChanged(nameof(ProfilePanelVisibility));
+        OnPropertyChanged(nameof(CanUnlockFilters));
+        OnPropertyChanged(nameof(CanApplySettings));
+        _ = LoadTargetAsync(target);
+    }
+
+    private async Task LoadTargetAsync(IProfileTarget? target)
+    {
+        var version = ++_loadVersion;
+        _hasSnapshot = false;
+        ShowElevateButton = false;
+
+        if (target is null)
+        {
+            ProfileSettings.Clear();
+            SettingsView.Refresh();
+            UpdateSettingsCount();
+            TrackSettingsRows(Array.Empty<SettingRow>());
+            StatusText = _selectedTab == TabGames ? "Select a detected program." : "Select a profile.";
+            return;
+        }
+
+        var profileName = target.ProfileName;
+        var viewMode = _settingsViewMode;
+        StatusText = $"Reading {target.Title}...";
+
+        try
+        {
+            var data = await Task.Run(() =>
+            {
+                using var session = DrsSession.Open();
+                var profile = session.Resolve(profileName);
+                var values = new Dictionary<uint, SnapshotValue>();
+
+                foreach (var definition in SettingCatalog.All)
+                {
+                    var value = session.Read(profile, definition.Id);
+                    if (value is not null)
+                        values[definition.Id] = new SnapshotValue(value.CurrentRaw, value.IsExplicit);
+                }
+
+                var rows = viewMode switch
+                {
+                    SettingsViewMode.All => DriverSettings.ReadAll(session, profile, includeValueMetadata: true),
+                    SettingsViewMode.Stored => DriverSettings.ReadStored(session, profile),
+                    _ => DriverSettings.ReadCuratedDefault(session, profile),
+                };
+
+                var isGlobalTarget = target is GlobalTarget
+                    || string.Equals(
+                        profileName,
+                        session.GetGlobalProfile().Name,
+                        StringComparison.OrdinalIgnoreCase);
+
+                var stored = rows
+                    .Select(row => new SettingRow(row, isGlobalTarget))
+                    .ToList();
+
+                return (Values: values, Stored: stored);
+            });
+
+            if (version != _loadVersion)
+                return;
+
+            _snapshot.Clear();
+            foreach (var pair in data.Values)
+                _snapshot[pair.Key] = pair.Value;
+            _hasSnapshot = true;
+
+            ProfileSettings.Clear();
+            foreach (var row in data.Stored)
+                ProfileSettings.Add(row);
+
+            SettingsView.Refresh();
+            UpdateSettingsCount();
+            TrackSettingsRows(data.Stored);
+
+            ApplySnapshotToControls();
+            StatusText = $"Loaded {target.Title} ({data.Stored.Count} setting(s)).";
+        }
+        catch (Exception ex)
+        {
+            if (version == _loadVersion)
+            {
+                StatusText = "Read failed: " + ex.Message;
+                MessageBox.Show(ex.Message, "Read failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+
+    private void ApplySnapshotToControls()
+    {
+        _loading = true;
+        try
+        {
+            var enable = RawOf(HdrEnableDef, 0);
+            var flags = RawOf(HdrFlagsDef, 0);
+
+            HdrModeIndex = enable == 0 ? 0 : flags != 0 ? 1 : 2;
+            HdrAllow = RawOf(HdrAllowDef, 0) != 0;
+            GameFilters = RawOf(GameFiltersDef, 0) != 0;
+
+            var peak = RawOf(HdrPeakDef, 0);
+            PeakBrightness = ExplicitOf(HdrPeakDef) && peak is >= 400 and <= 2000 ? peak : 1000;
+
+            var middleGrey = RawOf(HdrMiddleGreyDef, 0);
+            MiddleGrey = ExplicitOf(HdrMiddleGreyDef) && middleGrey is >= 1 and <= 200 ? middleGrey : 44;
+
+            var contrastRaw = RawOf(HdrContrastDef, 0);
+            Contrast = ExplicitOf(HdrContrastDef) && contrastRaw is >= 100 and <= 200 ? contrastRaw - 100 : 25;
+
+            Saturation = ExplicitOf(HdrSaturationDef)
+                ? Math.Clamp(ValueCodec.Decode(RawOf(HdrSaturationDef, 0xFFFFFFE7), HdrSaturationDef), -100, 100)
+                : -25;
+
+            DvEnabled = RawOf(DvEnableDef, 0) != 0;
+            DvIntensity = ExplicitOf(DvIntensityDef) ? Math.Clamp(RawOf(DvIntensityDef, 50), 0, 100) : 50;
+            DvSaturation = ExplicitOf(DvSaturationDef) ? Math.Clamp(RawOf(DvSaturationDef, 50), 0, 100) : 50;
+        }
+        finally
+        {
+            _loading = false;
+            ResetDirty();
+            OnPropertyChanged(nameof(ClassicFiltersEnabled));
+            OnPropertyChanged(nameof(ToggleFiltersText));
+            OnPropertyChanged(nameof(ClassicFiltersStateText));
+            OnPropertyChanged(nameof(ClassicFiltersListVisibility));
+            OnPropertyChanged(nameof(CanUnlockFilters));
+        }
+    }
+
+    private List<(SettingDefinition Definition, uint Value)> BuildWrites()
+    {
+        var writes = new List<(SettingDefinition, uint)>();
+        if (!_hasSnapshot)
+            return writes;
+
+        var loadedMode = LoadedMode();
+
+        void Add(SettingDefinition definition, uint value)
+        {
+            if (!_snapshot.TryGetValue(definition.Id, out var current) || current.Raw != value)
+                writes.Add((definition, value));
+        }
+
+        void AddAlways(SettingDefinition definition, uint value)
+            => writes.Add((definition, value));
+
+        void AddToneRows()
+        {
+            AddAlways(HdrPeakDef, (uint)Math.Round(PeakBrightness));
+            AddAlways(HdrMiddleGreyDef, (uint)Math.Round(MiddleGrey));
+            AddAlways(HdrContrastDef, (uint)(Math.Round(Contrast) + 100));
+            AddAlways(HdrSaturationDef, ValueCodec.Encode((long)Math.Round(Saturation), HdrSaturationDef));
+        }
+
+        if (HdrModeIndex != loadedMode)
+        {
+            switch (HdrModeIndex)
+            {
+                case 0:
+                    AddAlways(HdrEnableDef, 0);
+                    break;
+                case 1:
+                    AddAlways(HdrEnableDef, 1);
+                    AddAlways(HdrFlagsDef, 0x06);
+                    AddAlways(HdrAllowDef, 1);
+                    AddAlways(GameFiltersDef, 1);
+                    break;
+                case 2:
+                    AddAlways(HdrEnableDef, 1);
+                    if (RawOf(HdrFlagsDef, 0) != 0)
+                        AddAlways(HdrFlagsDef, 0);
+                    AddToneRows();
+                    break;
+            }
+        }
+        else if (HdrModeIndex == 1)
+        {
+            if (_allowDirty)
+                AddAlways(HdrAllowDef, HdrAllow ? 1u : 0u);
+            if (_gameFiltersDirty)
+                AddAlways(GameFiltersDef, GameFilters ? 1u : 0u);
+        }
+        else if (HdrModeIndex == 2 && (_peakDirty || _middleDirty || _contrastDirty || _saturationDirty))
+        {
+            AddToneRows();
+        }
+
+        if (_dvEnabledDirty)
+            Add(DvEnableDef, DvEnabled ? 1u : 0u);
+        if (_dvIntensityDirty)
+            Add(DvIntensityDef, (uint)Math.Round(DvIntensity));
+        if (_dvSaturationDirty)
+            Add(DvSaturationDef, (uint)Math.Round(DvSaturation));
+
+        return writes;
+    }
+
+    private int LoadedMode()
+    {
+        var enable = RawOf(HdrEnableDef, 0);
+        if (enable == 0)
+            return 0;
+        return RawOf(HdrFlagsDef, 0) != 0 ? 1 : 2;
+    }
+
+    private uint RawOf(SettingDefinition definition, uint fallback)
+        => _snapshot.TryGetValue(definition.Id, out var value) ? value.Raw : fallback;
+
+    private bool ExplicitOf(SettingDefinition definition)
+        => _snapshot.TryGetValue(definition.Id, out var value) && value.Explicit;
+
+    private void ResetDirty()
+    {
+        _allowDirty = false;
+        _gameFiltersDirty = false;
+        _peakDirty = false;
+        _middleDirty = false;
+        _contrastDirty = false;
+        _saturationDirty = false;
+        _dvEnabledDirty = false;
+        _dvIntensityDirty = false;
+        _dvSaturationDirty = false;
+    }
+
+    private void UpdateProfileCount()
+    {
+        var visible = ProfilesView.Cast<ProfileListItem>().Count();
+        ProfileCountText = $"{visible} of {Profiles.Count} profiles";
+    }
+
+    private void UpdateGamesCount()
+    {
+        var visible = GamesView.Cast<GameListItem>().Count();
+        var hidden = Games.Count(game => game.IsHidden);
+        GamesCountText = hidden == 0
+            ? $"{visible} of {Games.Count} programs"
+            : ShowHidden
+                ? $"{visible} of {Games.Count} programs · showing {hidden} hidden"
+                : $"{visible} of {Games.Count} programs · {hidden} hidden";
+    }
+
+    private void TrackSettingsRows(IReadOnlyList<SettingRow> rows)
+    {
+        foreach (var row in _trackedSettings)
+            row.PropertyChanged -= OnSettingRowChanged;
+
+        _trackedSettings.Clear();
+        foreach (var row in rows)
+        {
+            row.PropertyChanged += OnSettingRowChanged;
+            _trackedSettings.Add(row);
+        }
+
+        RaiseSettingsAggregates();
+    }
+
+    private void OnSettingRowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SettingRow.IsDirty) or nameof(SettingRow.Invalid) or nameof(SettingRow.EditRaw))
+            RaiseSettingsAggregates();
+    }
+
+    private void RaiseSettingsAggregates()
+    {
+        OnPropertyChanged(nameof(PendingSettingWrites));
+        OnPropertyChanged(nameof(ApplySettingsText));
+        OnPropertyChanged(nameof(CanApplySettings));
+    }
+
+    private void UpdateSettingsCount()
+    {
+        var visible = SettingsView.Cast<SettingRow>().Count();
+        SettingsCountText = visible == ProfileSettings.Count
+            ? $"{ProfileSettings.Count} setting(s)"
+            : $"{visible} of {ProfileSettings.Count} setting(s)";
+    }
+}

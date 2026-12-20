@@ -1,0 +1,214 @@
+# AGENTS.md — open-nvidia-app
+
+Marker: `open-nvidia-app-agents v2` (updated 2026-12-11)
+
+## Project in one line
+
+An open-source, offline, zero-telemetry controller whose single purpose is making
+**NVIDIA's 20 built-in filters work without the official app phoning home.**
+From-scratch build; nothing copied or redistributed — NVIDIA's own stack is
+driven in place.
+
+## Scope (locked) — see the table below; local working plan: `PLAN.md` (gitignored)
+
+| Tier | Filters | Path |
+| --- | --- | --- |
+| **P0** | RTX HDR, RTX Dynamic Vibrance | Driver-resident, public DRS/NVAPI. Ship as v0.1. |
+| **P1** | Details | Classic Freestyle; needs NvCamera IPC recovery. First real RE milestone. |
+| **P2** | The other 17 filters | Same NvCamera channel as P1 — mostly "add the message/preset". |
+
+**Filter-first means filter-only.** A desktop configuration shell (WPF GUI) is
+now part of P0 (user request, 2026-12-11). Still deferred until P0 *and* P1 work
+offline, and cut if they slow the core: per-game auto-detection, in-game
+UI/OSD/overlay, monitoring dashboard, capture, stats overlays.
+
+## Stack and repo
+
+- **Stack: C#/.NET 10, CLI + WPF GUI.** `net10.0-windows`; .NET SDK 10,
+  WindowsDesktop runtime 10 observed on this machine. Matches
+  `nvidiaProfileInspector`, `nv-lite` and `NvFilterStudio`, which solve
+  NVAPI/DRS P/Invoke.
+- **Display name: Open NVIDIA App.** Binaries stay `nvoc` (CLI) and `nvoc-gui`
+  (GUI).
+- **This workspace is the repo.** Product code lives in `src/` and `tests/`;
+  `references/` remains study material and is not product scaffolding.
+- **Licence: MIT.** Vendoring permissively licensed reference code is allowed
+  **with attribution** — keep the upstream licence file and name the source.
+  NVIDIA assets are never vendored (rule 3).
+- git **is** initialised for GitHub (user decision, 2026-12-20; supersedes the
+  2026-12-09 decision to stay un-versioned). `.gitignore` keeps `references/`,
+  `versions/`, `*.zip`, `bin/`/`obj/`, logs and `.lnk` files local-only; never
+  commit NVIDIA evidence or third-party clones.
+
+## Layout
+
+```
+open-nvidia-app/
+├─ PLAN.md                    Locked plan + 2026-12-11 GUI/.NET 10 amendment, local-only (gitignored)
+├─ INDEX.md                   Folder/file inventory + how references map to tiers
+├─ PROGRESS.md                Running session log (INDEX at lines 14–58), local-only (gitignored)
+├─ TODO.md                    Living backlog, local-only (gitignored); update as items complete
+├─ README.md                  Build/run guide, verified state, safety model
+├─ patchers/                  Scenario tooling for the *official* app (not product code):
+│                             overlay_unlock_patcher.py — RTX HDR slider/overlay unlock,
+│                             content-addressed + idempotent + rollback; see patchers/README.md
+├─ src/
+│  ├─ OpenNvidia.Core/        NVAPI/DRS, catalog, discovery, program scan, HDR math, backups, safety
+│  ├─ OpenNvidia.Cli/         `nvoc` command line
+│  └─ OpenNvidia.App/         `nvoc-gui` WPF shell (P0; Games / Profiles / Global tabs)
+├─ tests/OpenNvidia.Tests/    dependency-free runner
+├─ versions/                  Max-compression source/build backups (see versions/README.md)
+├─ docs/                      Project reports
+│  ├─ DRIVING NVIDIA'S NATIVE FILTERS OFFLINE — REVISED TECHNICAL REPORT.md
+│  └─ UNLOCKING NVIDIA'S AI FILTERS OFFLINE_ AN IMPLEMENTATION BLUEPRINT USING THE LOCAL MCP SERVER.md
+└─ references/                Cloned third-party source material (each its own git repo)
+   ├─ nvidiaProfileInspector/ P0 — DRS/NVAPI profile editing (.NET Framework 4.8, WPF)
+   ├─ nv-lite/                P0 — NVAPI DRS usage, portable-shell patterns (C#/WPF)
+   ├─ NvFilterStudio/         P1 — NVIDIA settings-store read/write, LevelDB, presets (C#/WPF + CLI)
+   ├─ nvidia-reverse/         P1/P2 — static-analysis corpus of the NVIDIA install (docs/evidence only)
+   ├─ asdf-overlay/           Deferred — in-game overlay library (Rust + Node)
+   └─ old/                    Legacy local archive only: hijack/exploit PoCs, discarded from the project
+```
+
+## Rules for agents
+
+1. **Filter-first.** Do not start any deferred feature while P0 or P1 is
+   unproven. If asked for scaffolding beyond the P0 shell, say what tier it
+   blocks and offer the core work instead.
+2. **Offline is the acceptance test.** A mechanism that only works while the
+   official NVIDIA App is installed, running, or online does not satisfy the
+   goal. State explicitly which of those a change requires.
+3. **No redistribution.** Never copy NVIDIA binaries, shaders, filter assets,
+   protobuf schemas or settings data into this repo. Drive the installed stack in
+   place.
+4. **No injection or hooking on the core path.** The `old/` PoCs hook and inject;
+   that is out of scope for the filter controller. The WPF GUI is an out-of-game
+   configuration shell, not an overlay.
+5. **Write safety.**
+   - Write **through the NVAPI/DRS APIs only** — never raw-edit the `.bin` profile
+     store. The API owns locking and atomicity.
+   - Back up the `.bin` files first and verify the copies by SHA-256 before
+     writing. The backup is a safety net, not the write path.
+   - Never write while a game is running (fullscreen D3D/presentation guard; the
+     GUI and CLI both enforce it).
+6. **Evidence over inference.** Cite exact paths and line numbers from
+   `references/`; mark anything unverified as "assumed" and name the command or
+   file that would settle it. `nvidia-reverse/docs/modules/` is hash-named and
+   large — open specific files, never dump the directory.
+7. **Keep docs honest.** Update `PLAN.md` / `INDEX.md` /
+   `PROGRESS.md` when scope, layout or decisions change; never let them describe
+   work that does not exist.
+8. **Runtime discovery first.** Prefer `NvAPI_DRS_EnumAvailableSettingIds` +
+   `GetSettingNameFromId` (`nvoc discover`, Core `SettingDiscovery`) over new
+   hardcoded IDs. Hardcoded IDs remain a verified fallback and are
+   driver-version sensitive.
+
+## Transport policy (revised 2026-12-11)
+
+- **P0: NVAPI/DRS only.** No NVIDIA user-mode process is required; this matches
+  the Revised Technical Report ("Class A is a solved problem").
+- **P1/P2: direct NvCamera IPC** (`NVAPI/DRS → NvCamera → driver`), driven in
+  place, with the official app not running. This is the only product path.
+- **The NVIDIA App MCP server is not part of the product.** It requires
+  NvContainer, and the Revised Technical Report rejects it as a dependency.
+  The 2026-12-09 "fallback/oracle" policy is withdrawn; agent-side MCP use is
+  incidental tooling, never shipped or required by `nvoc`/`nvoc-gui`.
+
+## v0.1 acceptance (RTX HDR + RTX Dynamic Vibrance)
+
+- Both filters apply, and their sliders adjust **in real time with parity to the
+  NVIDIA App overlay**.
+- Proven with the NVIDIA App's processes killed — killing the related PIDs is an
+  accepted test technique. The app is ultimately unnecessary.
+- Network must not be required.
+
+## Verification
+
+Prove "it works" with both:
+
+1. **Live game + frame comparison** — toggle the filter on a real game, capture
+   before/after frames, confirm the image changes as expected.
+2. **Driver-state readback** — confirm the DRS/profile store holds the intended
+   values and the driver reports the feature active.
+
+Network-blocked runs are the offline proof; a claim of "offline" is not credible
+from a machine where the app is merely installed and idle.
+
+**UI testing (user, 2026-12-11):** GUI verification runs must target the
+secondary monitor (or a separate virtual desktop) when one exists — never drive
+the primary display with synthetic mouse/keyboard input. Prefer `PrintWindow`
+captures and UI Automation patterns (select/toggle/value) over cursor movement;
+if a test instance must be launched, park it on monitor 2 first.
+
+## Local environment (observed 2026-12-09)
+
+- GPU: NVIDIA GeForce RTX 3080 Ti, driver **621.47** (`nvidia-smi` on PATH).
+- `C:\Program Files\NVIDIA Corporation\NVIDIA App` is installed, so P0 can be
+  exercised here.
+
+## Commands
+
+- Build: `dotnet build OpenNvidia.slnx -c Release` (warnings are errors; no NuGet).
+- Tests: `dotnet run --project tests/OpenNvidia.Tests/OpenNvidia.Tests.csproj -c Release`
+  (dependency-free runner; exit 0 = pass).
+- CLI: `src/OpenNvidia.Cli/bin/Release/net10.0-windows/nvoc.exe` (`status`,
+  `discover`, `profiles`, `profile`, `get`, `set`, `hdr`, `dv`, `backup`,
+  `reset`, `doctor`).
+- GUI: `src/OpenNvidia.App/bin/Release/net10.0-windows/nvoc-gui.exe` (WPF shell;
+  profile search, P0 rows, apply/reload/reset, discovery scan, dark/light theme).
+- TFM: `net10.0-windows`. WPF requires `InvariantGlobalization=false` (set in the
+  App project).
+
+## Version backups
+
+**Version scheme:** the public release is **`0.1.0`**. Local development builds
+use an unpadded **`0.1.0.N`** counter in `Directory.Build.props` →
+`<LocalBuildNumber>`. Build with the current counter, save the pair labelled
+with that version, then increment the counter for the next build. Keep the local
+counter out of public-facing docs/commit messages.
+
+After **every major completion** (milestone reached, feature shipped, P0/P1 gate
+passed, or before a risky refactor), back up the current version under
+`./versions/` with maximum compression:
+
+- `versions/YYYYMMDD-HHMM-<version>-<label>-source.zip` — `src/`, `tests/`,
+  `icons/`, solution and build props, root docs, licences, `opencode.json`, and
+  the two reports under `docs/`. **Exclude** `references/`, `snapshot1.zip`,
+  `versions/`, and every
+  `bin/` + `obj/` folder.
+- `versions/YYYYMMDD-HHMM-<version>-<label>-build.zip` — staged Release outputs
+  for CLI, GUI, Core and tests, plus `BUILD-INFO.txt`.
+
+Use 7-Zip with maximum compression and verify:
+
+```powershell
+7z a -tzip -mx=9 versions\<stamp>-<version>-<label>-source.zip <explicit source list>
+7z a -tzip -mx=9 versions\<stamp>-<version>-<label>-build.zip .
+7z t versions\<stamp>-<version>-<label>-source.zip
+7z t versions\<stamp>-<version>-<label>-build.zip
+```
+
+Add the new pair to the table in `versions/README.md` (never rewrite older
+rows) and note the file counts/sizes. Never delete an older archive without
+asking.
+
+## Progress log
+
+`./PROGRESS.md` — INDEX at **lines 14–58**. Read the INDEX first, open only the
+body range you need; after any meaningful step append a dated body section at the
+end and add a matching index line with its range, then recompute with
+`rg -n '^## ' PROGRESS.md`.
+
+`./TODO.md` is the living backlog — update it as items complete (tick + date +
+version) alongside the progress entry; it is not a history log.
+
+## Open questions (unresolved — do not assume answers)
+
+- Whether the NvCamera IPC transport can be reached with the app's processes
+  killed, or whether some NvContainer service must stay alive.
+- Driver-version support matrix beyond 621.47.
+- RTX HDR overlay tone rows are stored but their real-time effect is unverified
+  (needs a live game); the driver path ignores them by design.
+- The write guard detects fullscreen D3D/presentation only; borderless games
+  are not detectable through `SHQueryUserNotificationState`.
+- GUI-to-live-game parity and the elevated apply flow are untested end-to-end.
