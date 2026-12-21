@@ -658,6 +658,13 @@ public sealed class LiveFiltersViewModel : ObservableObject
         OnPropertyChanged(nameof(CanEditStack));
     }
 
+    /// <summary>
+    /// Raised after a manual Enable/Disable toggle with the resulting connected
+    /// state. Window-close disconnects do not raise it, so the remembered
+    /// per-game state survives app restarts while a game keeps running.
+    /// </summary>
+    public event Action<bool>? ConnectionToggled;
+
     /// <summary>Enable (connect) when disconnected, Disable (disconnect) when connected.</summary>
     public async Task ToggleConnectionAsync()
     {
@@ -665,6 +672,15 @@ public sealed class LiveFiltersViewModel : ObservableObject
             await DisconnectAsync();
         else
             await ConnectAsync();
+
+        try
+        {
+            ConnectionToggled?.Invoke(IsConnected);
+        }
+        catch
+        {
+            // Subscriber faults must not surface as toggle failures.
+        }
     }
 
     private static bool IsNoneFilter(string? id)

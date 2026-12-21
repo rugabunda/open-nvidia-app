@@ -33,6 +33,27 @@ public static class ThemeManager
         Save();
     }
 
+    private static Dictionary<string, bool> _liveFiltersByGame = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether Live filters were last enabled for the game identified by
+    /// <paramref name="key"/> (exe path when known, otherwise exe name), so the
+    /// session can reconnect automatically when that game is detected again.
+    /// </summary>
+    public static bool LiveFiltersEnabledFor(string key)
+        => !string.IsNullOrWhiteSpace(key) && (_liveFiltersByGame.TryGetValue(key, out bool enabled) && enabled);
+
+    /// <summary>Remembers the enabled/disabled Live-filters state for one game.</summary>
+    public static void SetLiveFiltersEnabled(string key, bool enabled)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return;
+        if (_liveFiltersByGame.TryGetValue(key, out bool current) && current == enabled)
+            return;
+        _liveFiltersByGame[key] = enabled;
+        Save();
+    }
+
     public static void Initialize()
     {
         Current = Load();
@@ -51,7 +72,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -163,21 +184,27 @@ public static class ThemeManager
             if (!File.Exists(SettingsPath))
             {
                 _autoSelectGame = false;
+                _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                 return Dark;
             }
 
             var settings = JsonSerializer.Deserialize<GuiSettings>(File.ReadAllText(SettingsPath));
             _autoSelectGame = settings?.AutoSelectGame ?? false;
+            _liveFiltersByGame = settings?.LiveFiltersEnabledByGame is { } saved
+                ? new Dictionary<string, bool>(saved, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return settings?.Theme == Light ? Light : Dark;
         }
         catch (IOException)
         {
             _autoSelectGame = false;
+            _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
         }
         catch (JsonException)
         {
             _autoSelectGame = false;
+            _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
         }
     }
@@ -187,6 +214,8 @@ public static class ThemeManager
         public string Theme { get; set; } = Dark;
 
         public bool AutoSelectGame { get; set; }
+
+        public Dictionary<string, bool> LiveFiltersEnabledByGame { get; set; } = new();
     }
 
     [DllImport("dwmapi.dll")]

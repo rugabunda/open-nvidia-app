@@ -144,6 +144,7 @@ public sealed class MainViewModel : ObservableObject
                 || profile.Name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase));
 
         Games = new ObservableCollection<GameListItem>();
+        LiveFilters.ConnectionToggled += OnLiveFiltersToggled;
         GamesView = CollectionViewSource.GetDefaultView(Games);
         GamesView.Filter = item =>
             item is GameListItem game
@@ -437,13 +438,15 @@ public sealed class MainViewModel : ObservableObject
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
     /// <summary>
-    /// One auto-select poll: detects running executables that match a visible Games
-    /// row and selects the best match when it differs from <see cref="SelectedGame"/>.
-    /// Safe to call at any time; does nothing while <see cref="AutoSelectGame"/> is off.
+    /// One detection poll: finds the running Games-row match (foreground first,
+    /// then most recently started). While <see cref="AutoSelectGame"/> is on it
+    /// also selects that game; independently, it auto-connects Live filters for
+    /// games remembered as enabled (see <see cref="ThemeManager.LiveFiltersEnabledFor"/>).
+    /// Safe to call at any time.
     /// </summary>
     public void AutoSelectRunningGame()
     {
-        if (!_autoSelectGame || Games.Count == 0)
+        if (Games.Count == 0)
             return;
 
         uint foregroundPid = 0;
@@ -513,7 +516,7 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        if (bestGame is not null && !ReferenceEquals(SelectedGame, bestGame))
+        if (bestGame is not null && _autoSelectGame && !ReferenceEquals(SelectedGame, bestGame))
             SelectedGame = bestGame;
 
         if (bestGame is not null)
@@ -521,33 +524,55 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Auto-connects the Live filters once per detected game while <see cref="AutoSelectGame"/>
-    /// is on. The key is remembered so a manual Disable (or a failed connect, e.g. the
-    /// official overlay holding the address) is not retried on every poll for the same game;
-    /// a newly detected game (or toggling Auto off/on) re-arms it.
+    /// Auto-connects the Live filters once per detected game when either Auto
+    /// following is on or this game was last left enabled
+    /// (<see cref="ThemeManager.LiveFiltersEnabledFor"/>). The attempt key is
+    /// remembered so a manual Disable (or a failed connect, e.g. the official
+    /// overlay holding the address) is not retried on every poll for the same
+    /// game; a newly detected game (or toggling Auto off/on) re-arms it.
     /// </summary>
     private void AutoConnectLiveFilters(GameListItem game)
     {
         string key = game.Path ?? game.ExeName;
+        if (!_autoSelectGame && !ThemeManager.LiveFiltersEnabledFor(key))
+            return;
         if (string.Equals(_autoConnectKey, key, StringComparison.OrdinalIgnoreCase))
             return;
         if (LiveFilters.IsConnected || LiveFilters.IsBusy)
             return;
 
         _autoConnectKey = key;
-        _ = AutoConnectLiveFiltersAsync();
+        _ = AutoConnectLiveFiltersAsync(key);
     }
 
-    private async Task AutoConnectLiveFiltersAsync()
+    private async Task AutoConnectLiveFiltersAsync(string key)
     {
         try
         {
             await LiveFilters.ConnectAsync();
+            if (LiveFilters.IsConnected)
+                ThemeManager.SetLiveFiltersEnabled(key, true);
         }
         catch (Exception ex)
         {
             LiveFilters.ReportFailure("Connect", ex);
         }
+    }
+
+    /// <summary>
+    /// Remembers manual Enable/Disable choices against the currently selected
+    /// game and marks the attempt as handled so polling does not fight a manual
+    /// Disable on the next tick.
+    /// </summary>
+    private void OnLiveFiltersToggled(bool enabled)
+    {
+        GameListItem? game = SelectedGame;
+        if (game is null)
+            return;
+
+        string key = game.Path ?? game.ExeName;
+        ThemeManager.SetLiveFiltersEnabled(key, enabled);
+        _autoConnectKey = key;
     }
 
     public string CurrentTargetTitle => _currentTarget?.Title ?? "Select a program";

@@ -119,9 +119,8 @@ public partial class MainWindow : Window
 
     private void AutoGameTimer_Tick(object? sender, EventArgs e)
     {
-        if (!_viewModel.AutoSelectGame)
-            return;
-
+        // Runs even with Auto off: detection also honors the remembered
+        // per-game Live-filters enabled state (see MainViewModel).
         GameListItem? before = _viewModel.SelectedGame;
         _viewModel.AutoSelectRunningGame();
         if (_viewModel.SelectedGame is not null && !ReferenceEquals(before, _viewModel.SelectedGame))
