@@ -335,6 +335,6 @@ No NVIDIA binaries, shaders, assets or schemas are redistributed.
 Pushing a `v*` tag runs `.github/workflows/release.yml`: tests, self-contained
 single-file `nvoc` and `nvoc-gui` (`win-x64`) builds, the matching
 `docs/CHANGELOG.md` section as release notes, and assets
-`nvoc-<version>-win-x64.zip` and `nvoc-gui-<version>-win-x64.zip`. Binaries
+`nvoc-cli-<version>-win-x64.zip` and `nvoc-gui-<version>-win-x64.zip`. Binaries
 are never committed to the repository; screenshots stay in the repository only
 and are not attached to releases.

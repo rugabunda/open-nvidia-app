@@ -48,7 +48,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $version = "${{ github.ref_name }}" -replace '^v', ''
-          Compress-Archive -Path publish/cli/* -DestinationPath "dist/nvoc-$version-win-x64.zip" -Force
+          Compress-Archive -Path publish/cli/* -DestinationPath "dist/nvoc-cli-$version-win-x64.zip" -Force
           Compress-Archive -Path publish/gui/* -DestinationPath "dist/nvoc-gui-$version-win-x64.zip" -Force
           Get-ChildItem dist | Select-Object Name, Length
 
