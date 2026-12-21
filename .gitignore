@@ -27,6 +27,10 @@
 /PLAN.md
 /opencode.json
 
+# Local-only splash GIF generator and how-to (see SPLASH_GIF.md).
+/local/
+/SPLASH_GIF.md
+
 # OS noise
 Thumbs.db
 .DS_Store
