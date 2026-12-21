@@ -14,7 +14,7 @@ using OpenNvidia.Core.Settings;
 
 namespace OpenNvidia.Cli;
 
-internal static class Program
+internal static partial class Program
 {
     private const int ExitOk = 0;
     private const int ExitUsage = 1;
@@ -75,6 +75,9 @@ internal static class Program
             "set" => Set(options),
             "hdr" => Hdr(options),
             "dv" => DynamicVibrance(options),
+            "windows-hdr" => WindowsHdrCommand(options),
+            "unlock" => UnlockCommand(options),
+            "live" => LiveCommand(options),
             "backup" => Backup(options),
             "reset" => Reset(options),
             "doctor" => Doctor(options),
@@ -685,12 +688,17 @@ internal static class Program
     {
         if (options.Positionals.Count < 2)
         {
-            ConsoleUi.Error("usage: nvoc hdr <profile|global> on|off|status [--driver|--overlay] [--peak N] [--gamma G] [--saturation N]");
+            ConsoleUi.Error("usage: nvoc hdr <profile|global> on|off|status [--driver|--overlay] [--peak N] [--gamma G] [--saturation N] [--flags 0xNN] [--live] [--pid N]");
             return ExitUsage;
         }
 
         var profileName = options.Positionals[0];
         var action = options.Positionals[1].ToLowerInvariant();
+        if (action == "status" && options.Bool("live"))
+        {
+            ConsoleUi.Error("hdr status does not support --live.");
+            return ExitUsage;
+        }
 
         using var session = DrsSession.Open();
         var profile = session.Resolve(profileName);
@@ -709,7 +717,14 @@ internal static class Program
             return ExitUsage;
         }
 
+        if (options.Bool("live") && action == "on" && !options.Bool("overlay"))
+        {
+            ConsoleUi.Error("--live requires --overlay when turning RTX HDR on (driver mode ignores the overlay tone rows).");
+            return ExitUsage;
+        }
+
         var writes = new List<(SettingDefinition, uint)>();
+        int livePeak = 1000, liveMiddle = 44, liveContrast = 25, liveSaturation = -25;
         if (action == "off")
         {
             writes.Add((SettingCatalog.RtxHdrEnable, 0));
@@ -745,6 +760,11 @@ internal static class Program
             writes.Add((SettingCatalog.RtxHdrMiddleGrey, (uint)middleGrey));
             writes.Add((SettingCatalog.RtxHdrContrast, (uint)contrast));
             writes.Add((SettingCatalog.RtxHdrSaturation, ValueCodec.Encode(saturation, SettingCatalog.RtxHdrSaturation)));
+
+            livePeak = (int)Math.Round(peak);
+            liveMiddle = (int)middleGrey;
+            liveContrast = contrast;
+            liveSaturation = saturation;
         }
         else
         {
@@ -756,7 +776,16 @@ internal static class Program
             writes.Add((SettingCatalog.GameFiltersEnable, 1));
         }
 
-        return ApplyWrites(session, profile, writes, options, "hdr-" + action);
+        int writeExit = ApplyWrites(session, profile, writes, options, "hdr-" + action);
+        if (writeExit != ExitOk || !options.Bool("live"))
+            return writeExit;
+        if (options.Bool("dry-run"))
+        {
+            ConsoleUi.Info("  (live NVAPI apply skipped in --dry-run)");
+            return writeExit;
+        }
+
+        return ApplyLiveHdr(session, profile.Name, options, action == "on", livePeak, liveMiddle, liveContrast, liveSaturation);
     }
 
     private static uint ParseFlags(string text)
@@ -770,12 +799,17 @@ internal static class Program
     {
         if (options.Positionals.Count < 2)
         {
-            ConsoleUi.Error("usage: nvoc dv <profile|global> on|off|set|status [--intensity N] [--saturation N]");
+            ConsoleUi.Error("usage: nvoc dv <profile|global> on|off|set|status [--intensity N] [--saturation N] [--live] [--pid N]");
             return ExitUsage;
         }
 
         var profileName = options.Positionals[0];
         var action = options.Positionals[1].ToLowerInvariant();
+        if (action == "status" && options.Bool("live"))
+        {
+            ConsoleUi.Error("dv status does not support --live.");
+            return ExitUsage;
+        }
 
         using var session = DrsSession.Open();
         var profile = session.Resolve(profileName);
@@ -804,6 +838,8 @@ internal static class Program
                 return ExitUsage;
         }
 
+        int? liveIntensityOverride = null;
+        int? liveSaturationOverride = null;
         if (options.Value("intensity") is { } intensityText)
         {
             if (!int.TryParse(intensityText, out var intensity))
@@ -814,6 +850,7 @@ internal static class Program
 
             writes.Add((SettingCatalog.DynamicVibranceIntensity,
                 (uint)ValueCodec.Validate(intensity, SettingCatalog.DynamicVibranceIntensity)));
+            liveIntensityOverride = intensity;
         }
 
         if (options.Value("saturation") is { } saturationText)
@@ -826,6 +863,7 @@ internal static class Program
 
             writes.Add((SettingCatalog.DynamicVibranceSaturation,
                 (uint)ValueCodec.Validate(saturation, SettingCatalog.DynamicVibranceSaturation)));
+            liveSaturationOverride = saturation;
         }
 
         if (writes.Count == 0)
@@ -834,7 +872,23 @@ internal static class Program
             return ExitUsage;
         }
 
-        return ApplyWrites(session, profile, writes, options, "dv-" + action);
+        int liveIntensity = liveIntensityOverride
+            ?? (int)Math.Clamp(session.Read(profile, SettingCatalog.DynamicVibranceIntensity.Id)?.CurrentRaw ?? 50, 0, 100);
+        int liveSaturation = liveSaturationOverride
+            ?? (int)Math.Clamp(session.Read(profile, SettingCatalog.DynamicVibranceSaturation.Id)?.CurrentRaw ?? 50, 0, 100);
+        uint currentEnable = session.Read(profile, SettingCatalog.DynamicVibranceEnable.Id)?.CurrentRaw ?? 0;
+        bool liveEnabled = action == "on" || (action == "set" && currentEnable != 0);
+
+        int writeExit = ApplyWrites(session, profile, writes, options, "dv-" + action);
+        if (writeExit != ExitOk || !options.Bool("live"))
+            return writeExit;
+        if (options.Bool("dry-run"))
+        {
+            ConsoleUi.Info("  (live NVAPI apply skipped in --dry-run)");
+            return writeExit;
+        }
+
+        return ApplyLiveDv(session, profile.Name, options, liveEnabled, liveIntensity, liveSaturation);
     }
 
     private static int Reset(Options options)
@@ -1605,9 +1659,18 @@ internal static class Program
         ConsoleUi.Info("  get <profile|global|base> [setting]     read P0 settings (or one setting)");
         ConsoleUi.Info("  set <profile|global> <setting> <value>  write one setting through NVAPI/DRS");
         ConsoleUi.Info("  hdr <profile|global> on|off|status      apply RTX HDR (driver path by default)");
-        ConsoleUi.Info("      --overlay --peak N --gamma G --saturation N --flags 0xNN");
+        ConsoleUi.Info("      --overlay --peak N --gamma G --saturation N --flags 0xNN [--live] [--pid N]");
         ConsoleUi.Info("  dv <profile|global> on|off|set|status   RTX Dynamic Vibrance");
-        ConsoleUi.Info("      --intensity N --saturation N");
+        ConsoleUi.Info("      --intensity N --saturation N [--live] [--pid N]");
+        ConsoleUi.Info("      --live applies to the running game over NVAPI (--pid overrides auto-detection)");
+        ConsoleUi.Info("  windows-hdr [status|on|off] [--json]    Windows HDR on the primary display (as Win + Alt + B)");
+        ConsoleUi.Info("  unlock [status|on|off] [game-dir] [--json]");
+        ConsoleUi.Info("                                          RtxHdrUnlock 2000-nit proxy: GPU/SM build + deploy/remove");
+        ConsoleUi.Info("  live list|stack [--json]                live NvCamera filter catalogue / stack + controls");
+        ConsoleUi.Info("  live add <filter> [--index N]           add a filter at the next stack index (or --index N)");
+        ConsoleUi.Info("  live remove <stack-index>               remove a filter from the live stack");
+        ConsoleUi.Info("  live set <stack-index> <control> <value>  set a slider (UI value) or boolean (on/off)");
+        ConsoleUi.Info("  live reset <stack-index> | --all        reset one filter or the whole stack to defaults");
         ConsoleUi.Info("  backup [--label TEXT] | --list          back up the DRS store (SHA-256 verified)");
         ConsoleUi.Info("  reset <profile|global> <setting>        restore a setting to the driver default");
         ConsoleUi.Info("  doctor [--json]                         environment and catalog checks");

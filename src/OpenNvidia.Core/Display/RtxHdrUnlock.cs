@@ -249,7 +249,7 @@ public static class RtxHdrUnlock
         {
             RtxHdrUnlockBuild? build = FindBuild(computeCapability);
             string detail = build is not null
-                ? $"Expected bundled {build.FileName} ({build.Label}) next to nvoc-gui.exe, or a local copy in %LOCALAPPDATA%\\OpenNvidia\\."
+                ? $"Expected bundled {build.FileName} ({build.Label}) next to nvoc.exe / nvoc-gui.exe, or a local copy in %LOCALAPPDATA%\\OpenNvidia\\."
                 : $"No verified build exists for compute capability {computeCapability ?? "unknown"} yet (currently SM 8.6 RTX 30-series and SM 8.9 RTX 40-series Ada).";
             return new RtxHdrUnlockResult(false, null,
                 "RtxHdrUnlock.dll was not found. " + detail +

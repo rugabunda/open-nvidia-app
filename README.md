@@ -170,6 +170,30 @@ nvoc hdr "Stellar Blade" status
 # driver-flags row needs elevation)
 nvoc hdr "Stellar Blade" on --overlay --peak 1000 --gamma 2.2 --saturation -25
 
+# Windows HDR on the primary display (no elevation; same as Win + Alt + B)
+nvoc windows-hdr status
+nvoc windows-hdr on
+
+# Apply RTX HDR / Dynamic Vibrance live to the running game over NVAPI
+# (Windows HDR must be on for RTX HDR; --pid N overrides auto-detection)
+nvoc hdr "Stellar Blade" on --overlay --peak 1200 --live
+nvoc dv "Stellar Blade" on --intensity 30 --live
+
+# Experimental 2000-nit ceiling unlock (bundled per-SM RtxHdrUnlock proxy)
+nvoc unlock status
+nvoc unlock on "D:\Games\Stellar Blade\bin\x64"
+nvoc unlock off "D:\Games\Stellar Blade\bin\x64"
+
+# Live classic filters over the game's NvCamera MessageBus
+nvoc live list
+nvoc live stack --json
+nvoc live add "Auto Depth of Field"
+nvoc live set 0 "Speed" 65
+nvoc live set 0 "Invert Depth Z-Axis" off
+nvoc live remove 0
+nvoc live reset 0
+nvoc live reset --all
+
 # Backups and raw writes
 nvoc backup --label before-tuning
 nvoc backup --list
