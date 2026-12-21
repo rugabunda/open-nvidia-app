@@ -19,6 +19,20 @@ public static class ThemeManager
 
     public static string Current { get; private set; } = Dark;
 
+    private static bool _autoSelectGame;
+
+    /// <summary>Remembered Games-tab Auto toggle (persisted in gui-settings.json with the theme).</summary>
+    public static bool AutoSelectGame => _autoSelectGame;
+
+    /// <summary>Persists the Games-tab Auto toggle so it is restored on the next start.</summary>
+    public static void SetAutoSelectGame(bool value)
+    {
+        if (_autoSelectGame == value)
+            return;
+        _autoSelectGame = value;
+        Save();
+    }
+
     public static void Initialize()
     {
         Current = Load();
@@ -37,7 +51,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame }));
         }
         catch (IOException)
         {
@@ -147,17 +161,23 @@ public static class ThemeManager
         try
         {
             if (!File.Exists(SettingsPath))
+            {
+                _autoSelectGame = false;
                 return Dark;
+            }
 
             var settings = JsonSerializer.Deserialize<GuiSettings>(File.ReadAllText(SettingsPath));
+            _autoSelectGame = settings?.AutoSelectGame ?? false;
             return settings?.Theme == Light ? Light : Dark;
         }
         catch (IOException)
         {
+            _autoSelectGame = false;
             return Dark;
         }
         catch (JsonException)
         {
+            _autoSelectGame = false;
             return Dark;
         }
     }
@@ -165,6 +185,8 @@ public static class ThemeManager
     private sealed class GuiSettings
     {
         public string Theme { get; set; } = Dark;
+
+        public bool AutoSelectGame { get; set; }
     }
 
     [DllImport("dwmapi.dll")]

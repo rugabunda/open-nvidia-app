@@ -112,7 +112,7 @@ public sealed class MainViewModel : ObservableObject
     private uint _hdrDriverFlagsRaw;
     private HdrDriverFlagsOption? _selectedHdrDriverFlagsOption;
     private bool _hdrAllow;
-    private bool _autoSelectGame;
+    private bool _autoSelectGame = ThemeManager.AutoSelectGame;
     private string? _autoConnectKey;
     private bool _gameFilters;
     private double _peakBrightness = 1000;
@@ -422,6 +422,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (!Set(ref _autoSelectGame, value))
                 return;
+            ThemeManager.SetAutoSelectGame(value);
             if (value)
                 AutoSelectRunningGame();
             else
