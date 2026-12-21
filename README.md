@@ -4,8 +4,8 @@ An open-source, offline, zero-telemetry controller for NVIDIA's built-in
 filters. **P0: RTX HDR and RTX Dynamic Vibrance** through the public NVAPI
 Driver Settings (DRS) API, plus **P1 live classic filters**: the 18 Freestyle
 filters driven in real time over NVIDIA's local MessageBus (AnselIpc) — with
-real-time sliders and toggles. The official NVIDIA App is not required and
-nothing is redistributed.
+real-time sliders and toggles. The official NVIDIA App is not required, **no
+internet connection is required**, and nothing is redistributed.
 
 ![Open NVIDIA App — Auto-selected running game and live classic filters](screenshots/live-filters-and-auto.jpg)
 
