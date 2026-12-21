@@ -75,7 +75,4 @@ jobs:
             Set-Content -Path release-notes.md -Value "See docs/CHANGELOG.md for the $version changelog." -Encoding utf8
           }
           $assets = @(Get-ChildItem dist -Filter *.zip | ForEach-Object FullName)
-          if (Test-Path screenshots) {
-            $assets += @(Get-ChildItem screenshots -File | Where-Object { $_.Extension -in '.png', '.jpg', '.jpeg' } | ForEach-Object FullName)
-          }
           gh release create $tag @assets --title "Open NVIDIA App $tag" --notes-file release-notes.md

@@ -9,7 +9,7 @@ ceiling unlock** (bundled per-GPU RtxHdrUnlock proxy builds, SM 8.6 RTX 30 and
 SM 8.9 RTX 40). The official NVIDIA App is not required, **no internet
 connection is required**, and no NVIDIA binaries are redistributed.
 
-![Open NVIDIA App — Auto-selected running game and live classic filters](screenshots/live-filters-and-auto.jpg)
+![Open NVIDIA App — RTX HDR 2000-nit experimental unlock, Dynamic Vibrance, Auto-selected game and live classic filters](screenshots/live-filters-and-auto.jpg)
 
 Status: **0.3.0**. Verified live against Cyberpunk 2077 on this machine
 (RTX 3080 Ti, driver 621.47): live NVAPI RTX HDR (V2 with display id) and
@@ -263,7 +263,7 @@ open-nvidia-app/
 ├─ AGENTS.md                       Project rules and current decisions
 ├─ docs/CHANGELOG.md               Public milestone summary
 ├─ docs/                           Technical report + implementation blueprint
-├─ screenshots/                    Release screenshots (also attached to releases)
+├─ screenshots/                    README screenshots (not attached to releases)
 └─ patchers/                       Official-app scenario tooling, not product code:
                                    overlay_unlock_patcher.py (RTX HDR overlay unlock,
                                    content-addressed + idempotent, --status/--dry-run/
@@ -299,5 +299,6 @@ No NVIDIA binaries, shaders, assets or schemas are redistributed.
 Pushing a `v*` tag runs `.github/workflows/release.yml`: tests, self-contained
 single-file `nvoc` and `nvoc-gui` (`win-x64`) builds, the matching
 `docs/CHANGELOG.md` section as release notes, and assets
-`nvoc-<version>-win-x64.zip`, `nvoc-gui-<version>-win-x64.zip` and
-`screenshots/`. Binaries are never committed to the repository.
+`nvoc-<version>-win-x64.zip` and `nvoc-gui-<version>-win-x64.zip`. Binaries
+are never committed to the repository; screenshots stay in the repository only
+and are not attached to releases.
