@@ -113,6 +113,9 @@ public partial class OverlayWindow : Window
     private async void ResetRtxHdr_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ResetRtxHdrAsync();
 
+    private async void WindowsHdr_Click(object sender, RoutedEventArgs e)
+        => await _viewModel.ToggleWindowsHdrAsync();
+
     private async void ResetDynamicVibrance_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ResetDynamicVibranceAsync();
 

@@ -52,10 +52,19 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"
                                            Margin="0" VerticalAlignment="Center"/>
-                                <Button Grid.Column="1" Content="Reset"
+                                <CheckBox Grid.Column="1" Content="Windows HDR"
+                                          IsChecked="{Binding WindowsHdrEnabled, Mode=OneWay}"
+                                          IsEnabled="{Binding WindowsHdrSupported}"
+                                          VerticalAlignment="Center" Margin="0,0,10,0"
+                                          Click="WindowsHdr_Click"
+                                          ToolTipService.ShowOnDisabled="True"
+                                          AutomationProperties.Name="Windows HDR"
+                                          ToolTip="Toggle Windows HDR on the primary display — same as the Win + Alt + B shortcut. RTX HDR and RTX Dynamic Vibrance require Windows HDR to be on."/>
+                                <Button Grid.Column="2" Content="Reset"
                                         Style="{StaticResource ActionButton}"
                                         Padding="10,4" MinWidth="0" Margin="0"
                                         Click="ResetRtxHdr_Click"
@@ -106,6 +115,8 @@
                                 <Slider Grid.Column="1" Minimum="400" Maximum="2000"
                                         SmallChange="10" LargeChange="100"
                                         IsEnabled="{Binding IsOverlayMode}"
+                                        ToolTipService.ShowOnDisabled="True"
+                                        ToolTip="Tone controls apply in Overlay mode only — Driver mode uses the driver's own tone mapping and ignores these rows."
                                         Value="{Binding PeakBrightness, Mode=TwoWay}"/>
                                 <TextBlock Grid.Column="2" VerticalAlignment="Center"
                                            HorizontalAlignment="Right"
@@ -122,6 +133,8 @@
                                 <Slider Grid.Column="1" Minimum="1" Maximum="200"
                                         SmallChange="1" LargeChange="10"
                                         IsEnabled="{Binding IsOverlayMode}"
+                                        ToolTipService.ShowOnDisabled="True"
+                                        ToolTip="Tone controls apply in Overlay mode only — Driver mode uses the driver's own tone mapping and ignores these rows."
                                         Value="{Binding MiddleGrey, Mode=TwoWay}"/>
                                 <TextBlock Grid.Column="2" VerticalAlignment="Center"
                                            HorizontalAlignment="Right"
@@ -138,6 +151,8 @@
                                 <Slider Grid.Column="1" Minimum="0" Maximum="100"
                                         SmallChange="1" LargeChange="10"
                                         IsEnabled="{Binding IsOverlayMode}"
+                                        ToolTipService.ShowOnDisabled="True"
+                                        ToolTip="Tone controls apply in Overlay mode only — Driver mode uses the driver's own tone mapping and ignores these rows."
                                         Value="{Binding Contrast, Mode=TwoWay}"/>
                                 <TextBlock Grid.Column="2" VerticalAlignment="Center"
                                            HorizontalAlignment="Right"
@@ -154,6 +169,8 @@
                                 <Slider Grid.Column="1" Minimum="-100" Maximum="100"
                                         SmallChange="5" LargeChange="25"
                                         IsEnabled="{Binding IsOverlayMode}"
+                                        ToolTipService.ShowOnDisabled="True"
+                                        ToolTip="Tone controls apply in Overlay mode only — Driver mode uses the driver's own tone mapping and ignores these rows."
                                         Value="{Binding Saturation, Mode=TwoWay}"/>
                                 <TextBlock Grid.Column="2" VerticalAlignment="Center"
                                            HorizontalAlignment="Right"

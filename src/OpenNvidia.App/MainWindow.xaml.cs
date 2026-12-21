@@ -249,6 +249,7 @@ public partial class MainWindow : Window
     {
         // Runs even with Auto off: detection also honors the remembered
         // per-game Live-filters enabled state (see MainViewModel).
+        _viewModel.RefreshWindowsHdr();
         GameListItem? before = _viewModel.SelectedGame;
         _viewModel.AutoSelectRunningGame();
         if (_viewModel.SelectedGame is not null && !ReferenceEquals(before, _viewModel.SelectedGame))
@@ -258,6 +259,7 @@ public partial class MainWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         await _viewModel.InitializeAsync();
+        _viewModel.RefreshWindowsHdr();
 
         if (_viewModel.SelectedProfile is not null)
             ProfilesList.ScrollIntoView(_viewModel.SelectedProfile);
@@ -371,13 +373,16 @@ public partial class MainWindow : Window
     private async void ResetRtxHdr_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ResetRtxHdrAsync();
 
+    private async void WindowsHdr_Click(object sender, RoutedEventArgs e)
+        => await _viewModel.ToggleWindowsHdrAsync();
+
     private async void ResetDynamicVibrance_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ResetDynamicVibranceAsync();
 
     private void HdrInfo_Click(object sender, RoutedEventArgs e)
         => Views.ThemedMessageDialog.ShowInformation(
-            "RTX HDR and RTX Dynamic Vibrance require HDR enabled in Windows display settings to function.\n\n" +
-            "Enable HDR for the display in Windows Settings > System > Display > HDR.",
+            "RTX HDR and RTX Dynamic Vibrance require HDR enabled in Windows to function.\n\n" +
+            "Use the Windows HDR checkbox in the RTX HDR section (same as Win + Alt + B), or enable it in Windows Settings > System > Display > HDR.",
             "RTX HDR requirements");
 
     private async void Scan_Click(object sender, RoutedEventArgs e)

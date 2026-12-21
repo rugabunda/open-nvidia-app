@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using OpenNvidia.Core.Display;
 using OpenNvidia.Core.Hdr;
 using OpenNvidia.Core.NvCamera;
 using OpenNvidia.Core.Programs;
@@ -57,6 +58,7 @@ internal static class Program
         Run("bus message malformed", TestBusMessageMalformed);
         Run("ansel ipc request envelope", TestAnselIpcRequestEnvelope);
         Run("ansel ipc response parse", TestAnselIpcResponseParse);
+        Run("windows hdr bitfields", TestWindowsHdrBitfields);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -78,6 +80,30 @@ internal static class Program
             Failures.Add($"{name}: {ex.Message}");
             Console.WriteLine($"FAIL {name}: {ex.Message}");
         }
+    }
+
+    private static void TestWindowsHdrBitfields()
+    {
+        WindowsHdr.DecodeAdvancedColorInfo2(0x31, out bool supported, out bool enabled);
+        True(supported && enabled, "info2 HDR supported + user enabled");
+
+        WindowsHdr.DecodeAdvancedColorInfo2(0x11, out supported, out enabled);
+        True(supported && !enabled, "info2 HDR supported + disabled");
+
+        WindowsHdr.DecodeAdvancedColorInfo2(0x01, out supported, out enabled);
+        True(!supported && !enabled, "info2 advanced color without HDR support");
+
+        WindowsHdr.DecodeAdvancedColorInfo2(0x39, out supported, out enabled);
+        True(supported && enabled, "info2 HDR bits ignore unrelated advanced-color bits");
+
+        WindowsHdr.DecodeAdvancedColorInfo(0x03, out supported, out enabled);
+        True(supported && enabled, "legacy advanced color supported + enabled");
+
+        WindowsHdr.DecodeAdvancedColorInfo(0x01, out supported, out enabled);
+        True(supported && !enabled, "legacy advanced color supported + disabled");
+
+        WindowsHdr.DecodeAdvancedColorInfo(0x04, out supported, out enabled);
+        True(!supported && !enabled, "legacy advanced color unsupported");
     }
 
     private static void TestCatalogIds()

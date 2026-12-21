@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Data;
 using OpenNvidia.App.Theming;
 using OpenNvidia.Core.Backup;
+using OpenNvidia.Core.Display;
 using OpenNvidia.Core.Nvapi;
 using OpenNvidia.Core.Profiles;
 using OpenNvidia.Core.Programs;
@@ -112,6 +113,9 @@ public sealed class MainViewModel : ObservableObject
     private uint _hdrDriverFlagsRaw;
     private HdrDriverFlagsOption? _selectedHdrDriverFlagsOption;
     private bool _hdrAllow;
+    private bool _windowsHdrSupported;
+    private bool _windowsHdrEnabled;
+    private bool _windowsHdrBusy;
     private bool _autoSelectGame = ThemeManager.AutoSelectGame;
     private string? _autoConnectKey;
     private bool _gameFilters;
@@ -741,6 +745,91 @@ public sealed class MainViewModel : ObservableObject
     public bool IsDriverMode => _hdrModeIndex == 1;
     public bool IsOverlayMode => _hdrModeIndex == 2;
     public Visibility DriverControlsVisibility => _hdrModeIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Whether Windows reports HDR as supported on the primary display.</summary>
+    public bool WindowsHdrSupported
+    {
+        get => _windowsHdrSupported;
+        private set => Set(ref _windowsHdrSupported, value);
+    }
+
+    /// <summary>Whether Windows HDR is currently on for the primary display.</summary>
+    public bool WindowsHdrEnabled
+    {
+        get => _windowsHdrEnabled;
+        private set => Set(ref _windowsHdrEnabled, value);
+    }
+
+    /// <summary>
+    /// Polls the primary display's Windows HDR state (cheap DisplayConfig query)
+    /// so the toggle follows changes made outside the app, e.g. Win + Alt + B.
+    /// </summary>
+    public void RefreshWindowsHdr()
+    {
+        if (_windowsHdrBusy)
+            return;
+        try
+        {
+            WindowsHdrStatus status = WindowsHdr.QueryPrimary();
+            if (!status.Ok)
+                return;
+            WindowsHdrSupported = status.Supported;
+            WindowsHdrEnabled = status.Enabled;
+        }
+        catch
+        {
+            // Best-effort query; keep the last known state.
+        }
+    }
+
+    /// <summary>
+    /// Toggles Windows HDR for the primary display through DisplayConfig
+    /// (the same system switch as Win + Alt + B) and refreshes the UI state.
+    /// </summary>
+    public async Task ToggleWindowsHdrAsync()
+    {
+        if (_windowsHdrBusy)
+            return;
+
+        bool target = !WindowsHdrEnabled;
+        _windowsHdrBusy = true;
+        try
+        {
+            StatusText = target
+                ? "Turning Windows HDR on for the primary display..."
+                : "Turning Windows HDR off for the primary display...";
+
+            WindowsHdrStatus status = await Task.Run(() => WindowsHdr.SetPrimary(target));
+            if (status.Ok)
+            {
+                WindowsHdrSupported = status.Supported;
+                WindowsHdrEnabled = status.Enabled;
+                StatusText = status.Enabled
+                    ? "Windows HDR is on for the primary display (same as Win + Alt + B)."
+                    : "Windows HDR is off for the primary display (same as Win + Alt + B).";
+                return;
+            }
+
+            // Re-notify even when the value is unchanged so the CheckBox snaps back.
+            OnPropertyChanged(nameof(WindowsHdrSupported));
+            OnPropertyChanged(nameof(WindowsHdrEnabled));
+            StatusText = "Windows HDR toggle failed: " + status.Error;
+            Views.ThemedMessageDialog.ShowWarning(
+                "Could not toggle Windows HDR.\n\n" + status.Error,
+                "Windows HDR");
+        }
+        catch (Exception ex)
+        {
+            OnPropertyChanged(nameof(WindowsHdrSupported));
+            OnPropertyChanged(nameof(WindowsHdrEnabled));
+            StatusText = "Windows HDR toggle failed: " + ex.Message;
+            Views.ThemedMessageDialog.ShowWarning(ex.Message, "Windows HDR toggle failed");
+        }
+        finally
+        {
+            _windowsHdrBusy = false;
+        }
+    }
 
     public bool HdrAllow
     {
