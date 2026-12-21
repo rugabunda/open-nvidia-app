@@ -1,4 +1,4 @@
-![Open NVIDIA App splash screen](screenshots/splash.gif)
+![Open NVIDIA App splash screen](screenshots/splash-transparent.gif)
 
 # Open NVIDIA App (`nvoc` / `nvoc-gui`)
 
