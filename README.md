@@ -14,9 +14,7 @@ real-time sliders/booleans) and the Games-tab **Auto** run-game selection are
 verified live against Cyberpunk 2077 on this machine (RTX 3080 Ti, driver
 621.47); the elevated RTX HDR driver-path write still awaits a UAC confirmation.
 
-Versioning: the public release line is **0.2.0**; local development builds use
-an unpadded `0.2.0.N` counter in `Directory.Build.props`. Max-compression
-source/build backups live under local-only `versions/` (see `versions/README.md`).
+**Version: 0.2.0**
 
 ## Releases
 
