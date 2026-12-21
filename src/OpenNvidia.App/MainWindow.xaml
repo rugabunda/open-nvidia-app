@@ -425,9 +425,6 @@
                                             AutomationProperties.Name="Reset RTX HDR"
                                             ToolTip="Restore only the RTX HDR rows (enable, driver flags/debanding, allow, game filters, tone sliders) in this profile to driver defaults. Backs up first; requires administrator rights for the driver-owned rows — use the shield above when prompted."/>
                                 </Grid>
-                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                           Text="Overlay mode applies the four tone rows live to the running game (no NVIDIA App needed) and saves them for the next launch. Driver mode uses the driver's own tone mapping and takes effect when the game next starts (two rows need administrator rights); it ignores the tone rows by design."/>
-
                                 <Border Visibility="{Binding RtxHdrUnlockVisibility}"
                                         Background="{DynamicResource CardBrush}"
                                         BorderBrush="{DynamicResource CardBorderBrush}"
@@ -469,12 +466,20 @@
                                     </StackPanel>
                                 </Border>
 
-                                <Grid>
+                                <Grid Margin="0,2,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="150"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Mode" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Mode" VerticalAlignment="Center"/>
+                                        <Button Content="i" Style="{StaticResource InfoIconButton}"
+                                                Margin="6,0,0,0" VerticalAlignment="Center"
+                                                Click="HdrModeInfo_Click"
+                                                AutomationProperties.Name="HDR mode info"
+                                                ToolTipService.InitialShowDelay="150"
+                                                ToolTip="Overlay mode: applies the four tone rows live to the running game (no NVIDIA App needed) and saves them for the next launch. Driver mode: driver's own tone mapping, takes effect when the game next starts (two rows need administrator rights); it ignores the tone rows by design."/>
+                                    </StackPanel>
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding HdrModes}"
                                               AutomationProperties.Name="HDR mode"
                                               ToolTip="Off disables RTX HDR. Driver uses the driver's own tone mapping (apply on the next game start). Overlay applies the four tone rows live to the running game via NVAPI and saves them for the next launch."

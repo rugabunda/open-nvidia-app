@@ -402,6 +402,12 @@ public partial class MainWindow : Window
     private async void ResetDynamicVibrance_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ResetDynamicVibranceAsync();
 
+    private void HdrModeInfo_Click(object sender, RoutedEventArgs e)
+        => Views.ThemedMessageDialog.ShowInformation(
+            "Overlay mode applies the four tone rows live to the running game (no NVIDIA App needed) and saves them for the next launch.\n\n" +
+            "Driver mode uses the driver's own tone mapping and takes effect when the game next starts. Two rows need administrator rights; it ignores the tone rows by design.",
+            "RTX HDR modes");
+
     private void HdrInfo_Click(object sender, RoutedEventArgs e)
         => Views.ThemedMessageDialog.ShowInformation(
             "RTX HDR and RTX Dynamic Vibrance require HDR enabled in Windows to function.\n\n" +

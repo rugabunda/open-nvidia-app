@@ -128,6 +128,7 @@ public sealed class MainViewModel : ObservableObject
     private string? _unlockDriverVersion;
     private string? _unlockComputeCapability;
     private string _rtxHdrUnlockDetectionText = "Detecting GPU and driver...";
+    private string _rtxHdrUnlockInstructions = string.Empty;
     private bool _gameLaunchBusy;
     private bool _autoSelectGame = ThemeManager.AutoSelectGame;
     private string? _autoConnectKey;
@@ -1062,8 +1063,11 @@ public sealed class MainViewModel : ObservableObject
         && GetCurrentGameDirectory() is not null
         && (RtxHdrUnlockEnabled || _rtxHdrUnlockSourceAvailable);
 
-    public string RtxHdrUnlockInstructions { get; } =
-        "Tick, restart the game, then set Peak brightness above 1000 (up to 2000). Untick and restart to remove the proxy.";
+    public string RtxHdrUnlockInstructions
+    {
+        get => _rtxHdrUnlockInstructions;
+        private set => Set(ref _rtxHdrUnlockInstructions, value);
+    }
 
     public string RtxHdrUnlockDetectionText
     {
@@ -1122,6 +1126,7 @@ public sealed class MainViewModel : ObservableObject
         _rtxHdrUnlockSourceAvailable = source is not null;
         RtxHdrUnlockEnabled = directory is not null && RtxHdrUnlock.IsEnabled(directory);
         RtxHdrUnlockDetectionText = BuildUnlockDetectionText(build, source);
+        RtxHdrUnlockInstructions = BuildUnlockInstructions(build, source);
         OnPropertyChanged(nameof(RtxHdrUnlockVisibility));
         OnPropertyChanged(nameof(CanToggleRtxHdrUnlock));
         OnPropertyChanged(nameof(LaunchGameVisibility));
@@ -1148,6 +1153,23 @@ public sealed class MainViewModel : ObservableObject
         return source is null
             ? $"{gpu}{sm}{driver} → {build.Label}; bundled {build.FileName} is missing."
             : $"{gpu}{sm}{driver} → {build.Label} ({build.VerifiedDrivers}).";
+    }
+
+    private static string BuildUnlockInstructions(RtxHdrUnlockBuild? build, string? source)
+    {
+        if (build is null)
+        {
+            return source is not null
+                ? "Custom RtxHdrUnlock DLL override active (NVOC_RTX_HDR_UNLOCK_DLL): tick, restart the game, then set Peak brightness above 1000 (up to 2000). Untick and restart to remove the proxy."
+                : "No verified RtxHdrUnlock build exists for this GPU architecture yet, so the unlock is disabled. Use the RtxHdrUnlock proxy link to check upstream for support; bundled builds cover SM 8.6 (RTX 30-series) and SM 8.9 (RTX 40-series).";
+        }
+
+        if (source is null)
+        {
+            return $"Bundled {build.FileName} is missing from the app folder. Reinstall Open NVIDIA App or place {build.FileName} next to nvoc-gui.exe.";
+        }
+
+        return "Tick, restart the game, then set Peak brightness above 1000 (up to 2000). Untick and restart to remove the proxy.";
     }
 
     /// <summary>
