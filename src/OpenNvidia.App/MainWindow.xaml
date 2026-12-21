@@ -523,7 +523,7 @@
                                               SelectedIndex="{Binding HdrModeIndex, Mode=TwoWay}"/>
                                 </Grid>
 
-                                <Grid Margin="0,8,0,0">
+                                <Grid Margin="0,8,0,0" Visibility="{Binding DriverControlsVisibility}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="150"/>
                                         <ColumnDefinition Width="*"/>
