@@ -8,12 +8,12 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <NoWarn>CA1416</NoWarn>
-    <!-- Local build counter: 0.1.0.1, 0.1.0.2, ... The public release is 0.1.0. -->
-    <LocalBuildNumber>26</LocalBuildNumber>
-    <Version>0.1.0.$(LocalBuildNumber)</Version>
-    <InformationalVersion>0.1.0.$(LocalBuildNumber)</InformationalVersion>
-    <FileVersion>0.1.0.$(LocalBuildNumber)</FileVersion>
-    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <!-- Public release line 0.2.0; local dev builds: 0.2.0.1, 0.2.0.2, ... -->
+    <LocalBuildNumber>1</LocalBuildNumber>
+    <Version>0.2.0.$(LocalBuildNumber)</Version>
+    <InformationalVersion>0.2.0.$(LocalBuildNumber)</InformationalVersion>
+    <FileVersion>0.2.0.$(LocalBuildNumber)</FileVersion>
+    <AssemblyVersion>0.2.0.0</AssemblyVersion>
     <Product>Open NVIDIA App</Product>
     <Authors>open-nvidia-app contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

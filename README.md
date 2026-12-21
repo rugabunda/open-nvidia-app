@@ -1,24 +1,31 @@
 # Open NVIDIA App (`nvoc` / `nvoc-gui`)
 
 An open-source, offline, zero-telemetry controller for NVIDIA's built-in
-filters. **P0 scope: RTX HDR and RTX Dynamic Vibrance**, driven through the
-public NVAPI Driver Settings (DRS) API. The official NVIDIA App is not required
-and nothing is redistributed.
+filters. **P0: RTX HDR and RTX Dynamic Vibrance** through the public NVAPI
+Driver Settings (DRS) API, plus **P1 live classic filters**: the 18 Freestyle
+filters driven in real time over NVIDIA's local MessageBus (AnselIpc) — with
+real-time sliders and toggles. The official NVIDIA App is not required and
+nothing is redistributed.
 
-Status: **P0 alpha** — CLI and WPF GUI read/write verification is done on this
-machine; the elevated RTX HDR driver-path write awaits a UAC confirmation.
+![Open NVIDIA App — Auto-selected running game and live classic filters](docs/screenshots/live-filters-and-auto.png)
 
-Versioning: the public release is **0.1.0**; local development builds use an
-unpadded `0.1.0.N` counter in `Directory.Build.props`. Max-compression
+Status: **0.2.0**. Live NvCamera filters (18-filter catalogue, live stack,
+real-time sliders/booleans) and the Games-tab **Auto** run-game selection are
+verified live against Cyberpunk 2077 on this machine (RTX 3080 Ti, driver
+621.47); the elevated RTX HDR driver-path write still awaits a UAC confirmation.
+
+Versioning: the public release line is **0.2.0**; local development builds use
+an unpadded `0.2.0.N` counter in `Directory.Build.props`. Max-compression
 source/build backups live under local-only `versions/` (see `versions/README.md`).
 
 ## Releases
 
 Pushing a `v*` tag runs `.github/workflows/release.yml` (Windows runner): it
 runs the tests, publishes self-contained single-file `nvoc` and `nvoc-gui`
-(`win-x64`), and attaches `nvoc-<version>-win-x64.zip` and
-`nvoc-gui-<version>-win-x64.zip` to the GitHub release. Binaries are never
-committed to the repository.
+(`win-x64`), extracts the matching `docs/CHANGELOG.md` section as the release
+notes, and attaches `nvoc-<version>-win-x64.zip`,
+`nvoc-gui-<version>-win-x64.zip` and `docs/screenshots/*.png` to the GitHub
+release. Binaries are never committed to the repository.
 
 ## What works today
 
@@ -40,6 +47,9 @@ committed to the repository.
 | Full driver-settings table (`nvoc settings <profile> --all`) | verified live: 200 settings exposed by driver 621.47 |
 | Curated default settings view (NVIDIA App style; legacy toggle) | verified live: 14 default rows, 23 with the legacy group, on driver 621.47 |
 | GUI driver-settings editing (NPI-style, DWORD/boolean/enum) | editing bindings verified live; writes reuse the verified DRS write+backup path |
+| Live classic filters: MessageBus client, AnselIpc codec, `NvCameraSession`, Live filters panel (Connect/Disconnect, 18-filter catalogue, add/remove/reset stack, real-time sliders and booleans) | verified live on Cyberpunk 2077 (IPC 7.9.0, `Details.fx` at stack 0, Vignette Intensity 50→85→50 read-back, GUI add + slider drag confirmed) |
+| Games tab **Auto**: follows the running game (foreground first, else latest started) and selects its profile | verified live (auto-selected Cyberpunk 2077 in under a minute) |
+| Offline classic-filter presets: 18-filter/73-control catalog, IndexedDB `FilterPresets_v1` editor, guarded overlay-closed store I/O, `nvoc filters list/show` (read-only) | Core verified with 8 synthetic-fixture tests; live store read confirmed |
 
 "Verified" means observed on this machine (RTX 3080 Ti, driver 621.47). Values
 read from the existing `Clair Obscur: Expedition 33` profile matched the

@@ -64,4 +64,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/*.zip --title "${{ github.ref_name }}" --generate-notes
+          $tag = "${{ github.ref_name }}"
+          $version = $tag -replace '^v', ''
+          $changelog = Get-Content docs/CHANGELOG.md -Raw
+          $pattern = "(?ms)^## " + [regex]::Escape($version) + "[^\r\n]*\r?\n.*?(?=^## |\z)"
+          $match = [regex]::Match($changelog, $pattern)
+          if ($match.Success) {
+            Set-Content -Path release-notes.md -Value $match.Value -Encoding utf8
+          } else {
+            Set-Content -Path release-notes.md -Value "See docs/CHANGELOG.md for the $version changelog." -Encoding utf8
+          }
+          $assets = @(Get-ChildItem dist -Filter *.zip | ForEach-Object FullName)
+          if (Test-Path docs/screenshots) {
+            $assets += @(Get-ChildItem docs/screenshots -Filter *.png | ForEach-Object FullName)
+          }
+          gh release create $tag @assets --title "Open NVIDIA App $tag" --notes-file release-notes.md
