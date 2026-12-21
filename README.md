@@ -198,16 +198,14 @@ open-nvidia-app/
 ├─ src/OpenNvidia.Cli/             `nvoc` command line
 ├─ src/OpenNvidia.App/             `nvoc-gui` WPF shell
 ├─ tests/OpenNvidia.Tests/         dependency-free test runner
-├─ PLAN.md                         Locked filter-first plan, tiers, GUI amendment (local-only, gitignored)
 ├─ AGENTS.md                       Project rules and current decisions
-├─ PROGRESS.md                     Session log (INDEX first), local-only (gitignored)
-├─ docs/CHANGELOG.md               Public milestone summary (full progress log stays local)
+├─ docs/CHANGELOG.md               Public milestone summary
 ├─ docs/                           Technical report + implementation blueprint
-├─ patchers/                       Official-app scenario tooling, not product code:
-│                                  overlay_unlock_patcher.py (RTX HDR overlay unlock,
-│                                  content-addressed + idempotent, --status/--dry-run/
-│                                  --apply/--rollback) + FINDINGS and narrative docs
-└─ references/                     Local-only study clones, gitignored (not on GitHub)
+├─ screenshots/                    Release screenshots (also attached to releases)
+└─ patchers/                       Official-app scenario tooling, not product code:
+                                   overlay_unlock_patcher.py (RTX HDR overlay unlock,
+                                   content-addressed + idempotent, --status/--dry-run/
+                                   --apply/--rollback) + FINDINGS and narrative docs
 ```
 
 ### Patchers
