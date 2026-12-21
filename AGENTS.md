@@ -159,10 +159,31 @@ if a test instance must be launched, park it on monitor 2 first.
 - TFM: `net10.0-windows`. WPF requires `InvariantGlobalization=false` (set in the
   App project).
 
+## Commits
+
+- **Every completed change gets its own professional commit, pushed to `main`
+  promptly.** Do not batch unrelated changes into one commit, and do not leave
+  verified work uncommitted between sessions.
+- **Format: Conventional Commits** — `<type>(<scope>): <imperative summary>`
+  plus a body explaining what changed, why, and how it was verified.
+  Types: `feat`, `fix`, `refactor`, `style`, `docs`, `test`, `chore`.
+  Scopes: `app`, `core`, `cli`, `nvcamera`, `agents`, `readme`, `release`.
+  The summary names the user-visible outcome, not the implementation steps.
+- **Verify before committing:** Release build with 0 warnings, tests green,
+  and a live check for live-testable behavior (evidence in the commit body).
+- **Commit only through the git-identity wrapper**
+  (`D:\C\playpen\.plugins\OpenCode\git-identity\git-id.cmd`, on PATH as
+  `git-id`) with a `-F` message file. Bare `git commit` fails without
+  configured identity by design — never set `git config` identity and never
+  print identity/credential details.
+- **Push to `origin/main` after each commit**, unless the user says to hold.
+  **Tags and releases only when the user asks** (published release is `v0.2.0`;
+  hold new tags until told to cut one).
+
 ## Version backups
 
-**Version scheme:** the public release is **`0.1.0`**. Local development builds
-use an unpadded **`0.1.0.N`** counter in `Directory.Build.props` →
+**Version scheme:** the public release line is **`0.2.0`**. Local development
+builds use an unpadded **`0.2.0.N`** counter in `Directory.Build.props` →
 `<LocalBuildNumber>`. Build with the current counter, save the pair labelled
 with that version, then increment the counter for the next build. Keep the local
 counter out of public-facing docs/commit messages.
