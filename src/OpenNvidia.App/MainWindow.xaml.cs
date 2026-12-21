@@ -239,13 +239,10 @@ public partial class MainWindow : Window
         => await _viewModel.ResetDynamicVibranceAsync();
 
     private void HdrInfo_Click(object sender, RoutedEventArgs e)
-        => MessageBox.Show(
-            this,
+        => Views.ThemedMessageDialog.ShowInformation(
             "RTX HDR and RTX Dynamic Vibrance require HDR enabled in Windows display settings to function.\n\n" +
             "Enable HDR for the display in Windows Settings > System > Display > HDR.",
-            "RTX HDR requirements",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+            "RTX HDR requirements");
 
     private async void Scan_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ScanDiscoveryAsync();

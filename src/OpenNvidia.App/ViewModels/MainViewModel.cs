@@ -861,7 +861,9 @@ public sealed class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = "Load failed: " + ex.Message;
-            MessageBox.Show(ex.Message, "Open NVIDIA App", MessageBoxButton.OK, MessageBoxImage.Error);
+            Views.ThemedMessageDialog.ShowError(
+                ex.Message,
+                "Open NVIDIA App");
         }
         finally
         {
@@ -981,12 +983,10 @@ public sealed class MainViewModel : ObservableObject
 
         if (confirmWithUser)
         {
-            var confirm = MessageBox.Show(
-                $"Write {writes.Count} driver setting(s) to “{title}”?\n\n" +
-                "A DRS backup is created first and only DWORD settings are written.",
-                "Apply driver settings", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-
-            if (confirm != MessageBoxResult.OK)
+            if (!Views.ThemedMessageDialog.Confirm(
+                    $"Write {writes.Count} driver setting(s) to “{title}”?\n\n" +
+                    "A DRS backup is created first and only DWORD settings are written.",
+                    "Apply driver settings"))
                 return;
         }
 
@@ -994,9 +994,9 @@ public sealed class MainViewModel : ObservableObject
         if (blocked)
         {
             StatusText = $"Write blocked: {state}";
-            MessageBox.Show(
+            Views.ThemedMessageDialog.ShowWarning(
                 "Windows reports a fullscreen game or presentation mode. Close it before applying.",
-                "Write blocked", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Write blocked");
             return;
         }
 
@@ -1050,14 +1050,16 @@ public sealed class MainViewModel : ObservableObject
         {
             ShowElevateButton = true;
             StatusText = "Elevation required to write driver settings.";
-            MessageBox.Show(
+            Views.ThemedMessageDialog.ShowWarning(
                 ex.Message + "\n\nUse “Restart as administrator” and apply again.",
-                "Elevation required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Elevation required");
         }
         catch (Exception ex)
         {
             StatusText = "Driver settings write failed: " + ex.Message;
-            MessageBox.Show(ex.Message, "Apply failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            Views.ThemedMessageDialog.ShowError(
+                ex.Message,
+                "Apply failed");
         }
         finally
         {
@@ -1080,24 +1082,22 @@ public sealed class MainViewModel : ObservableObject
         var value = enable ? 1u : 0u;
         var verb = enable ? "Enable" : "Disable";
 
-        var confirm = MessageBox.Show(
-            $"{verb} Game Filters for “{title}”?\n\n" +
-            (enable
-                ? "This unlocks the 18 classic overlay filters for this profile (one DRS setting). "
-                : "This blocks the 18 classic overlay filters for this profile (one DRS setting). ") +
-            "A DRS backup is created first.",
-            enable ? "Unlock filters" : "Disable filters", MessageBoxButton.OKCancel, MessageBoxImage.Question);
-
-        if (confirm != MessageBoxResult.OK)
+        if (!Views.ThemedMessageDialog.Confirm(
+                $"{verb} Game Filters for “{title}”?\n\n" +
+                (enable
+                    ? "This unlocks the 18 classic overlay filters for this profile (one DRS setting). "
+                    : "This blocks the 18 classic overlay filters for this profile (one DRS setting). ") +
+                "A DRS backup is created first.",
+                enable ? "Unlock filters" : "Disable filters"))
             return;
 
         var (blocked, state) = GameStateGuard.CheckCanWrite();
         if (blocked)
         {
             StatusText = $"Write blocked: {state}";
-            MessageBox.Show(
+            Views.ThemedMessageDialog.ShowWarning(
                 "Windows reports a fullscreen game or presentation mode. Close it before applying.",
-                "Write blocked", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Write blocked");
             return;
         }
 
@@ -1132,14 +1132,16 @@ public sealed class MainViewModel : ObservableObject
         {
             ShowElevateButton = true;
             StatusText = "Elevation required to unlock filters.";
-            MessageBox.Show(
+            Views.ThemedMessageDialog.ShowWarning(
                 ex.Message + "\n\nUse the shield at the top right to restart as administrator.",
-                "Elevation required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Elevation required");
         }
         catch (Exception ex)
         {
             StatusText = "Unlock failed: " + ex.Message;
-            MessageBox.Show(ex.Message, "Unlock failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            Views.ThemedMessageDialog.ShowError(
+                ex.Message,
+                "Unlock failed");
         }
         finally
         {
@@ -1169,10 +1171,10 @@ public sealed class MainViewModel : ObservableObject
         {
             ShowElevateButton = true;
             StatusText = "Elevation required: " + string.Join(", ", elevatedRows);
-            MessageBox.Show(
+            Views.ThemedMessageDialog.ShowWarning(
                 "These rows require administrator rights:\n\n" + string.Join("\n", elevatedRows) +
                 "\n\nUse “Restart as administrator” and apply again.",
-                "Elevation required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Elevation required");
             return;
         }
 
@@ -1180,9 +1182,9 @@ public sealed class MainViewModel : ObservableObject
         if (blocked)
         {
             StatusText = $"Write blocked: {state}";
-            MessageBox.Show(
+            Views.ThemedMessageDialog.ShowWarning(
                 "Windows reports a fullscreen game or presentation mode. Close it before applying.",
-                "Write blocked", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Write blocked");
             return;
         }
 
@@ -1222,7 +1224,9 @@ public sealed class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = "Apply failed: " + ex.Message;
-            MessageBox.Show(ex.Message, "Apply failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            Views.ThemedMessageDialog.ShowError(
+                ex.Message,
+                "Apply failed");
         }
         finally
         {
@@ -1284,11 +1288,9 @@ public sealed class MainViewModel : ObservableObject
         var profileName = _currentTarget.ProfileName;
         var requiresElevation = definitions.Any(definition => definition.RequiresElevation);
 
-        var confirm = MessageBox.Show(
-            $"Restore {rowDescription} in “{title}” to the driver default?",
-            dialogTitle, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-
-        if (confirm != MessageBoxResult.OK)
+        if (!Views.ThemedMessageDialog.Confirm(
+                $"Restore {rowDescription} in “{title}” to the driver default?",
+                dialogTitle))
             return;
 
         if (requiresElevation && !GameStateGuard.IsElevated)
@@ -1339,14 +1341,16 @@ public sealed class MainViewModel : ObservableObject
         {
             ShowElevateButton = true;
             StatusText = "Elevation required to reset driver-owned rows.";
-            MessageBox.Show(
+            Views.ThemedMessageDialog.ShowWarning(
                 ex.Message + "\n\nUse “Restart as administrator” and reset again.",
-                "Elevation required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Elevation required");
         }
         catch (Exception ex)
         {
             StatusText = "Reset failed: " + ex.Message;
-            MessageBox.Show(ex.Message, "Reset failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            Views.ThemedMessageDialog.ShowError(
+                ex.Message,
+                "Reset failed");
         }
         finally
         {
@@ -1527,7 +1531,9 @@ public sealed class MainViewModel : ObservableObject
             if (version == _loadVersion)
             {
                 StatusText = "Read failed: " + ex.Message;
-                MessageBox.Show(ex.Message, "Read failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                Views.ThemedMessageDialog.ShowError(
+                ex.Message,
+                "Read failed");
             }
         }
     }
