@@ -17,10 +17,14 @@ public partial class OverlayWindow : Window
 {
     public const double PreferredWidth = 420;
 
-    public OverlayWindow(LiveFiltersViewModel filters)
+    private readonly MainViewModel _viewModel;
+
+    public OverlayWindow(MainViewModel viewModel)
     {
         InitializeComponent();
-        DataContext = filters;
+        _viewModel = viewModel;
+        DataContext = viewModel;
+        FiltersView.DataContext = viewModel.LiveFilters;
     }
 
     /// <summary>Hotkey hint shown under the overlay title; set to the combo that actually registered.</summary>
@@ -44,6 +48,15 @@ public partial class OverlayWindow : Window
     }
 
     private void HideOverlay_Click(object sender, RoutedEventArgs e) => HideRequested?.Invoke();
+
+    private async void ResetRtxHdr_Click(object sender, RoutedEventArgs e)
+        => await _viewModel.ResetRtxHdrAsync();
+
+    private async void ResetDynamicVibrance_Click(object sender, RoutedEventArgs e)
+        => await _viewModel.ResetDynamicVibranceAsync();
+
+    private async void ApplyP0_Click(object sender, RoutedEventArgs e)
+        => await _viewModel.ApplyAsync();
 
     private void Overlay_PreviewKeyDown(object sender, KeyEventArgs e)
     {

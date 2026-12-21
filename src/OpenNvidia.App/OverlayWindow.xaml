@@ -41,7 +41,200 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           Padding="12,12,12,14">
-                <views:LiveFiltersView x:Name="FiltersView"/>
+                <StackPanel>
+                    <!-- RTX HDR (same pending-apply model as the main window) -->
+                    <Border Background="{DynamicResource SubtleBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1" CornerRadius="6"
+                            Padding="12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"
+                                           Margin="0" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Content="Reset"
+                                        Style="{StaticResource ActionButton}"
+                                        Padding="10,4" MinWidth="0" Margin="0"
+                                        Click="ResetRtxHdr_Click"
+                                        IsEnabled="{Binding CanResetRtxHdr}"
+                                        AutomationProperties.Name="Reset RTX HDR"
+                                        ToolTip="Restore only the RTX HDR rows (enable, driver flags/debanding, allow, game filters, tone sliders) in this profile to driver defaults. Backs up first; requires administrator rights for the driver-owned rows."/>
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Mode" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding HdrModes}"
+                                          AutomationProperties.Name="HDR mode"
+                                          SelectedIndex="{Binding HdrModeIndex, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Driver flags / Debanding" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                <ComboBox Grid.Column="1"
+                                          ItemsSource="{Binding HdrDriverFlagsOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedItem="{Binding SelectedHdrDriverFlagsOption, Mode=TwoWay}"
+                                          AutomationProperties.Name="RTX HDR driver flags and debanding"
+                                          ToolTip="RTX HDR - Driver Flags (0x00432F84): non-zero switches RTX HDR to the driver path with that debanding mode; 0x00 turns the driver flags off (RTX HDR then uses the overlay path). Non-zero writes require administrator rights."/>
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding DriverControlsVisibility}" Margin="0,8,0,0">
+                                <CheckBox Content="RTX HDR Allow (requires admin)"
+                                          IsChecked="{Binding HdrAllow}"/>
+                                <CheckBox Content="Game Filters Enable"
+                                          IsChecked="{Binding GameFilters}" Margin="0,4,0,0"/>
+                            </StackPanel>
+
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="64"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Peak brightness" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" Minimum="400" Maximum="2000"
+                                        SmallChange="10" LargeChange="100"
+                                        IsEnabled="{Binding IsOverlayMode}"
+                                        Value="{Binding PeakBrightness, Mode=TwoWay}"/>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right"
+                                           Text="{Binding PeakBrightness, StringFormat={}{0:F0} nits}"/>
+                            </Grid>
+
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="64"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Middle grey" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" Minimum="1" Maximum="200"
+                                        SmallChange="1" LargeChange="10"
+                                        IsEnabled="{Binding IsOverlayMode}"
+                                        Value="{Binding MiddleGrey, Mode=TwoWay}"/>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right"
+                                           Text="{Binding MiddleGrey, StringFormat={}{0:F0}}"/>
+                            </Grid>
+
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="64"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Contrast (overlay)" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="100"
+                                        SmallChange="1" LargeChange="10"
+                                        IsEnabled="{Binding IsOverlayMode}"
+                                        Value="{Binding Contrast, Mode=TwoWay}"/>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right"
+                                           Text="{Binding Contrast, StringFormat={}+{0:F0}}"/>
+                            </Grid>
+
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="64"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Saturation" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" Minimum="-100" Maximum="100"
+                                        SmallChange="5" LargeChange="25"
+                                        IsEnabled="{Binding IsOverlayMode}"
+                                        Value="{Binding Saturation, Mode=TwoWay}"/>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right"
+                                           Text="{Binding Saturation, StringFormat={}{0:F0}}"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- RTX Dynamic Vibrance -->
+                    <Border Background="{DynamicResource SubtleBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1" CornerRadius="6"
+                            Padding="12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="RTX Dynamic Vibrance" Style="{StaticResource SectionTitle}"
+                                           Margin="0" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Content="Reset"
+                                        Style="{StaticResource ActionButton}"
+                                        Padding="10,4" MinWidth="0" Margin="0"
+                                        Click="ResetDynamicVibrance_Click"
+                                        IsEnabled="{Binding CanResetDynamicVibrance}"
+                                        AutomationProperties.Name="Reset Dynamic Vibrance"
+                                        ToolTip="Restore only the RTX Dynamic Vibrance rows (enable, intensity, saturation) in this profile to driver defaults. Backs up first; works without administrator rights."/>
+                            </Grid>
+                            <CheckBox Content="Enable Dynamic Vibrance"
+                                      IsChecked="{Binding DvEnabled}" Margin="0,0,0,10"/>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="64"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Intensity" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="100"
+                                        SmallChange="1" LargeChange="10"
+                                        Value="{Binding DvIntensity, Mode=TwoWay}"/>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right"
+                                           Text="{Binding DvIntensity, StringFormat={}{0:F0}%}"/>
+                            </Grid>
+
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="64"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Saturation" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="100"
+                                        SmallChange="1" LargeChange="10"
+                                        Value="{Binding DvSaturation, Mode=TwoWay}"/>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right"
+                                           Text="{Binding DvSaturation, StringFormat={}{0:F0}%}"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Pending RTX HDR / Dynamic Vibrance changes are written by Apply (backup + read-back)."
+                                   Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Button Grid.Column="1" Content="Apply" Style="{StaticResource PrimaryButton}"
+                                Click="ApplyP0_Click" IsEnabled="{Binding IsNotBusy}"
+                                Padding="12,4" Margin="0"
+                                AutomationProperties.Name="Apply RTX HDR and Dynamic Vibrance changes"
+                                ToolTip="Write the changed P0 rows (RTX HDR / Dynamic Vibrance) to this profile. Backs up first, verifies read-back."/>
+                    </Grid>
+
+                    <views:LiveFiltersView x:Name="FiltersView"/>
+                </StackPanel>
             </ScrollViewer>
         </DockPanel>
     </Border>

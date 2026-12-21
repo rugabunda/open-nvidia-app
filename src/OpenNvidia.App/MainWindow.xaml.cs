@@ -31,7 +31,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _viewModel;
-        _overlayWindow = new OverlayWindow(_viewModel.LiveFilters);
+        _overlayWindow = new OverlayWindow(_viewModel);
         _overlayWindow.HideRequested += HideOverlay;
         _autoGameTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _autoGameTimer.Tick += AutoGameTimer_Tick;
