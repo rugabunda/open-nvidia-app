@@ -815,7 +815,10 @@ public sealed class LiveFiltersViewModel : ObservableObject
         if (choice is null)
             return;
 
-        IsBusy = true;
+        // Deliberately not toggling IsBusy here: that flips CanChooseFilter false and
+        // disables the catalogue ComboBox mid-preview, which closes its dropdown and
+        // drops keyboard focus so arrow keys cannot continue through the list. The
+        // ops/session gates already serialize preview work against other mutations.
         await _sessionGate.WaitAsync();
         try
         {
@@ -899,7 +902,6 @@ public sealed class LiveFiltersViewModel : ObservableObject
         finally
         {
             _sessionGate.Release();
-            IsBusy = false;
         }
     }
 
