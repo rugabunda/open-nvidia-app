@@ -96,7 +96,7 @@
                                     Margin="6,0,0,0"
                                     WindowChrome.IsHitTestVisibleInChrome="True"
                                     AutomationProperties.Name="RTX HDR requirements info"
-                                    ToolTip="RTX HDR and RTX Dynamic Vibrance require HDR enabled in Windows. Use the Windows HDR checkbox in the RTX HDR section or press Win + Alt + B."/>
+                                    ToolTip="Requirements: Windows HDR on (Windows HDR checkbox or Win + Alt + B) and in-game HDR off. RTX HDR converts SDR to HDR; with in-game HDR on it is bypassed."/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -396,9 +396,15 @@
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"
                                                    Margin="0" VerticalAlignment="Center"/>
+                                        <Button Content="i" Style="{StaticResource InfoIconButton}"
+                                                Margin="8,0,0,0" VerticalAlignment="Center"
+                                                Click="HdrInfo_Click"
+                                                AutomationProperties.Name="RTX HDR requirements info"
+                                                ToolTipService.InitialShowDelay="150"
+                                                ToolTip="Requirements: Windows HDR must be ON (use the Windows HDR checkbox or press Win + Alt + B), and the game's own in-game HDR must be OFF (SDR output). RTX HDR converts SDR to HDR — with in-game HDR on, the game outputs HDR itself and RTX HDR / RTX Dynamic Vibrance are bypassed."/>
                                         <CheckBox Content="Experimental"
                                                   IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
-                                                  Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                                  Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Experimental RTX HDR options"
                                                   ToolTip="Show experimental RTX HDR options, including the 2000-nit ceiling unlock proxy."/>
                                     </StackPanel>

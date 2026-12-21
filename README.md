@@ -224,7 +224,8 @@ requires patching the kernel constants in the game process via the external
 GPL-3.0 **RtxHdrUnlock** proxy (https://github.com/JeanueOW/rtx-hdr-unlock).
 
 - Tick **Experimental** beside the RTX HDR title to reveal the option
-  (persisted in `gui-settings.json`). Unticked hides it.
+  (persisted in `gui-settings.json`). Unticked hides it. The RTX HDR `i` icon
+  explains the requirements on hover: Windows HDR on, in-game HDR off.
 - The panel shows `Unlock 2000-nit RTX HDR ceiling` with a **RtxHdrUnlock
   proxy** hyperlink to the maintainer's project and an `i` hover box with the
   full explanation.
