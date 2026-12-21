@@ -74,6 +74,10 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly Dictionary<uint, SnapshotValue> _snapshot = new();
     private bool _hasSnapshot;
+    private string _lastRealtimeSignature = string.Empty;
+    private string _lastRealtimeNote = string.Empty;
+    private uint _liveOverlayHdrPid;
+    private uint _liveDeepDvcPid;
     private int _loadVersion;
     private bool _loading;
     private bool _syncingHdrFlags;
@@ -181,7 +185,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Live in-game filter stack driven through NvCamera AnselIpc (Classic filters panel).</summary>
     public LiveFiltersViewModel LiveFilters { get; } = new();
 
-    public string[] HdrModes { get; } = { "Off", "Driver", "Overlay (NVIDIA App)" };
+    public string[] HdrModes { get; } = { "Off", "Driver", "Overlay" };
 
     /// <summary>RTX HDR driver-flags (debanding) choices; grows with a "Custom (0xNN)" entry for unknown stored values.</summary>
     public ObservableCollection<HdrDriverFlagsOption> HdrDriverFlagsOptions { get; } = new(KnownHdrDriverFlagsOptions);
@@ -524,7 +528,188 @@ public sealed class MainViewModel : ObservableObject
             SelectedGame = bestGame;
 
         if (bestGame is not null)
+        {
             AutoConnectLiveFilters(bestGame);
+            ApplyRealtimeGraphics();
+        }
+    }
+
+    /// <summary>
+    /// Finds the running game process whose profile matches <paramref name="target"/>.
+    /// Prefers the foreground process, otherwise the most recently started match.
+    /// </summary>
+    private bool TryFindRunningGameProcess(IProfileTarget target, out uint processId, out string gameTitle)
+    {
+        processId = 0;
+        gameTitle = string.Empty;
+
+        var candidates = Games
+            .Where(game => string.Equals(game.ProfileName, target.ProfileName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (target is GameListItem current && !candidates.Contains(current))
+            candidates.Add(current);
+        if (candidates.Count == 0)
+            return false;
+
+        uint foregroundPid = 0;
+        IntPtr foreground = GetForegroundWindow();
+        if (foreground != IntPtr.Zero)
+            GetWindowThreadProcessId(foreground, out foregroundPid);
+
+        bool bestForeground = false;
+        DateTime bestStarted = DateTime.MinValue;
+        foreach (Process process in Process.GetProcesses())
+        {
+            try
+            {
+                string exeName = process.ProcessName + ".exe";
+                GameListItem? match = candidates.FirstOrDefault(game =>
+                    string.Equals(game.ExeName, exeName, StringComparison.OrdinalIgnoreCase));
+                if (match is null)
+                    continue;
+
+                string? fileName = null;
+                try
+                {
+                    fileName = process.MainModule?.FileName;
+                }
+                catch
+                {
+                    // Protected/elevated process: fall back to the executable name match.
+                }
+
+                if (!string.IsNullOrWhiteSpace(match.Path) && !string.IsNullOrWhiteSpace(fileName)
+                    && !string.Equals(System.IO.Path.GetFullPath(match.Path), System.IO.Path.GetFullPath(fileName), StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                DateTime started;
+                try
+                {
+                    started = process.StartTime;
+                }
+                catch
+                {
+                    started = DateTime.MinValue;
+                }
+
+                bool isForeground = foregroundPid != 0 && (uint)process.Id == foregroundPid;
+                if (processId == 0
+                    || (isForeground && !bestForeground)
+                    || (isForeground == bestForeground && started > bestStarted))
+                {
+                    processId = (uint)process.Id;
+                    gameTitle = match.Title;
+                    bestForeground = isForeground;
+                    bestStarted = started;
+                }
+            }
+            catch
+            {
+                // Skip processes that exited or cannot be inspected.
+            }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+
+        return processId != 0;
+    }
+
+    /// <summary>
+    /// Applies the current RTX HDR (Overlay path) and Dynamic Vibrance controls to
+    /// the running game process through the same private NVAPI calls NvBackend uses
+    /// for the NVIDIA overlay's live sliders. No-ops when the profile has no running
+    /// game or the values already match the last live application.
+    /// </summary>
+    private string ApplyRealtimeGraphics()
+    {
+        if (!_hasSnapshot || _currentTarget is null
+            || !TryFindRunningGameProcess(_currentTarget, out uint processId, out string gameTitle))
+        {
+            return string.Empty;
+        }
+
+        bool overlayHdr = HdrModeIndex == 2;
+        int peak = (int)Math.Round(PeakBrightness);
+        int middle = (int)Math.Round(MiddleGrey);
+        int contrast = (int)Math.Round(Contrast);
+        int saturation = (int)Math.Round(Saturation);
+        int dvIntensity = (int)Math.Round(DvIntensity);
+        int dvSaturation = (int)Math.Round(DvSaturation);
+        bool dvEnabled = DvEnabled;
+        string signature = string.Join("|",
+            processId, overlayHdr, peak, middle, contrast, saturation,
+            dvEnabled, dvIntensity, dvSaturation, WindowsHdrEnabled);
+        if (string.Equals(signature, _lastRealtimeSignature, StringComparison.Ordinal))
+            return _lastRealtimeNote;
+
+        var notes = new List<string>();
+        try
+        {
+            if (overlayHdr)
+            {
+                if (!WindowsHdrEnabled)
+                {
+                    notes.Add("Windows HDR is off");
+                }
+                else
+                {
+                    int status = NvApiGraphics.ApplyTrueHdr(processId, true, peak, middle, contrast, saturation);
+                    if (status == 0)
+                    {
+                        _liveOverlayHdrPid = processId;
+                        notes.Add("RTX HDR live");
+                    }
+                    else
+                    {
+                        notes.Add($"RTX HDR live status {status}");
+                    }
+                }
+            }
+            else if (_liveOverlayHdrPid == processId)
+            {
+                int status = NvApiGraphics.ApplyTrueHdr(processId, false, peak, middle, contrast, saturation);
+                if (status == 0)
+                {
+                    _liveOverlayHdrPid = 0;
+                    notes.Add("RTX HDR off");
+                }
+                else
+                {
+                    notes.Add($"RTX HDR off status {status}");
+                }
+            }
+
+            if (dvEnabled || _liveDeepDvcPid == processId)
+            {
+                int status = NvApiGraphics.ApplyDeepDvc(processId, dvEnabled, dvIntensity, dvSaturation);
+                if (status == 0)
+                {
+                    _liveDeepDvcPid = dvEnabled ? processId : 0;
+                    if (dvEnabled)
+                        notes.Add("Dynamic Vibrance live");
+                    else
+                        notes.Add("Dynamic Vibrance off");
+                }
+                else
+                {
+                    notes.Add($"Dynamic Vibrance live status {status}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            notes.Add("live apply failed: " + ex.Message);
+        }
+
+        _lastRealtimeSignature = signature;
+        _lastRealtimeNote = notes.Count == 0
+            ? string.Empty
+            : $"Live in {gameTitle}: {string.Join(", ", notes)}.";
+        return _lastRealtimeNote;
     }
 
     /// <summary>
@@ -773,8 +958,11 @@ public sealed class MainViewModel : ObservableObject
             WindowsHdrStatus status = WindowsHdr.QueryPrimary();
             if (!status.Ok)
                 return;
+            bool wasEnabled = WindowsHdrEnabled;
             WindowsHdrSupported = status.Supported;
             WindowsHdrEnabled = status.Enabled;
+            if (wasEnabled != WindowsHdrEnabled && _hasSnapshot)
+                ApplyRealtimeGraphics();
         }
         catch
         {
@@ -804,9 +992,12 @@ public sealed class MainViewModel : ObservableObject
             {
                 WindowsHdrSupported = status.Supported;
                 WindowsHdrEnabled = status.Enabled;
-                StatusText = status.Enabled
+                _lastRealtimeSignature = string.Empty;
+                string liveNote = ApplyRealtimeGraphics();
+                StatusText = (status.Enabled
                     ? "Windows HDR is on for the primary display (same as Win + Alt + B)."
-                    : "Windows HDR is off for the primary display (same as Win + Alt + B).";
+                    : "Windows HDR is off for the primary display (same as Win + Alt + B).")
+                    + (liveNote.Length > 0 ? " " + liveNote : string.Empty);
                 return;
             }
 
@@ -1337,7 +1528,9 @@ public sealed class MainViewModel : ObservableObject
             });
 
             await LoadTargetAsync(_currentTarget);
-            StatusText = $"Applied {applied} row(s) to {title} — takes effect the next time the game starts. Backup: {backupDirectory}";
+            string realtimeNote = ApplyRealtimeGraphics();
+            StatusText = $"Applied {applied} row(s) to {title}. Backup: {backupDirectory}"
+                + (realtimeNote.Length > 0 ? " " + realtimeNote : " Takes effect the next time the game starts.");
         }
         catch (Exception ex)
         {
@@ -1642,7 +1835,9 @@ public sealed class MainViewModel : ObservableObject
             TrackSettingsRows(data.Stored);
 
             ApplySnapshotToControls();
-            StatusText = $"Loaded {target.Title} ({data.Stored.Count} setting(s)).";
+            string realtimeNote = ApplyRealtimeGraphics();
+            StatusText = $"Loaded {target.Title} ({data.Stored.Count} setting(s))."
+                + (realtimeNote.Length > 0 ? " " + realtimeNote : string.Empty);
         }
         catch (Exception ex)
         {
@@ -1673,7 +1868,9 @@ public sealed class MainViewModel : ObservableObject
             PeakBrightness = ExplicitOf(HdrPeakDef) && peak is >= 400 and <= 2000 ? peak : 1000;
 
             var middleGrey = RawOf(HdrMiddleGreyDef, 0);
-            MiddleGrey = ExplicitOf(HdrMiddleGreyDef) && middleGrey is >= 1 and <= 200 ? middleGrey : 44;
+            MiddleGrey = ExplicitOf(HdrMiddleGreyDef) && middleGrey is >= 1 and <= 200
+                ? Math.Clamp(middleGrey, 10, 100)
+                : 44;
 
             var contrastRaw = RawOf(HdrContrastDef, 0);
             Contrast = ExplicitOf(HdrContrastDef) && contrastRaw is >= 100 and <= 200 ? contrastRaw - 100 : 25;

@@ -395,7 +395,7 @@
                                             ToolTip="Restore only the RTX HDR rows (enable, driver flags/debanding, allow, game filters, tone sliders) in this profile to driver defaults. Backs up first; requires administrator rights for the driver-owned rows — use the shield above when prompted."/>
                                 </Grid>
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                           Text="DRS profile edits apply when the game next starts. Driver mode uses the driver's own tone mapping (pick the debanding variant under Driver flags; two rows need administrator rights). Overlay mode tone rows are only applied by NVIDIA App/Freestyle — without it use Driver mode; the driver path ignores those rows by design."/>
+                                           Text="Overlay mode applies the four tone rows live to the running game (no NVIDIA App needed) and saves them for the next launch. Driver mode uses the driver's own tone mapping and takes effect when the game next starts (two rows need administrator rights); it ignores the tone rows by design."/>
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -405,7 +405,7 @@
                                     <TextBlock Text="Mode" VerticalAlignment="Center"/>
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding HdrModes}"
                                               AutomationProperties.Name="HDR mode"
-                                              ToolTip="Off disables RTX HDR. Driver uses the driver's own tone mapping (works in-game without NVIDIA App; restart the game after changing). Overlay uses the four tone rows, which only NVIDIA App/Freestyle applies."
+                                              ToolTip="Off disables RTX HDR. Driver uses the driver's own tone mapping (apply on the next game start). Overlay applies the four tone rows live to the running game via NVAPI and saves them for the next launch."
                                               SelectedIndex="{Binding HdrModeIndex, Mode=TwoWay}"/>
                                 </Grid>
 
@@ -455,11 +455,11 @@
                                         <ColumnDefinition Width="90"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="Middle grey" VerticalAlignment="Center"/>
-                                    <Slider Grid.Column="1" Minimum="1" Maximum="200"
+                                    <Slider Grid.Column="1" Minimum="10" Maximum="100"
                                             SmallChange="1" LargeChange="10"
                                             IsEnabled="{Binding IsOverlayMode}"
                                             ToolTipService.ShowOnDisabled="True"
-                                            ToolTip="Tone controls apply in Overlay mode only — Driver mode uses the driver's own tone mapping and ignores these rows."
+                                            ToolTip="Middle grey 10–100 (the driver rejects values above 100). Tone controls apply in Overlay mode only — Driver mode uses the driver's own tone mapping and ignores these rows."
                                             Value="{Binding MiddleGrey, Mode=TwoWay}"/>
                                     <TextBlock Grid.Column="2" VerticalAlignment="Center"
                                                HorizontalAlignment="Right"

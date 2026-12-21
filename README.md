@@ -26,7 +26,7 @@ verified live against Cyberpunk 2077 on this machine (RTX 3080 Ti, driver
 | Create/delete a named profile (with DRS backup) | verified live |
 | Dynamic Vibrance enable/intensity/saturation writes (unelevated) | verified live, read-back checked |
 | RTX HDR driver-row write (`0x00432F84`, `0x1077A11A`) | implemented; needs elevation (`--elevate`) |
-| RTX HDR overlay tone rows (enable, peak, middle grey, contrast, saturation) | implemented; not visually verified |
+| RTX HDR overlay tone rows (enable, peak, middle grey, contrast, saturation) | DRS writes verified live; live NVAPI apply implemented (`SetTrueHDRParams`); middle grey 10–100 |
 | Pre-write DRS store backup (SHA-256 verified) | verified live |
 | Fullscreen-game write guard | implemented (D3D fullscreen/presentation only) |
 | WPF GUI: profile search, P0 controls, apply/reload/reset, discovery scan | verified rendering + reads live |
@@ -183,10 +183,14 @@ Global options: `--dry-run`, `--no-backup`, `--elevate`, `--json`.
   Requires elevation for `0x00432F84` and `0x1077A11A`. The four tone rows are
   ignored on this path. DRS profile edits take effect when the game next starts.
 - **Overlay path** (`hdr.driver-flags` = 0): the peak/middle-grey/contrast/
-  saturation rows are consumed by the NVIDIA App/Freestyle overlay, not the
-  driver and not `nvoc-gui`'s sidebar. They only apply while NVIDIA App's own
-  overlay is running (and are saved for the next start); without it use Driver
-  mode. `nvoc hdr ... --overlay` computes them (BT.2408 paper white, gamma).
+  saturation rows. `nvoc-gui` applies them live to the running game via the
+  same private NVAPI calls NvBackend uses for the official overlay sliders
+  (`NvAPI_SYS_SetTrueHDRParams`, interface id `0x71FC0FF2`; RTX Dynamic
+  Vibrance via `NvAPI_Set_DeepDVC_Intensity`, `0x0678AF11`), using
+  `nvapi64.dll!nvapi_QueryInterface`. No NVIDIA App process is needed; DRS
+  rows are also saved for the next launch. Middle grey is valid 10–100 (the
+  driver rejects higher values); contrast and saturation are -100..100.
+  `nvoc hdr ... --overlay` computes the rows (BT.2408 paper white, gamma).
 
 Do not expect both sets of tone controls to act at once; they are alternatives.
 

@@ -51,7 +51,7 @@
                           Padding="12,12,12,14">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,0,2,10"
-                               Text="Edits are saved to the driver profile and take effect when the game next starts. Overlay mode tone rows only work through NVIDIA App's own overlay (Freestyle); use Driver mode without it."/>
+                               Text="Edits are saved to the driver profile. Overlay-mode RTX HDR and Dynamic Vibrance apply live to the running game immediately; Driver mode RTX HDR takes effect on the next game start."/>
                     <!-- RTX HDR (same pending-apply model as the main window) -->
                     <Border Background="{DynamicResource SubtleBrush}"
                             BorderBrush="{DynamicResource CardBorderBrush}"
@@ -91,7 +91,7 @@
                                 <TextBlock Text="Mode" VerticalAlignment="Center"/>
                                 <ComboBox Grid.Column="1" ItemsSource="{Binding HdrModes}"
                                           AutomationProperties.Name="HDR mode"
-                                          ToolTip="Off disables RTX HDR. Driver uses the driver's own tone mapping (works in-game without NVIDIA App; restart the game after changing). Overlay uses the four tone rows, which only NVIDIA App/Freestyle applies."
+                                          ToolTip="Off disables RTX HDR. Driver uses the driver's own tone mapping (apply on the next game start). Overlay applies the four tone rows live to the running game via NVAPI and saves them for the next launch."
                                           SelectedIndex="{Binding HdrModeIndex, Mode=TwoWay}"/>
                             </Grid>
 
@@ -141,11 +141,11 @@
                                     <ColumnDefinition Width="64"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Middle grey" VerticalAlignment="Center"/>
-                                <Slider Grid.Column="1" Minimum="1" Maximum="200"
+                                <Slider Grid.Column="1" Minimum="10" Maximum="100"
                                         SmallChange="1" LargeChange="10"
                                         IsEnabled="{Binding IsOverlayMode}"
                                         ToolTipService.ShowOnDisabled="True"
-                                        ToolTip="Tone controls apply in Overlay mode only — Driver mode uses the driver's own tone mapping and ignores these rows."
+                                        ToolTip="Middle grey 10–100 (the driver rejects values above 100). Tone controls apply in Overlay mode only — Driver mode uses the driver's own tone mapping and ignores these rows."
                                         Value="{Binding MiddleGrey, Mode=TwoWay}"/>
                                 <TextBlock Grid.Column="2" VerticalAlignment="Center"
                                            HorizontalAlignment="Right"
