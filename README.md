@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="screenshots/splash.gif" width="580" alt="Open NVIDIA App splash screen">
-</p>
+![Open NVIDIA App splash screen](screenshots/splash.gif)
 
 # Open NVIDIA App (`nvoc` / `nvoc-gui`)
 
