@@ -181,10 +181,12 @@ Global options: `--dry-run`, `--no-backup`, `--elevate`, `--json`.
 
 - **Driver path** (`hdr.driver-flags` non-zero): driver-side tone mapping.
   Requires elevation for `0x00432F84` and `0x1077A11A`. The four tone rows are
-  ignored on this path.
+  ignored on this path. DRS profile edits take effect when the game next starts.
 - **Overlay path** (`hdr.driver-flags` = 0): the peak/middle-grey/contrast/
   saturation rows are consumed by the NVIDIA App/Freestyle overlay, not the
-  driver. `nvoc hdr ... --overlay` computes them (BT.2408 paper white, gamma).
+  driver and not `nvoc-gui`'s sidebar. They only apply while NVIDIA App's own
+  overlay is running (and are saved for the next start); without it use Driver
+  mode. `nvoc hdr ... --overlay` computes them (BT.2408 paper white, gamma).
 
 Do not expect both sets of tone controls to act at once; they are alternatives.
 

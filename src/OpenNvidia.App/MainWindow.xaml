@@ -395,7 +395,7 @@
                                             ToolTip="Restore only the RTX HDR rows (enable, driver flags/debanding, allow, game filters, tone sliders) in this profile to driver defaults. Backs up first; requires administrator rights for the driver-owned rows — use the shield above when prompted."/>
                                 </Grid>
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                           Text="Driver mode uses the driver's own tone mapping (pick the debanding variant under Driver flags); two rows need administrator rights. Overlay mode uses the four tone rows below; they are disabled in Driver mode because the driver path ignores them by design."/>
+                                           Text="DRS profile edits apply when the game next starts. Driver mode uses the driver's own tone mapping (pick the debanding variant under Driver flags; two rows need administrator rights). Overlay mode tone rows are only applied by NVIDIA App/Freestyle — without it use Driver mode; the driver path ignores those rows by design."/>
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -405,6 +405,7 @@
                                     <TextBlock Text="Mode" VerticalAlignment="Center"/>
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding HdrModes}"
                                               AutomationProperties.Name="HDR mode"
+                                              ToolTip="Off disables RTX HDR. Driver uses the driver's own tone mapping (works in-game without NVIDIA App; restart the game after changing). Overlay uses the four tone rows, which only NVIDIA App/Freestyle applies."
                                               SelectedIndex="{Binding HdrModeIndex, Mode=TwoWay}"/>
                                 </Grid>
 

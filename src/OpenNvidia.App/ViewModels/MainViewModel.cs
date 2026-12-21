@@ -181,7 +181,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Live in-game filter stack driven through NvCamera AnselIpc (Classic filters panel).</summary>
     public LiveFiltersViewModel LiveFilters { get; } = new();
 
-    public string[] HdrModes { get; } = { "Off", "Driver", "Overlay" };
+    public string[] HdrModes { get; } = { "Off", "Driver", "Overlay (NVIDIA App)" };
 
     /// <summary>RTX HDR driver-flags (debanding) choices; grows with a "Custom (0xNN)" entry for unknown stored values.</summary>
     public ObservableCollection<HdrDriverFlagsOption> HdrDriverFlagsOptions { get; } = new(KnownHdrDriverFlagsOptions);
@@ -1337,7 +1337,7 @@ public sealed class MainViewModel : ObservableObject
             });
 
             await LoadTargetAsync(_currentTarget);
-            StatusText = $"Applied {applied} row(s) to {title}. Backup: {backupDirectory}";
+            StatusText = $"Applied {applied} row(s) to {title} — takes effect the next time the game starts. Backup: {backupDirectory}";
         }
         catch (Exception ex)
         {

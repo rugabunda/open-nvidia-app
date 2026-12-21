@@ -228,8 +228,10 @@ version) alongside the progress entry; it is not a history log.
 - Whether the NvCamera IPC transport can be reached with the app's processes
   killed, or whether some NvContainer service must stay alive.
 - Driver-version support matrix beyond 621.47.
-- RTX HDR overlay tone rows are stored but their real-time effect is unverified
-  (needs a live game); the driver path ignores them by design.
+- RTX HDR overlay tone rows are stored but only applied by NVIDIA App/Freestyle
+  with its overlay running; without it use Driver mode. DRS edits (incl.
+  Dynamic Vibrance) take effect when the game next starts — `nvoc-gui`'s
+  sidebar cannot change a running game's HDR/DV live.
 - The write guard detects fullscreen D3D/presentation only; borderless games
   are not detectable through `SHQueryUserNotificationState`.
 - GUI-to-live-game parity and the elevated apply flow are untested end-to-end.
