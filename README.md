@@ -11,12 +11,15 @@ connection is required**, and no NVIDIA binaries are redistributed.
 
 ![Open NVIDIA App — Auto-selected running game and live classic filters](screenshots/live-filters-and-auto.jpg)
 
-Status: **0.2.0**. Live NvCamera filters (18-filter catalogue, live stack,
-real-time sliders/booleans) and the Games-tab **Auto** run-game selection are
-verified live against Cyberpunk 2077 on this machine (RTX 3080 Ti, driver
-621.47); the elevated RTX HDR driver-path write still awaits a UAC confirmation.
+Status: **0.3.0**. Verified live against Cyberpunk 2077 on this machine
+(RTX 3080 Ti, driver 621.47): live NVAPI RTX HDR (V2 with display id) and
+Dynamic Vibrance, experimental 2000-nit RTX HDR ceiling unlock (SM 8.6 build),
+Windows HDR toggle, in-game overlay with auto-applying RTX HDR / Dynamic
+Vibrance cards and live classic filters (18-filter catalogue, stack, real-time
+sliders), Preview checkmark, tray icon with 3-state minimize/close behavior,
+and unelevated Launch game button.
 
-**Version: 0.2.0**
+**Version: 0.3.0**
 
 ## What works today
 

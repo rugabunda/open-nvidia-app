@@ -3,6 +3,88 @@
 Public milestone summary. The detailed session-by-session log stays local-only
 in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
+## 0.3.0 - 2026-12-20
+
+### Live RTX HDR and RTX Dynamic Vibrance
+
+- Live RTX HDR on the Overlay path and live RTX Dynamic Vibrance now reach the
+  running game through private NVAPI calls resolved from `nvapi64.dll`
+  (`NvAPI_SYS_SetTrueHDRParams` V2 struct `0x3001C` with the game display's
+  NVIDIA display id, and `NvAPI_Set_DeepDVC_Intensity`) — the same mechanism
+  NvBackend uses for the NVIDIA App overlay sliders. No NVIDIA App process or
+  backend is required.
+- Display id resolution follows NvBackend: game window → monitor device name →
+  `NvAPI_GetAssociatedNvidiaDisplayHandle` → `NvAPI_DISP_GetDisplayIdFromDisplayHandle`.
+- Overlay-mode RTX HDR applies Peak brightness (400-2000 as requested), Middle
+  grey (driver limit 10-100), Contrast and Saturation live to the running game;
+  Dynamic Vibrance applies Enable, Intensity and Saturation. Values are also
+  saved to DRS for the next launch. Status text reports live application, and
+  live HDR turns off when leaving Overlay mode or Windows HDR is disabled.
+- Requirement confirmed live: Windows HDR must be ON and the game's own in-game
+  HDR must be OFF (SDR) for RTX HDR / Dynamic Vibrance to act.
+
+### Experimental 2000-nit RTX HDR ceiling unlock
+
+- Stock `truehdr_drtm` kernels in `nvAIHDRx.dll` / `nvwgf2umx.dll` hard-clamp
+  highlights around 1000 nits (even with Peak set to 2000). The experimental
+  option deploys the GPL-3.0 `RtxHdrUnlock` proxy into the game folder (first
+  free of `dxgi.dll`, `winmm.dll`, `version.dll`, `winhttp.dll`; existing files
+  are never overwritten) and removes it when unticked. System driver files are
+  never modified; unknown kernels are rejected safely (`RtxHdrUnlock.log`).
+- Persisted **Experimental** checkbox beside the RTX HDR title reveals the
+  panel; it reports detected GPU / SM / driver via `nvidia-smi`, links
+  **RtxHdrUnlock proxy** to the upstream project, shows steps and a hover info
+  box. Unverified GPU architectures disable the toggle and point upstream.
+- Bundled verified builds in `third_party/rtx-hdr-unlock/` (with GPL-3.0
+  license, notices, sources and port notes): `RtxHdrUnlock-sm86.dll` (local
+  SM 8.6 port, confirmed on RTX 3080 Ti / driver 621.47) and
+  `RtxHdrUnlock-sm89.dll` (official upstream v0.0.2 Ada build, verified
+  drivers 616.92-635.05). Live test confirmed Peak brightness above 1100 now
+  brightens the image; game restart required after toggling. The 1100-nit
+  live clamp was removed so values up to 2000 reach the kernel.
+
+### Windows HDR toggle
+
+- **Windows HDR** checkbox in the RTX HDR cards (main window and overlay)
+  toggles HDR for the primary display via DisplayConfig, equivalent to
+  Win + Alt + B (no elevation), shows current state and polls so external
+  changes sync. Tooltip mentions the hotkey; RTX HDR `i` icon explains
+  Windows HDR ON / in-game HDR OFF.
+
+### In-game overlay and live filters
+
+- **Overlay** sidebar hosts RTX HDR and Dynamic Vibrance cards; edits
+  auto-apply ~600 ms after the last change, with a status footer and apply
+  messages. Mode explanations moved into info icons with wrapped tooltips.
+- **Preview** checkmark in Live filters: selecting a catalogue filter
+  immediately enables it in the game at its last-used control values (cached
+  per filter), replacing the previous preview filter; manual Add/Remove clear
+  preview tracking. Preview no longer disables the catalogue combo mid-update,
+  so keyboard Down/Up keeps stepping through filters without losing focus.
+- Live filters reconnect automatically when Auto is on or the game was last
+  left enabled, with per-game persistence.
+
+### Tray, title bar and launch
+
+- Circular app icon in the system tray (left click restores, right click
+  Open / Exit). Minimize and Close go to the tray per the persisted 3-state
+  toggle button: 1 minimize to tray only, 2 close to tray, 3 normal. Real exit
+  is the tray menu's Exit (disconnects live sessions).
+- Header alignment fixed; Theme selector moved into the caption stack.
+- **Launch game** button in the detail header launches any selected game's
+  executable found by scan or custom location; when `nvoc-gui` is elevated the
+  launch goes through `explorer.exe` so the game starts unelevated.
+
+### Tests and docs
+
+- Test runner grew to **42** passed tests (Windows HDR bitfields, RtxHdrUnlock
+  proxy deploy/remove/fallback/foreign-file protection, plus SM 8.6/8.9 build
+  selection).
+- README headline/tables call out the experimental 2000-nit RTX HDR ceiling
+  unlock, bundled builds and compatibility matrix; THIRD_PARTY_NOTICES records
+  the GPL-3.0 RtxHdrUnlock sources/binaries; wrapped structured info tooltips
+  (900 ms delay) replace inline mode text.
+
 ## 0.2.0 - 2026-12-20
 
 ### Live NvCamera game filters (P1)
