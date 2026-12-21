@@ -26,6 +26,9 @@ public sealed class LiveStackFilter
 
     public string DisplayName { get; }
 
+    /// <summary>True while this item is the live Preview filter auto-added from the catalogue.</summary>
+    public bool IsPreview { get; set; }
+
     public IReadOnlyList<LiveFilterControl> Controls { get; }
 
     /// <summary>Secondary header line, e.g. <c>Stack #1 · NvVignette.fx</c>.</summary>

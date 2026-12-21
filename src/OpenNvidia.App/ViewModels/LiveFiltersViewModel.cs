@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
+using OpenNvidia.App.Theming;
 using OpenNvidia.Core.NvCamera;
 
 namespace OpenNvidia.App.ViewModels;
@@ -32,6 +33,16 @@ public sealed class LiveFiltersViewModel : ObservableObject
     private string _statusText = DefaultStatus;
     private LiveFilterChoice? _selectedAddFilter;
     private int _stackGeneration;
+    private bool _previewSelected = ThemeManager.PreviewSelectedFilter;
+    private bool _suppressPreview;
+    private bool _previewWorkerRunning;
+    private bool _previewPending;
+    private int? _previewStackIndex;
+
+    private readonly Dictionary<string, Dictionary<int, CachedControlValue>> _savedControlValues =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly record struct CachedControlValue(bool IsBoolean, float FloatValue, bool BoolValue);
 
     /// <summary>Filter catalogue reported by the game (GetFilterList).</summary>
     public ObservableCollection<LiveFilterChoice> AvailableFilters { get; } = new();
@@ -76,8 +87,37 @@ public sealed class LiveFiltersViewModel : ObservableObject
         get => _selectedAddFilter;
         set
         {
-            if (Set(ref _selectedAddFilter, value))
-                OnPropertyChanged(nameof(CanAddFilter));
+            if (!Set(ref _selectedAddFilter, value))
+                return;
+            OnPropertyChanged(nameof(CanAddFilter));
+            if (_previewSelected && IsConnected && !_suppressPreview)
+                QueuePreview();
+        }
+    }
+
+    /// <summary>
+    /// When checked, picking a filter from the catalogue immediately enables it
+    /// in the game as a live preview (the previous preview item is replaced) at
+    /// the settings last used for that filter, without pressing Add filter.
+    /// Persisted in gui-settings.json.
+    /// </summary>
+    public bool PreviewSelected
+    {
+        get => _previewSelected;
+        set
+        {
+            if (!Set(ref _previewSelected, value))
+                return;
+            ThemeManager.SetPreviewSelectedFilter(value);
+            if (value)
+            {
+                if (IsConnected && !IsBusy)
+                    QueuePreview();
+            }
+            else
+            {
+                _previewStackIndex = null;
+            }
         }
     }
 
@@ -158,7 +198,17 @@ public sealed class LiveFiltersViewModel : ObservableObject
                     AvailableFilters.Clear();
                     foreach (LiveFilterChoice choice in choices)
                         AvailableFilters.Add(choice);
-                    SelectedAddFilter = AvailableFilters.FirstOrDefault();
+                    _suppressPreview = true;
+                    try
+                    {
+                        SelectedAddFilter = AvailableFilters.FirstOrDefault();
+                    }
+                    finally
+                    {
+                        _suppressPreview = false;
+                    }
+
+                    _previewStackIndex = null;
 
                     IsConnected = true;
                     ReplaceStack(items, generation);
@@ -324,6 +374,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
                     return;
                 }
 
+                _previewStackIndex = null;
                 StatusText = $"Added {choice.DisplayName} at stack index {nextIndex}.";
             }
             finally
@@ -385,6 +436,8 @@ public sealed class LiveFiltersViewModel : ObservableObject
                     return;
                 }
 
+                if (_previewStackIndex == filter.StackIndex)
+                    _previewStackIndex = null;
                 StatusText = $"Removed {filter.DisplayName} from the stack.";
             }
             finally
@@ -486,6 +539,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
                     return;
                 }
 
+                CacheValue(control.FilterId, control.ControlId, new CachedControlValue(false, raw, false));
                 StatusText = $"{control.FilterDisplayName} · {control.DisplayName}: {formatted}";
             }
             finally
@@ -522,6 +576,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
                     return;
                 }
 
+                CacheValue(control.FilterId, control.ControlId, new CachedControlValue(true, 0f, value));
                 StatusText = $"{control.FilterDisplayName} · {control.DisplayName}: {(value ? "On" : "Off")}";
             }
             finally
@@ -613,6 +668,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
                 controls.Add(control);
         }
 
+        CacheControlValues(filterId, info);
         return new LiveStackFilter(stackIndex, filterId, displayName, controls);
     }
 
@@ -630,6 +686,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
     {
         _session = null;
         _stackGeneration++;
+        _previewStackIndex = null;
         Stack.Clear();
         AvailableFilters.Clear();
         SelectedAddFilter = null;
@@ -680,6 +737,169 @@ public sealed class LiveFiltersViewModel : ObservableObject
         catch
         {
             // Subscriber faults must not surface as toggle failures.
+        }
+    }
+
+    private void CacheControlValues(string filterId, AnselIpc.AnselFilterProperties info)
+    {
+        if (string.IsNullOrWhiteSpace(filterId))
+            return;
+        foreach (AnselIpc.AnselControlInfo controlInfo in info.Controls)
+        {
+            if (controlInfo.FloatValues.Count > 0)
+                CacheValue(filterId, controlInfo.ControlId, new CachedControlValue(false, controlInfo.FloatValues[0].Current, false));
+            else if (controlInfo.BoolValues.Count > 0)
+                CacheValue(filterId, controlInfo.ControlId, new CachedControlValue(true, 0f, controlInfo.BoolValues[0].Current));
+        }
+    }
+
+    private void CacheValue(string filterId, int controlId, CachedControlValue value)
+    {
+        if (string.IsNullOrWhiteSpace(filterId))
+            return;
+        if (!_savedControlValues.TryGetValue(filterId, out Dictionary<int, CachedControlValue>? map))
+        {
+            map = new Dictionary<int, CachedControlValue>();
+            _savedControlValues[filterId] = map;
+        }
+
+        map[controlId] = value;
+    }
+
+    private void QueuePreview()
+    {
+        _previewPending = true;
+        if (_previewWorkerRunning)
+            return;
+        _previewWorkerRunning = true;
+        _ = PreviewWorkerAsync();
+    }
+
+    private async Task PreviewWorkerAsync()
+    {
+        try
+        {
+            while (_previewPending)
+            {
+                _previewPending = false;
+                await _opsGate.WaitAsync();
+                try
+                {
+                    await PreviewSelectedCoreAsync();
+                }
+                finally
+                {
+                    _opsGate.Release();
+                }
+            }
+        }
+        finally
+        {
+            _previewWorkerRunning = false;
+            if (_previewPending)
+                QueuePreview();
+        }
+    }
+
+    /// <summary>
+    /// Enables the catalogue's selected filter in the game as a live preview
+    /// (append at the active count like Add filter), replacing a previously
+    /// preview-added filter, then re-applies the filter's last used control
+    /// values when they are known.
+    /// </summary>
+    private async Task PreviewSelectedCoreAsync()
+    {
+        if (!IsConnected || IsBusy || _session is null || !PreviewSelected)
+            return;
+        LiveFilterChoice? choice = SelectedAddFilter;
+        if (choice is null)
+            return;
+
+        IsBusy = true;
+        await _sessionGate.WaitAsync();
+        try
+        {
+            NvCameraSession? session = _session;
+            if (session is null || !IsConnected)
+                return;
+
+            LiveStackFilter? existing = Stack.FirstOrDefault(item =>
+                string.Equals(item.FilterId, choice.Id, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+            {
+                existing.IsPreview = true;
+                _previewStackIndex = existing.StackIndex;
+                StatusText = $"{choice.DisplayName} is already in the stack.";
+                return;
+            }
+
+            if (_previewStackIndex is int previousIndex)
+            {
+                LiveStackFilter? previous = Stack.FirstOrDefault(item => item.StackIndex == previousIndex && item.IsPreview);
+                _previewStackIndex = null;
+                if (previous is not null)
+                {
+                    StatusText = $"Replacing preview {previous.DisplayName}...";
+                    int removeStatus = await session.RemoveFilterAsync(previous.StackIndex);
+                    if (removeStatus != NvCameraSession.StatusOk)
+                    {
+                        StatusText = $"Preview failed: could not remove the previous preview (status {removeStatus}).";
+                        return;
+                    }
+
+                    await RefreshStackCoreAsync(session, AvailableFilters.ToList());
+                }
+            }
+
+            int nextIndex = Stack.Count;
+            StatusText = $"Previewing {choice.Name}...";
+            int status = await session.SetFilterAsync(choice.Id, nextIndex);
+            if (status != NvCameraSession.StatusOk)
+            {
+                StatusText = $"Preview failed: the game returned status {status}.";
+                return;
+            }
+
+            await RefreshStackCoreAsync(session, AvailableFilters.ToList());
+
+            bool appliedSaved = false;
+            if (_savedControlValues.TryGetValue(choice.Id, out Dictionary<int, CachedControlValue>? saved) && saved.Count > 0)
+            {
+                LiveStackFilter? added = Stack.FirstOrDefault(item => item.StackIndex == nextIndex);
+                if (added is not null)
+                {
+                    foreach (LiveFilterControl control in added.Controls)
+                    {
+                        if (!saved.TryGetValue(control.ControlId, out CachedControlValue value))
+                            continue;
+                        int setStatus = value.IsBoolean
+                            ? await session.SetFilterAttributeBoolAsync(added.FilterId, nextIndex, control.ControlId, new[] { value.BoolValue })
+                            : await session.SetFilterAttributeFloatAsync(added.FilterId, nextIndex, control.ControlId, new[] { value.FloatValue });
+                        if (setStatus == NvCameraSession.StatusOk)
+                            appliedSaved = true;
+                    }
+
+                    if (appliedSaved)
+                        await RefreshStackCoreAsync(session, AvailableFilters.ToList());
+                }
+            }
+
+            LiveStackFilter? previewItem = Stack.FirstOrDefault(item => item.StackIndex == nextIndex);
+            if (previewItem is not null)
+                previewItem.IsPreview = true;
+            _previewStackIndex = previewItem is not null ? nextIndex : null;
+            StatusText = appliedSaved
+                ? $"Previewing {choice.DisplayName} with saved settings."
+                : $"Previewing {choice.DisplayName}.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Preview failed: {DescribeFailure(ex)}.";
+        }
+        finally
+        {
+            _sessionGate.Release();
+            IsBusy = false;
         }
     }
 

@@ -15,6 +15,11 @@
                 <TextBlock Text="Live filters" Style="{StaticResource SectionTitle}"
                            Margin="0" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <CheckBox Content="Preview"
+                              IsChecked="{Binding PreviewSelected, Mode=TwoWay}"
+                              VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
+                              AutomationProperties.Name="Preview selected filter"
+                              ToolTip="When checked, choosing a filter in the catalogue enables it in the game right away as a live preview at its last used settings (the previous preview is replaced) — no need to press Add filter."/>
                     <Button Content="{Binding LiveToggleText}"
                             Click="ToggleLiveFilters_Click"
                             Style="{StaticResource PrimaryButton}"

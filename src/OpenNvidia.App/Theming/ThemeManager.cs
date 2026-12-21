@@ -35,6 +35,20 @@ public static class ThemeManager
 
     private static Dictionary<string, bool> _liveFiltersByGame = new(StringComparer.OrdinalIgnoreCase);
 
+    private static bool _previewSelectedFilter;
+
+    /// <summary>Remembered Live-filters Preview checkmark (persisted with the theme/Auto settings).</summary>
+    public static bool PreviewSelectedFilter => _previewSelectedFilter;
+
+    /// <summary>Persists the Live-filters Preview checkmark so it is restored on the next start.</summary>
+    public static void SetPreviewSelectedFilter(bool value)
+    {
+        if (_previewSelectedFilter == value)
+            return;
+        _previewSelectedFilter = value;
+        Save();
+    }
+
     /// <summary>
     /// Whether Live filters were last enabled for the game identified by
     /// <paramref name="key"/> (exe path when known, otherwise exe name), so the
@@ -72,7 +86,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, LiveFiltersEnabledByGame = _liveFiltersByGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, PreviewSelectedFilter = _previewSelectedFilter, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -184,12 +198,14 @@ public static class ThemeManager
             if (!File.Exists(SettingsPath))
             {
                 _autoSelectGame = false;
+                _previewSelectedFilter = false;
                 _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                 return Dark;
             }
 
             var settings = JsonSerializer.Deserialize<GuiSettings>(File.ReadAllText(SettingsPath));
             _autoSelectGame = settings?.AutoSelectGame ?? false;
+            _previewSelectedFilter = settings?.PreviewSelectedFilter ?? false;
             _liveFiltersByGame = settings?.LiveFiltersEnabledByGame is { } saved
                 ? new Dictionary<string, bool>(saved, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -198,12 +214,14 @@ public static class ThemeManager
         catch (IOException)
         {
             _autoSelectGame = false;
+            _previewSelectedFilter = false;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
         }
         catch (JsonException)
         {
             _autoSelectGame = false;
+            _previewSelectedFilter = false;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
         }
@@ -214,6 +232,8 @@ public static class ThemeManager
         public string Theme { get; set; } = Dark;
 
         public bool AutoSelectGame { get; set; }
+
+        public bool PreviewSelectedFilter { get; set; }
 
         public Dictionary<string, bool> LiveFiltersEnabledByGame { get; set; } = new();
     }
