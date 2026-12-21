@@ -26,6 +26,14 @@
         <SolidColorBrush x:Key="SelectionBrush" Color="#2C3C1C"/>
         <SolidColorBrush x:Key="StatusBarBrush" Color="#0F0F0F"/>
 
+        <!-- Shared wrapped tooltip for the small (i) info icons. -->
+        <Style x:Key="InfoToolTip" TargetType="ToolTip">
+            <Setter Property="MaxWidth" Value="440"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="HasDropShadow" Value="True"/>
+        </Style>
+
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>

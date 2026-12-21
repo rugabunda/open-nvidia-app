@@ -404,8 +404,10 @@ public partial class MainWindow : Window
 
     private void HdrModeInfo_Click(object sender, RoutedEventArgs e)
         => Views.ThemedMessageDialog.ShowInformation(
-            "Overlay mode applies the four tone rows live to the running game (no NVIDIA App needed) and saves them for the next launch.\n\n" +
-            "Driver mode uses the driver's own tone mapping and takes effect when the game next starts. Two rows need administrator rights; it ignores the tone rows by design.",
+            "RTX HDR modes\n\n" +
+            "Off — disables RTX HDR.\n\n" +
+            "Overlay — applies the four tone rows (Peak brightness, Middle grey, Contrast, Saturation) live to the running game without NVIDIA App, and saves them for the next launch.\n\n" +
+            "Driver — uses the driver's own tone mapping; takes effect when the game next starts. Two rows need administrator rights, and the four tone rows are ignored by design.",
             "RTX HDR modes");
 
     private void HdrInfo_Click(object sender, RoutedEventArgs e)
