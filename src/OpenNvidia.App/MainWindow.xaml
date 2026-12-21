@@ -360,9 +360,27 @@
                               HorizontalScrollBarVisibility="Disabled"
                               Padding="18">
                     <StackPanel>
-                        <TextBlock Text="{Binding CurrentTargetTitle}" FontSize="18" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding CurrentTargetSubtitle}" Style="{StaticResource Muted}"
-                                   Margin="0,2,0,12"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="{Binding CurrentTargetTitle}" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding CurrentTargetSubtitle}" Style="{StaticResource Muted}"
+                                           Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Launch game"
+                                    Style="{StaticResource ActionButton}"
+                                    Padding="14,6" MinWidth="0" Margin="10,0,0,0"
+                                    VerticalAlignment="Top"
+                                    Click="LaunchGame_Click"
+                                    IsEnabled="{Binding CanLaunchGame}"
+                                    Visibility="{Binding LaunchGameVisibility}"
+                                    ToolTipService.ShowOnDisabled="True"
+                                    ToolTip="Launch this game's executable. If Open NVIDIA App is elevated, the game is launched unelevated through Explorer."
+                                    AutomationProperties.Name="Launch game"/>
+                        </Grid>
 
                         <!-- RTX HDR -->
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"

@@ -379,6 +379,9 @@ public partial class MainWindow : Window
     private async void RtxHdrUnlock_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ToggleRtxHdrUnlockAsync();
 
+    private void LaunchGame_Click(object sender, RoutedEventArgs e)
+        => _viewModel.LaunchGame();
+
     private async void ResetDynamicVibrance_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ResetDynamicVibranceAsync();
 

@@ -122,6 +122,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _windowsHdrBusy;
     private bool _rtxHdrUnlockEnabled;
     private bool _rtxHdrUnlockBusy;
+    private bool _gameLaunchBusy;
     private bool _autoSelectGame = ThemeManager.AutoSelectGame;
     private string? _autoConnectKey;
     private bool _gameFilters;
@@ -1037,21 +1038,44 @@ public sealed class MainViewModel : ObservableObject
     public bool CanToggleRtxHdrUnlock =>
         !_rtxHdrUnlockBusy && GetCurrentGameDirectory() is not null;
 
-    private string? GetCurrentGameDirectory()
+    public Visibility LaunchGameVisibility =>
+        GetCurrentGameExecutable() is not null ? Visibility.Visible : Visibility.Collapsed;
+
+    public bool CanLaunchGame =>
+        !_gameLaunchBusy && GetCurrentGameExecutable() is not null;
+
+    private GameListItem? GetCurrentGame()
     {
         if (_currentTarget is null)
             return null;
+        if (_currentTarget is GameListItem direct)
+            return direct;
+        return Games.FirstOrDefault(item =>
+            string.Equals(item.ProfileName, _currentTarget.ProfileName, StringComparison.OrdinalIgnoreCase));
+    }
 
-        GameListItem? game = _currentTarget as GameListItem;
-        if (game is null)
-        {
-            game = Games.FirstOrDefault(item =>
-                string.Equals(item.ProfileName, _currentTarget.ProfileName, StringComparison.OrdinalIgnoreCase));
-        }
-
+    private string? GetCurrentGameExecutable()
+    {
+        GameListItem? game = GetCurrentGame();
         if (game is null || string.IsNullOrWhiteSpace(game.Path))
             return null;
-        string? directory = System.IO.Path.GetDirectoryName(game.Path);
+        try
+        {
+            string full = System.IO.Path.GetFullPath(game.Path);
+            return System.IO.File.Exists(full) ? full : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or System.IO.IOException)
+        {
+            return null;
+        }
+    }
+
+    private string? GetCurrentGameDirectory()
+    {
+        string? executable = GetCurrentGameExecutable();
+        if (executable is null)
+            return null;
+        string? directory = System.IO.Path.GetDirectoryName(executable);
         return !string.IsNullOrWhiteSpace(directory) && System.IO.Directory.Exists(directory)
             ? directory
             : null;
@@ -1063,6 +1087,60 @@ public sealed class MainViewModel : ObservableObject
         RtxHdrUnlockEnabled = directory is not null && RtxHdrUnlock.IsEnabled(directory);
         OnPropertyChanged(nameof(RtxHdrUnlockVisibility));
         OnPropertyChanged(nameof(CanToggleRtxHdrUnlock));
+        OnPropertyChanged(nameof(LaunchGameVisibility));
+        OnPropertyChanged(nameof(CanLaunchGame));
+    }
+
+    /// <summary>
+    /// Launches the selected game's executable directly. When the app is elevated
+    /// the game is launched via Explorer so it stays at normal (medium) integrity
+    /// instead of inheriting the app's administrator token.
+    /// </summary>
+    public void LaunchGame()
+    {
+        if (_gameLaunchBusy)
+            return;
+        string? executable = GetCurrentGameExecutable();
+        if (executable is null)
+            return;
+
+        string directory = System.IO.Path.GetDirectoryName(executable) ?? string.Empty;
+        string name = System.IO.Path.GetFileName(executable);
+        _gameLaunchBusy = true;
+        OnPropertyChanged(nameof(CanLaunchGame));
+        try
+        {
+            if (GameStateGuard.IsElevated)
+            {
+                string explorer = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+                var startInfo = new ProcessStartInfo(explorer) { UseShellExecute = false };
+                startInfo.ArgumentList.Add(executable);
+                Process.Start(startInfo);
+                StatusText = $"Launching {name} unelevated via Explorer...";
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo(executable)
+                {
+                    WorkingDirectory = directory,
+                    UseShellExecute = true,
+                });
+                StatusText = $"Launching {name}...";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = "Launch failed: " + ex.Message;
+            Views.ThemedMessageDialog.ShowWarning(
+                "Could not launch " + executable + ".\n\n" + ex.Message,
+                "Launch game failed");
+        }
+        finally
+        {
+            _gameLaunchBusy = false;
+            OnPropertyChanged(nameof(CanLaunchGame));
+        }
     }
 
     /// <summary>

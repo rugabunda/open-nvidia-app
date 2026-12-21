@@ -200,6 +200,14 @@ Global options: `--dry-run`, `--no-backup`, `--elevate`, `--json`.
 
 Do not expect both sets of tone controls to act at once; they are alternatives.
 
+### Launch game
+
+The detail header has a **Launch game** button for any selected target mapped to an
+installed game executable (scan results and custom scan locations): it runs the
+game's exe directly. If `nvoc-gui` is elevated, the launch goes through
+`explorer.exe` so the game starts at normal medium integrity rather than
+inheriting administrator rights.
+
 ### Optional 2000-nit ceiling unlock (RtxHdrUnlock proxy)
 
 On driver 621.47 the `truehdr_drtm` CUDA kernel clamps highlights at ~1000 nits
