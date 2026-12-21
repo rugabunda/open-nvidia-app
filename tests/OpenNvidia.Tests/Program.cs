@@ -59,6 +59,7 @@ internal static class Program
         Run("ansel ipc request envelope", TestAnselIpcRequestEnvelope);
         Run("ansel ipc response parse", TestAnselIpcResponseParse);
         Run("windows hdr bitfields", TestWindowsHdrBitfields);
+        Run("rtx hdr unlock proxy files", TestRtxHdrUnlock);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -104,6 +105,60 @@ internal static class Program
 
         WindowsHdr.DecodeAdvancedColorInfo(0x04, out supported, out enabled);
         True(!supported && !enabled, "legacy advanced color unsupported");
+    }
+
+    private static void TestRtxHdrUnlock()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nvoc-unlock-test-" + Guid.NewGuid().ToString("N"));
+        string game = Path.Combine(root, "game");
+        Directory.CreateDirectory(game);
+        try
+        {
+            string source = Path.Combine(root, "RtxHdrUnlock.dll");
+            var payload = new byte[120_000];
+            Encoding.ASCII.GetBytes("DLL_LOADED").CopyTo(payload, 0);
+            Encoding.ASCII.GetBytes("RtxHdrUnlock").CopyTo(payload, 16);
+            File.WriteAllBytes(source, payload);
+
+            True(RtxHdrUnlock.IsProxyFile(source), "proxy marker detection");
+            string? previous = Environment.GetEnvironmentVariable("NVOC_RTX_HDR_UNLOCK_DLL");
+            Environment.SetEnvironmentVariable("NVOC_RTX_HDR_UNLOCK_DLL", source);
+            try
+            {
+                Equal(source, RtxHdrUnlock.FindSourceDll() ?? string.Empty, "source dll via env");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("NVOC_RTX_HDR_UNLOCK_DLL", previous);
+            }
+
+            var enable = RtxHdrUnlock.Enable(game, source);
+            True(enable.Ok && enable.FileName == "dxgi.dll", "enable chooses dxgi.dll");
+            True(RtxHdrUnlock.IsEnabled(game), "proxy detected after enable");
+            True(File.Exists(Path.Combine(game, "dxgi.dll")), "proxy copied");
+
+            var disable = RtxHdrUnlock.Disable(game);
+            True(disable.Ok && !RtxHdrUnlock.IsEnabled(game), "disable removes proxy");
+            True(!File.Exists(Path.Combine(game, "dxgi.dll")), "proxy file removed");
+
+            File.WriteAllText(Path.Combine(game, "dxgi.dll"), "not our proxy");
+            var fallback = RtxHdrUnlock.Enable(game, source);
+            True(fallback.Ok && fallback.FileName == "winmm.dll", "skips existing foreign dxgi.dll");
+            True(File.ReadAllText(Path.Combine(game, "dxgi.dll")) == "not our proxy", "foreign dxgi untouched");
+            var disable2 = RtxHdrUnlock.Disable(game);
+            True(disable2.Ok && !RtxHdrUnlock.IsEnabled(game), "disable removes fallback proxy");
+            True(File.Exists(Path.Combine(game, "dxgi.dll")), "foreign dxgi still present");
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch
+            {
+            }
+        }
     }
 
     private static void TestCatalogIds()

@@ -397,6 +397,16 @@
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
                                            Text="Overlay mode applies the four tone rows live to the running game (no NVIDIA App needed) and saves them for the next launch. Driver mode uses the driver's own tone mapping and takes effect when the game next starts (two rows need administrator rights); it ignores the tone rows by design."/>
 
+                                <CheckBox Content="Unlock 2000-nit RTX HDR ceiling (RtxHdrUnlock proxy)"
+                                          IsChecked="{Binding RtxHdrUnlockEnabled, Mode=OneWay}"
+                                          IsEnabled="{Binding CanToggleRtxHdrUnlock}"
+                                          Visibility="{Binding RtxHdrUnlockVisibility}"
+                                          Click="RtxHdrUnlock_Click"
+                                          Margin="0,0,0,8"
+                                          ToolTipService.ShowOnDisabled="True"
+                                          AutomationProperties.Name="Unlock 2000-nit RTX HDR ceiling"
+                                          ToolTip="Deploys the RtxHdrUnlock proxy DLL into this game's folder (first free of dxgi.dll / winmm.dll / version.dll / winhttp.dll) to raise the stock 1000-nit RTX HDR kernel ceiling to 2000 nits. RtxHdrUnlock.dll must be next to nvoc-gui.exe or in %LOCALAPPDATA%\OpenNvidia\ (GPL-3.0 external project, not bundled). Restart the game after toggling; untick to remove the proxy."/>
+
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="150"/>

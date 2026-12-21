@@ -200,6 +200,28 @@ Global options: `--dry-run`, `--no-backup`, `--elevate`, `--json`.
 
 Do not expect both sets of tone controls to act at once; they are alternatives.
 
+### Optional 2000-nit ceiling unlock (RtxHdrUnlock proxy)
+
+On driver 621.47 the `truehdr_drtm` CUDA kernel clamps highlights at ~1000 nits
+(hard-coded `1.001` tolerance and `1.0` clamp), so peak-brightness values above
+~1000 on the overlay path do not register. The RTX HDR card has an opt-in
+**Unlock 2000-nit RTX HDR ceiling (RtxHdrUnlock proxy)** checkbox for the
+selected installed game:
+
+- Tick: copies `RtxHdrUnlock.dll` into the game's executable folder as the
+  first free proxy name (`dxgi.dll`, `winmm.dll`, `version.dll`, `winhttp.dll`)
+  — never overwriting existing files — and saves the setting as file presence.
+- Untick: removes the deployed proxy file.
+- Restart the game after either action. The proxy patches only the game
+  process's loaded RTX HDR kernel memory; system driver files are untouched.
+- The app looks for `RtxHdrUnlock.dll` next to `nvoc-gui.exe` or in
+  `%LOCALAPPDATA%\OpenNvidia\RtxHdrUnlock.dll` (or `NVOC_RTX_HDR_UNLOCK_DLL`).
+  It is not bundled: the external GPL-3.0 project is at
+  https://github.com/JeanueOW/rtx-hdr-unlock (local build in this workspace:
+  `.games/rtx-hdr-unlock`, SM 8.6 ported). Upstream v0.0.2 supports the
+  verified Ada SM 8.9 kernels for drivers 616.92–635.05; other GPUs/drivers may
+  reject safely (see its log/README).
+
 ## Layout
 
 ```

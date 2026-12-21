@@ -120,6 +120,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _windowsHdrSupported;
     private bool _windowsHdrEnabled;
     private bool _windowsHdrBusy;
+    private bool _rtxHdrUnlockEnabled;
+    private bool _rtxHdrUnlockBusy;
     private bool _autoSelectGame = ThemeManager.AutoSelectGame;
     private string? _autoConnectKey;
     private bool _gameFilters;
@@ -1022,6 +1024,96 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Whether the RtxHdrUnlock proxy is deployed in the selected game's folder.</summary>
+    public bool RtxHdrUnlockEnabled
+    {
+        get => _rtxHdrUnlockEnabled;
+        private set => Set(ref _rtxHdrUnlockEnabled, value);
+    }
+
+    public Visibility RtxHdrUnlockVisibility =>
+        GetCurrentGameDirectory() is not null ? Visibility.Visible : Visibility.Collapsed;
+
+    public bool CanToggleRtxHdrUnlock =>
+        !_rtxHdrUnlockBusy && GetCurrentGameDirectory() is not null;
+
+    private string? GetCurrentGameDirectory()
+    {
+        if (_currentTarget is null)
+            return null;
+
+        GameListItem? game = _currentTarget as GameListItem;
+        if (game is null)
+        {
+            game = Games.FirstOrDefault(item =>
+                string.Equals(item.ProfileName, _currentTarget.ProfileName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (game is null || string.IsNullOrWhiteSpace(game.Path))
+            return null;
+        string? directory = System.IO.Path.GetDirectoryName(game.Path);
+        return !string.IsNullOrWhiteSpace(directory) && System.IO.Directory.Exists(directory)
+            ? directory
+            : null;
+    }
+
+    public void RefreshRtxHdrUnlockState()
+    {
+        string? directory = GetCurrentGameDirectory();
+        RtxHdrUnlockEnabled = directory is not null && RtxHdrUnlock.IsEnabled(directory);
+        OnPropertyChanged(nameof(RtxHdrUnlockVisibility));
+        OnPropertyChanged(nameof(CanToggleRtxHdrUnlock));
+    }
+
+    /// <summary>
+    /// Installs or removes the optional RtxHdrUnlock proxy in the selected game's
+    /// folder. The proxy lifts the RTX HDR kernel's stock 1000-nit ceiling to 2000
+    /// nits and is loaded by the game on its next start (restart required).
+    /// </summary>
+    public async Task ToggleRtxHdrUnlockAsync()
+    {
+        if (_rtxHdrUnlockBusy)
+            return;
+        string? directory = GetCurrentGameDirectory();
+        if (directory is null)
+            return;
+
+        bool enable = !RtxHdrUnlockEnabled;
+        _rtxHdrUnlockBusy = true;
+        OnPropertyChanged(nameof(CanToggleRtxHdrUnlock));
+        try
+        {
+            StatusText = enable ? "Deploying RtxHdrUnlock proxy..." : "Removing RtxHdrUnlock proxy...";
+            RtxHdrUnlockResult result = await Task.Run(() => enable
+                ? RtxHdrUnlock.Enable(directory)
+                : RtxHdrUnlock.Disable(directory));
+            if (result.Ok)
+            {
+                RtxHdrUnlockEnabled = enable && RtxHdrUnlock.IsEnabled(directory);
+                StatusText = result.Message + (enable
+                    ? " Restart the game to use the raised 2000-nit RTX HDR kernel ceiling."
+                    : " Restart the game to return to the stock kernel ceiling.");
+            }
+            else
+            {
+                OnPropertyChanged(nameof(RtxHdrUnlockEnabled));
+                StatusText = "RtxHdrUnlock: " + result.Message;
+                Views.ThemedMessageDialog.ShowWarning(result.Message, "RTX HDR 2000-nit unlock");
+            }
+        }
+        catch (Exception ex)
+        {
+            OnPropertyChanged(nameof(RtxHdrUnlockEnabled));
+            StatusText = "RtxHdrUnlock failed: " + ex.Message;
+            Views.ThemedMessageDialog.ShowWarning(ex.Message, "RTX HDR 2000-nit unlock failed");
+        }
+        finally
+        {
+            _rtxHdrUnlockBusy = false;
+            RefreshRtxHdrUnlockState();
+        }
+    }
+
     public bool HdrAllow
     {
         get => _hdrAllow;
@@ -1757,6 +1849,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ProfilePanelVisibility));
         OnPropertyChanged(nameof(CanUnlockFilters));
         OnPropertyChanged(nameof(CanApplySettings));
+        RefreshRtxHdrUnlockState();
         RaiseResetAvailability();
         _ = LoadTargetAsync(target);
     }
