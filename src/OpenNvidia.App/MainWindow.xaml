@@ -146,7 +146,17 @@
                 <Grid>
                     <!-- Games -->
                     <DockPanel Visibility="{Binding GamesPanelVisibility}">
-                        <TextBlock DockPanel.Dock="Top" Text="Games" Style="{StaticResource SectionTitle}"/>
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Games" Style="{StaticResource SectionTitle}"/>
+                            <CheckBox Grid.Column="1" Content="Auto" VerticalAlignment="Center" Margin="0,0,2,0"
+                                      IsChecked="{Binding AutoSelectGame, Mode=TwoWay}"
+                                      AutomationProperties.Name="Auto-select running game"
+                                      ToolTip="Detect the running game and select it automatically (foreground window first, then the most recently started match)"/>
+                        </Grid>
                         <TextBox DockPanel.Dock="Top" Margin="0,0,0,6"
                                  AutomationProperties.Name="Program search"
                                  Text="{Binding GameSearchText, UpdateSourceTrigger=PropertyChanged}"

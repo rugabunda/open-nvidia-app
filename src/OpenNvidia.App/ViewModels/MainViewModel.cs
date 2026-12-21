@@ -89,6 +89,7 @@ public sealed class MainViewModel : ObservableObject
 
     private int _hdrModeIndex;
     private bool _hdrAllow;
+    private bool _autoSelectGame;
     private bool _gameFilters;
     private double _peakBrightness = 1000;
     private double _middleGrey = 50;
@@ -378,6 +379,110 @@ public sealed class MainViewModel : ObservableObject
             if (Set(ref _selectedGame, value))
                 RefreshCurrentTarget();
         }
+    }
+
+    /// <summary>
+    /// When checked, the Games list follows the running game: a periodic poll
+    /// selects the visible game whose executable is currently running, preferring
+    /// the foreground window's process and otherwise the most recently started one.
+    /// </summary>
+    public bool AutoSelectGame
+    {
+        get => _autoSelectGame;
+        set
+        {
+            if (!Set(ref _autoSelectGame, value))
+                return;
+            if (value)
+                AutoSelectRunningGame();
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    /// <summary>
+    /// One auto-select poll: detects running executables that match a visible Games
+    /// row and selects the best match when it differs from <see cref="SelectedGame"/>.
+    /// Safe to call at any time; does nothing while <see cref="AutoSelectGame"/> is off.
+    /// </summary>
+    public void AutoSelectRunningGame()
+    {
+        if (!_autoSelectGame || Games.Count == 0)
+            return;
+
+        uint foregroundPid = 0;
+        IntPtr foreground = GetForegroundWindow();
+        if (foreground != IntPtr.Zero)
+            GetWindowThreadProcessId(foreground, out foregroundPid);
+
+        var running = new List<(string ExeName, int Pid, DateTime Started, string? FileName)>();
+        foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcesses())
+        {
+            try
+            {
+                DateTime started;
+                try
+                {
+                    started = process.StartTime;
+                }
+                catch
+                {
+                    started = DateTime.MinValue;
+                }
+
+                string? fileName = null;
+                try
+                {
+                    fileName = process.MainModule?.FileName;
+                }
+                catch
+                {
+                    // Access denied for protected/elevated processes; fall back to the name match.
+                }
+
+                running.Add((process.ProcessName + ".exe", process.Id, started, fileName));
+            }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+
+        GameListItem? bestGame = null;
+        bool bestForeground = false;
+        DateTime bestStarted = DateTime.MinValue;
+        foreach (GameListItem game in GamesView.Cast<GameListItem>())
+        {
+            if (game.IsHidden || string.IsNullOrWhiteSpace(game.ExeName))
+                continue;
+
+            string expectedPath = game.Path ?? "";
+            foreach ((string exeName, int pid, DateTime started, string? fileName) in running)
+            {
+                if (!string.Equals(exeName, game.ExeName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (expectedPath.Length > 0 && fileName is not null
+                    && !string.Equals(fileName, expectedPath, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                bool isForeground = foregroundPid != 0 && pid == foregroundPid;
+                if (bestGame is null
+                    || (isForeground && !bestForeground)
+                    || (isForeground == bestForeground && started > bestStarted))
+                {
+                    bestGame = game;
+                    bestForeground = isForeground;
+                    bestStarted = started;
+                }
+            }
+        }
+
+        if (bestGame is not null && !ReferenceEquals(SelectedGame, bestGame))
+            SelectedGame = bestGame;
     }
 
     public string CurrentTargetTitle => _currentTarget?.Title ?? "Select a program";

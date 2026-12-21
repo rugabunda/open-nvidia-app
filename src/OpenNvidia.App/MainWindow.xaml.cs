@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using OpenNvidia.App.Theming;
 using OpenNvidia.App.ViewModels;
 
@@ -10,6 +11,7 @@ namespace OpenNvidia.App;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
+    private readonly DispatcherTimer _autoGameTimer;
     private bool _closeDisconnectStarted;
     private bool _allowClose;
 
@@ -17,10 +19,28 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _viewModel;
+        _autoGameTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        _autoGameTimer.Tick += AutoGameTimer_Tick;
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
         Loaded += OnLoaded;
         Closing += OnClosing;
-        Closed += (_, _) => _viewModel.LiveFilters.DisposeSession();
+        Closed += (_, _) =>
+        {
+            _autoGameTimer.Stop();
+            _viewModel.LiveFilters.DisposeSession();
+        };
+        _autoGameTimer.Start();
+    }
+
+    private void AutoGameTimer_Tick(object? sender, EventArgs e)
+    {
+        if (!_viewModel.AutoSelectGame)
+            return;
+
+        GameListItem? before = _viewModel.SelectedGame;
+        _viewModel.AutoSelectRunningGame();
+        if (_viewModel.SelectedGame is not null && !ReferenceEquals(before, _viewModel.SelectedGame))
+            GamesList.ScrollIntoView(_viewModel.SelectedGame);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
