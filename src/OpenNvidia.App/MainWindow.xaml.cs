@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -62,78 +62,6 @@ public partial class MainWindow : Window
 
     private async void ToggleFilters_Click(object sender, RoutedEventArgs e)
         => await _viewModel.SetGameFiltersAsync(!_viewModel.ClassicFiltersEnabled);
-
-    private async void ConnectLiveFilters_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await _viewModel.LiveFilters.ConnectAsync();
-        }
-        catch (Exception ex)
-        {
-            _viewModel.LiveFilters.ReportFailure("Connect", ex);
-        }
-    }
-
-    private async void DisconnectLiveFilters_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await _viewModel.LiveFilters.DisconnectAsync();
-        }
-        catch (Exception ex)
-        {
-            _viewModel.LiveFilters.ReportFailure("Disconnect", ex);
-        }
-    }
-
-    private async void AddLiveFilter_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await _viewModel.LiveFilters.AddSelectedFilterAsync();
-        }
-        catch (Exception ex)
-        {
-            _viewModel.LiveFilters.ReportFailure("Add filter", ex);
-        }
-    }
-
-    private async void RemoveLiveFilter_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: LiveStackFilter filter })
-            return;
-
-        try
-        {
-            await _viewModel.LiveFilters.RemoveFilterAsync(filter);
-        }
-        catch (Exception ex)
-        {
-            _viewModel.LiveFilters.ReportFailure("Remove filter", ex);
-        }
-    }
-
-    private async void ResetLiveFilter_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: LiveStackFilter filter })
-            return;
-
-        try
-        {
-            await _viewModel.LiveFilters.ResetFilterAsync(filter);
-        }
-        catch (Exception ex)
-        {
-            _viewModel.LiveFilters.ReportFailure("Reset filter", ex);
-        }
-    }
-
-    private void LiveFilterSlider_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is Slider { DataContext: LiveFilterControl control })
-            control.Arm();
-    }
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
