@@ -170,12 +170,18 @@
                         <StackPanel>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="RTX Dynamic Vibrance" Style="{StaticResource SectionTitle}"
+                                <CheckBox Grid.Column="0" Content="Enable"
+                                          IsChecked="{Binding DvEnabled}"
+                                          VerticalAlignment="Center" Margin="0,0,8,0"
+                                          AutomationProperties.Name="Enable Dynamic Vibrance"
+                                          ToolTip="Enable RTX Dynamic Vibrance"/>
+                                <TextBlock Grid.Column="1" Text="RTX Dynamic Vibrance" Style="{StaticResource SectionTitle}"
                                            Margin="0" VerticalAlignment="Center"/>
-                                <Button Grid.Column="1" Content="Reset"
+                                <Button Grid.Column="2" Content="Reset"
                                         Style="{StaticResource ActionButton}"
                                         Padding="10,4" MinWidth="0" Margin="0"
                                         Click="ResetDynamicVibrance_Click"
@@ -183,9 +189,6 @@
                                         AutomationProperties.Name="Reset Dynamic Vibrance"
                                         ToolTip="Restore only the RTX Dynamic Vibrance rows (enable, intensity, saturation) in this profile to driver defaults. Backs up first; works without administrator rights."/>
                             </Grid>
-                            <CheckBox Content="Enable Dynamic Vibrance"
-                                      IsChecked="{Binding DvEnabled}" Margin="0,0,0,10"/>
-
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="120"/>
