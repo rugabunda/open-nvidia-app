@@ -12,6 +12,43 @@
         FontFamily="Segoe UI" FontSize="13"
         TextOptions.TextFormattingMode="Display">
 
+    <Window.Resources>
+        <!-- Small circular header info icon; uses theme brushes so it follows dark/light. -->
+        <Style x:Key="InfoIconButton" TargetType="Button">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource HeaderMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource HeaderMutedBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentPressedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="88" ResizeBorderThickness="6"
                       CornerRadius="8" GlassFrameThickness="0"
@@ -48,8 +85,18 @@
                     <StackPanel VerticalAlignment="Top" Margin="42,0,0,0">
                         <TextBlock Text="Open NVIDIA App"
                                    Foreground="{DynamicResource HeaderTextBrush}" FontSize="20" FontWeight="SemiBold"/>
-                        <TextBlock Text="RTX HDR + RTX Dynamic Vibrance · NVAPI/DRS · offline"
-                                   Foreground="{DynamicResource HeaderMutedBrush}" FontSize="12" Margin="0,2,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                            <TextBlock Text="RTX HDR + RTX Dynamic Vibrance · NVAPI/DRS · offline"
+                                       Foreground="{DynamicResource HeaderMutedBrush}" FontSize="12"
+                                       VerticalAlignment="Center"/>
+                            <Button x:Name="HdrInfoButton" Content="i"
+                                    Style="{StaticResource InfoIconButton}"
+                                    Click="HdrInfo_Click"
+                                    Margin="6,0,0,0"
+                                    WindowChrome.IsHitTestVisibleInChrome="True"
+                                    AutomationProperties.Name="RTX HDR requirements info"
+                                    ToolTip="RTX HDR and RTX Dynamic Vibrance require HDR enabled in Windows display settings to function."/>
+                        </StackPanel>
                     </StackPanel>
                 </Grid>
 
@@ -309,9 +356,24 @@
                                 Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
                             <StackPanel>
-                                <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"/>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"
+                                               Margin="0" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Content="Reset RTX HDR"
+                                            Style="{StaticResource ActionButton}"
+                                            Padding="10,4" MinWidth="0" Margin="0"
+                                            Click="ResetRtxHdr_Click"
+                                            IsEnabled="{Binding CanResetRtxHdr}"
+                                            ToolTipService.ShowOnDisabled="True"
+                                            AutomationProperties.Name="Reset RTX HDR"
+                                            ToolTip="Restore only the RTX HDR rows (enable, driver flags/debanding, allow, game filters, tone sliders) in this profile to driver defaults. Backs up first; requires administrator rights for the driver-owned rows — use the shield above when prompted."/>
+                                </Grid>
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                           Text="Driver mode uses the driver's own tone mapping; two rows need administrator rights. Overlay mode uses the four tone rows below. The driver path ignores those rows by design."/>
+                                           Text="Driver mode uses the driver's own tone mapping (pick the debanding variant under Driver flags); two rows need administrator rights. Overlay mode uses the four tone rows below. The driver path ignores those rows by design."/>
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -322,6 +384,20 @@
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding HdrModes}"
                                               AutomationProperties.Name="HDR mode"
                                               SelectedIndex="{Binding HdrModeIndex, Mode=TwoWay}"/>
+                                </Grid>
+
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Driver flags / Debanding" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1"
+                                              ItemsSource="{Binding HdrDriverFlagsOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedItem="{Binding SelectedHdrDriverFlagsOption, Mode=TwoWay}"
+                                              AutomationProperties.Name="RTX HDR driver flags and debanding"
+                                              ToolTip="RTX HDR - Driver Flags (0x00432F84): non-zero switches RTX HDR to the driver path with that debanding mode; 0x00 turns the driver flags off (RTX HDR then uses the overlay path). Non-zero writes require administrator rights."/>
                                 </Grid>
 
                                 <StackPanel Visibility="{Binding DriverControlsVisibility}" Margin="0,8,0,0">
@@ -402,7 +478,21 @@
                                 Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
                             <StackPanel>
-                                <TextBlock Text="RTX Dynamic Vibrance" Style="{StaticResource SectionTitle}"/>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="RTX Dynamic Vibrance" Style="{StaticResource SectionTitle}"
+                                               Margin="0" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Content="Reset Dynamic Vibrance"
+                                            Style="{StaticResource ActionButton}"
+                                            Padding="10,4" MinWidth="0" Margin="0"
+                                            Click="ResetDynamicVibrance_Click"
+                                            IsEnabled="{Binding CanResetDynamicVibrance}"
+                                            AutomationProperties.Name="Reset Dynamic Vibrance"
+                                            ToolTip="Restore only the RTX Dynamic Vibrance rows (enable, intensity, saturation) in this profile to driver defaults. Backs up first; works without administrator rights."/>
+                                </Grid>
                                 <CheckBox Content="Enable Dynamic Vibrance"
                                           IsChecked="{Binding DvEnabled}" Margin="0,0,0,10"/>
 

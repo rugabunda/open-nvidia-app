@@ -33,6 +33,12 @@ public sealed record SettingsViewModeEntry(string Label, SettingsViewMode Mode)
     public override string ToString() => Label;
 }
 
+/// <summary>One entry of the RTX HDR driver-flags (debanding) selector.</summary>
+public sealed record HdrDriverFlagsOption(uint Raw, string Label)
+{
+    public override string ToString() => Label;
+}
+
 public sealed class MainViewModel : ObservableObject
 {
     private const int TabGames = 0;
@@ -51,10 +57,25 @@ public sealed class MainViewModel : ObservableObject
     private static readonly SettingDefinition DvIntensityDef = SettingCatalog.DynamicVibranceIntensity;
     private static readonly SettingDefinition DvSaturationDef = SettingCatalog.DynamicVibranceSaturation;
 
+    /// <summary>
+    /// Named RTX HDR driver-flags values (0x00432F84) matching SettingCatalog.RtxHdrDriverFlags,
+    /// with the raw hex suffix shown in the selector.
+    /// </summary>
+    private static readonly HdrDriverFlagsOption[] KnownHdrDriverFlagsOptions =
+    {
+        new(0x00, "Off (0x00)"),
+        new(0x06, "Enabled via driver (No Debanding) (0x06)"),
+        new(0x0A, "Enabled via driver (Medium Debanding) (0x0A)"),
+        new(0x02, "Enabled via driver (VeryHigh Debanding) (0x02)"),
+        new(0x03, "Enabled + Indicator (VeryHigh) (0x03)"),
+        new(0x23, "Enabled + Indicator + Debug (VeryHigh) (0x23)"),
+    };
+
     private readonly Dictionary<uint, SnapshotValue> _snapshot = new();
     private bool _hasSnapshot;
     private int _loadVersion;
     private bool _loading;
+    private bool _syncingHdrFlags;
     private bool _isScanning;
     private int _programScanVersion;
     private readonly record struct SnapshotValue(uint Raw, bool Explicit);
@@ -88,6 +109,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _isElevated;
 
     private int _hdrModeIndex;
+    private uint _hdrDriverFlagsRaw;
+    private HdrDriverFlagsOption? _selectedHdrDriverFlagsOption;
     private bool _hdrAllow;
     private bool _autoSelectGame;
     private bool _gameFilters;
@@ -100,6 +123,7 @@ public sealed class MainViewModel : ObservableObject
     private double _dvSaturation = 50;
 
     private bool _allowDirty;
+    private bool _hdrFlagsDirty;
     private bool _gameFiltersDirty;
     private bool _peakDirty;
     private bool _middleDirty;
@@ -152,6 +176,10 @@ public sealed class MainViewModel : ObservableObject
     public LiveFiltersViewModel LiveFilters { get; } = new();
 
     public string[] HdrModes { get; } = { "Off", "Driver", "Overlay" };
+
+    /// <summary>RTX HDR driver-flags (debanding) choices; grows with a "Custom (0xNN)" entry for unknown stored values.</summary>
+    public ObservableCollection<HdrDriverFlagsOption> HdrDriverFlagsOptions { get; } = new(KnownHdrDriverFlagsOptions);
+
     public string[] Themes { get; } = { ThemeManager.Dark, ThemeManager.Light };
 
     private string _selectedTheme = ThemeManager.Current;
@@ -498,6 +526,8 @@ public sealed class MainViewModel : ObservableObject
                 return;
             OnPropertyChanged(nameof(IsNotBusy));
             OnPropertyChanged(nameof(CanReset));
+            OnPropertyChanged(nameof(CanResetRtxHdr));
+            OnPropertyChanged(nameof(CanResetDynamicVibrance));
             OnPropertyChanged(nameof(CanApplySettings));
             OnPropertyChanged(nameof(CanUnlockFilters));
         }
@@ -513,6 +543,8 @@ public sealed class MainViewModel : ObservableObject
             if (Set(ref _isElevated, value))
             {
                 OnPropertyChanged(nameof(CanReset));
+                OnPropertyChanged(nameof(CanResetRtxHdr));
+                OnPropertyChanged(nameof(CanResetDynamicVibrance));
                 OnPropertyChanged(nameof(NotElevatedVisibility));
             }
         }
@@ -521,6 +553,12 @@ public sealed class MainViewModel : ObservableObject
     public Visibility NotElevatedVisibility => _isElevated ? Visibility.Collapsed : Visibility.Visible;
 
     public bool CanReset => _isElevated && !_isBusy;
+
+    /// <summary>RTX HDR reset is elevation-gated: two of its rows are driver-owned.</summary>
+    public bool CanResetRtxHdr => CanReset && _currentTarget is not null && _hasSnapshot;
+
+    /// <summary>Dynamic Vibrance rows write unelevated, so its reset needs no administrator rights.</summary>
+    public bool CanResetDynamicVibrance => !_isBusy && _currentTarget is not null && _hasSnapshot;
 
     public string DriverSummary
     {
@@ -575,6 +613,66 @@ public sealed class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(IsDriverMode));
             OnPropertyChanged(nameof(IsOverlayMode));
             OnPropertyChanged(nameof(DriverControlsVisibility));
+
+            if (_loading)
+                return;
+
+            _syncingHdrFlags = true;
+            try
+            {
+                if (value == 1)
+                {
+                    // Entering the driver path: keep a chosen debanding value, otherwise default to 0x06.
+                    if (_hdrDriverFlagsRaw == 0)
+                        SelectHdrDriverFlagsRaw(0x06);
+                }
+                else if (value == 2)
+                {
+                    // The overlay path is defined by driver flags = 0x00.
+                    SelectHdrDriverFlagsRaw(0x00);
+                }
+                else
+                {
+                    // Off only writes the enable row; show the stored flags value again.
+                    SelectHdrDriverFlagsRaw(RawOf(HdrFlagsDef, 0));
+                }
+            }
+            finally
+            {
+                _syncingHdrFlags = false;
+            }
+
+            _hdrFlagsDirty = _hdrModeIndex == LoadedMode() && _hdrDriverFlagsRaw != RawOf(HdrFlagsDef, 0);
+        }
+    }
+
+    /// <summary>
+    /// Pending RTX HDR driver-flags / debanding choice (0x00432F84). Selecting a
+    /// non-zero value switches/keeps the RTX HDR mode on the driver path;
+    /// selecting 0x00 switches a driver-mode selection to the overlay path.
+    /// Written by Apply.
+    /// </summary>
+    public HdrDriverFlagsOption? SelectedHdrDriverFlagsOption
+    {
+        get => _selectedHdrDriverFlagsOption;
+        set
+        {
+            if (value is null || !Set(ref _selectedHdrDriverFlagsOption, value))
+                return;
+
+            _hdrDriverFlagsRaw = value.Raw;
+            if (_loading)
+                return;
+
+            if (!_syncingHdrFlags)
+            {
+                if (value.Raw != 0 && _hdrModeIndex != 1)
+                    HdrModeIndex = 1;
+                else if (value.Raw == 0 && _hdrModeIndex == 1)
+                    HdrModeIndex = 2;
+            }
+
+            _hdrFlagsDirty = _hdrModeIndex == LoadedMode() && value.Raw != RawOf(HdrFlagsDef, 0);
         }
     }
 
@@ -1102,22 +1200,62 @@ public sealed class MainViewModel : ObservableObject
             await LoadTargetAsync(_currentTarget);
     }
 
-    public async Task ResetAsync()
+    public Task ResetAsync() => ResetRowsAsync(
+        SettingCatalog.All,
+        dialogTitle: "Reset P0 rows",
+        rowDescription: "every P0 row",
+        resultLabel: "P0 rows",
+        backupLabel: "gui-reset");
+
+    /// <summary>Restores only the RTX HDR rows (incl. driver flags/debanding and tone rows) to driver defaults.</summary>
+    public Task ResetRtxHdrAsync() => ResetRowsAsync(
+        SettingCatalog.RtxHdr,
+        dialogTitle: "Reset RTX HDR",
+        rowDescription: "every RTX HDR row",
+        resultLabel: "RTX HDR rows",
+        backupLabel: "gui-reset-hdr");
+
+    /// <summary>Restores only the RTX Dynamic Vibrance rows to driver defaults (no elevation needed).</summary>
+    public Task ResetDynamicVibranceAsync() => ResetRowsAsync(
+        SettingCatalog.DynamicVibrance,
+        dialogTitle: "Reset RTX Dynamic Vibrance",
+        rowDescription: "every RTX Dynamic Vibrance row",
+        resultLabel: "RTX Dynamic Vibrance rows",
+        backupLabel: "gui-reset-dv");
+
+    /// <summary>
+    /// Shared reset flow: confirm, check elevation (only when a row in the group
+    /// needs it), enforce the fullscreen write guard, back up, restore the given
+    /// DRS rows to their profile-default values, save, then reload the profile.
+    /// </summary>
+    private async Task ResetRowsAsync(
+        IReadOnlyList<SettingDefinition> definitions,
+        string dialogTitle,
+        string rowDescription,
+        string resultLabel,
+        string backupLabel)
     {
         if (IsBusy || _currentTarget is null)
             return;
 
+        if (!_hasSnapshot)
+        {
+            StatusText = "Load the profile before resetting.";
+            return;
+        }
+
         var title = _currentTarget.Title;
         var profileName = _currentTarget.ProfileName;
+        var requiresElevation = definitions.Any(definition => definition.RequiresElevation);
 
         var confirm = MessageBox.Show(
-            $"Restore every P0 row in “{title}” to the driver default?",
-            "Reset P0 rows", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+            $"Restore {rowDescription} in “{title}” to the driver default?",
+            dialogTitle, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
 
         if (confirm != MessageBoxResult.OK)
             return;
 
-        if (!GameStateGuard.IsElevated)
+        if (requiresElevation && !GameStateGuard.IsElevated)
         {
             ShowElevateButton = true;
             StatusText = "Elevation required to reset driver-owned rows.";
@@ -1137,12 +1275,12 @@ public sealed class MainViewModel : ObservableObject
         {
             var backupDirectory = await Task.Run(() =>
             {
-                var backup = DrsBackupService.CreateBackup($"gui-reset-{profileName}");
+                var backup = DrsBackupService.CreateBackup($"{backupLabel}-{profileName}");
 
                 using var session = DrsSession.Open();
                 var profile = session.Resolve(profileName);
 
-                foreach (var definition in SettingCatalog.All)
+                foreach (var definition in definitions)
                 {
                     try
                     {
@@ -1159,7 +1297,15 @@ public sealed class MainViewModel : ObservableObject
             });
 
             await LoadTargetAsync(_currentTarget);
-            StatusText = $"Reset P0 rows in {title}. Backup: {backupDirectory}";
+            StatusText = $"Reset {resultLabel} in {title}. Backup: {backupDirectory}";
+        }
+        catch (NvapiException ex) when (ex.Status is NvapiStatus.InvalidUserPrivilege or NvapiStatus.AccessDenied)
+        {
+            ShowElevateButton = true;
+            StatusText = "Elevation required to reset driver-owned rows.";
+            MessageBox.Show(
+                ex.Message + "\n\nUse “Restart as administrator” and reset again.",
+                "Elevation required", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (Exception ex)
         {
@@ -1260,6 +1406,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ProfilePanelVisibility));
         OnPropertyChanged(nameof(CanUnlockFilters));
         OnPropertyChanged(nameof(CanApplySettings));
+        RaiseResetAvailability();
         _ = LoadTargetAsync(target);
     }
 
@@ -1268,6 +1415,7 @@ public sealed class MainViewModel : ObservableObject
         var version = ++_loadVersion;
         _hasSnapshot = false;
         ShowElevateButton = false;
+        RaiseResetAvailability();
 
         if (target is null)
         {
@@ -1325,6 +1473,7 @@ public sealed class MainViewModel : ObservableObject
             foreach (var pair in data.Values)
                 _snapshot[pair.Key] = pair.Value;
             _hasSnapshot = true;
+            RaiseResetAvailability();
 
             ProfileSettings.Clear();
             foreach (var row in data.Stored)
@@ -1356,6 +1505,7 @@ public sealed class MainViewModel : ObservableObject
             var flags = RawOf(HdrFlagsDef, 0);
 
             HdrModeIndex = enable == 0 ? 0 : flags != 0 ? 1 : 2;
+            SelectHdrDriverFlagsRaw(flags);
             HdrAllow = RawOf(HdrAllowDef, 0) != 0;
             GameFilters = RawOf(GameFiltersDef, 0) != 0;
 
@@ -1422,7 +1572,7 @@ public sealed class MainViewModel : ObservableObject
                     break;
                 case 1:
                     AddAlways(HdrEnableDef, 1);
-                    AddAlways(HdrFlagsDef, 0x06);
+                    AddAlways(HdrFlagsDef, _hdrDriverFlagsRaw);
                     AddAlways(HdrAllowDef, 1);
                     AddAlways(GameFiltersDef, 1);
                     break;
@@ -1436,10 +1586,18 @@ public sealed class MainViewModel : ObservableObject
         }
         else if (HdrModeIndex == 1)
         {
+            if (_hdrFlagsDirty)
+                Add(HdrFlagsDef, _hdrDriverFlagsRaw);
             if (_allowDirty)
                 AddAlways(HdrAllowDef, HdrAllow ? 1u : 0u);
             if (_gameFiltersDirty)
                 AddAlways(GameFiltersDef, GameFilters ? 1u : 0u);
+        }
+        else if (HdrModeIndex == 0)
+        {
+            // Stored non-zero flags can be cleared while RTX HDR stays Off.
+            if (_hdrFlagsDirty)
+                Add(HdrFlagsDef, _hdrDriverFlagsRaw);
         }
         else if (HdrModeIndex == 2 && (_peakDirty || _middleDirty || _contrastDirty || _saturationDirty))
         {
@@ -1464,6 +1622,26 @@ public sealed class MainViewModel : ObservableObject
         return RawOf(HdrFlagsDef, 0) != 0 ? 1 : 2;
     }
 
+    /// <summary>Selects the pending driver-flags option, adding a "Custom (0xNN)" entry when the raw value is unknown.</summary>
+    private void SelectHdrDriverFlagsRaw(uint raw)
+    {
+        var option = HdrDriverFlagsOptions.FirstOrDefault(item => item.Raw == raw);
+        if (option is null)
+        {
+            option = new HdrDriverFlagsOption(raw, $"Custom (0x{raw:X2})");
+            HdrDriverFlagsOptions.Add(option);
+        }
+
+        _hdrDriverFlagsRaw = raw;
+        SelectedHdrDriverFlagsOption = option;
+    }
+
+    private void RaiseResetAvailability()
+    {
+        OnPropertyChanged(nameof(CanResetRtxHdr));
+        OnPropertyChanged(nameof(CanResetDynamicVibrance));
+    }
+
     private uint RawOf(SettingDefinition definition, uint fallback)
         => _snapshot.TryGetValue(definition.Id, out var value) ? value.Raw : fallback;
 
@@ -1473,6 +1651,7 @@ public sealed class MainViewModel : ObservableObject
     private void ResetDirty()
     {
         _allowDirty = false;
+        _hdrFlagsDirty = false;
         _gameFiltersDirty = false;
         _peakDirty = false;
         _middleDirty = false;
