@@ -164,19 +164,27 @@
                                  AutomationProperties.Name="Global tab"
                                  IsChecked="{Binding IsGlobalTab, Mode=TwoWay}"/>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                            Visibility="{Binding ProfilePanelVisibility}">
-                    <Button Content="Apply" Style="{StaticResource PrimaryButton}"
-                            Click="Apply_Click" IsEnabled="{Binding IsNotBusy}"
-                            ToolTip="Write the changed P0 rows (RTX HDR / Dynamic Vibrance) to this profile. Backs up first, verifies read-back."
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="OverlayToggleButton" Content="Overlay (Ctrl+Alt+F3)"
+                            Style="{StaticResource ActionButton}"
+                            Click="ToggleOverlay_Click"
+                            AutomationProperties.Name="Toggle filter overlay"
+                            ToolTip="Show the in-game filter overlay (global hotkey Ctrl+Alt+F3)"
                             Margin="0,0,8,0"/>
-                    <Button Content="Reload" Style="{StaticResource ActionButton}"
-                            Click="Reload_Click" IsEnabled="{Binding IsNotBusy}"
-                            ToolTip="Re-read this profile from the driver (picks up changes made outside this app)"
-                            Margin="0,0,8,0"/>
-                    <Button Content="Restart as administrator" Style="{StaticResource ActionButton}"
-                            Click="Elevate_Click" Visibility="{Binding ElevateVisibility}"
-                            Margin="8,0,0,0"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                Visibility="{Binding ProfilePanelVisibility}">
+                        <Button Content="Apply" Style="{StaticResource PrimaryButton}"
+                                Click="Apply_Click" IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Write the changed P0 rows (RTX HDR / Dynamic Vibrance) to this profile. Backs up first, verifies read-back."
+                                Margin="0,0,8,0"/>
+                        <Button Content="Reload" Style="{StaticResource ActionButton}"
+                                Click="Reload_Click" IsEnabled="{Binding IsNotBusy}"
+                                ToolTip="Re-read this profile from the driver (picks up changes made outside this app)"
+                                Margin="0,0,8,0"/>
+                        <Button Content="Restart as administrator" Style="{StaticResource ActionButton}"
+                                Click="Elevate_Click" Visibility="{Binding ElevateVisibility}"
+                                Margin="8,0,0,0"/>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using OpenNvidia.App.Input;
 using OpenNvidia.App.Theming;
 using OpenNvidia.App.ViewModels;
 
@@ -12,24 +13,104 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
     private readonly DispatcherTimer _autoGameTimer;
+    private readonly OverlayWindow _overlayWindow;
+    private GlobalHotkey? _overlayHotkey;
+    private IntPtr _previousForeground;
+    private string _overlayHotkeyFailure = "";
     private bool _closeDisconnectStarted;
     private bool _allowClose;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     public MainWindow()
     {
         InitializeComponent();
         DataContext = _viewModel;
+        _overlayWindow = new OverlayWindow(_viewModel.LiveFilters);
+        _overlayWindow.HideRequested += HideOverlay;
         _autoGameTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _autoGameTimer.Tick += AutoGameTimer_Tick;
-        SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
+        SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
         Closing += OnClosing;
         Closed += (_, _) =>
         {
             _autoGameTimer.Stop();
+            _overlayHotkey?.Dispose();
+            _overlayHotkey = null;
+            _overlayWindow.HideRequested -= HideOverlay;
+            _overlayWindow.Close();
             _viewModel.LiveFilters.DisposeSession();
         };
         _autoGameTimer.Start();
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        ThemeManager.ApplyTitleBar(this);
+        _overlayHotkey = GlobalHotkey.TryRegister(
+            this, GlobalHotkey.DefaultModifiers, GlobalHotkey.DefaultVirtualKey, ToggleOverlay, out int error);
+        if (_overlayHotkey is not null)
+            return;
+
+        _overlayHotkeyFailure = error == GlobalHotkey.AlreadyRegisteredError
+            ? "Ctrl+Alt+F3 is already used by another app — use this button, or close the app that owns the hotkey."
+            : $"The Ctrl+Alt+F3 hotkey could not be registered (error {error}) — use this button instead.";
+        OverlayToggleButton.ToolTip = $"Show the in-game filter overlay. {_overlayHotkeyFailure}";
+    }
+
+    private void ToggleOverlay_Click(object sender, RoutedEventArgs e) => ToggleOverlay();
+
+    private void ToggleOverlay()
+    {
+        if (_overlayWindow.IsVisible)
+            HideOverlay();
+        else
+            ShowOverlay();
+    }
+
+    private void ShowOverlay()
+    {
+        if (!_overlayWindow.IsVisible)
+        {
+            IntPtr foreground = GetForegroundWindow();
+            IntPtr self = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            IntPtr overlayHandle = new System.Windows.Interop.WindowInteropHelper(_overlayWindow).Handle;
+            _previousForeground = foreground != IntPtr.Zero && foreground != self && foreground != overlayHandle
+                ? foreground
+                : IntPtr.Zero;
+
+            _overlayWindow.AnchorToWorkArea();
+            _overlayWindow.Show();
+            _overlayWindow.Topmost = true;
+            _overlayWindow.Activate();
+        }
+
+        OverlayToggleButton.Content = "Hide overlay (Ctrl+Alt+F3)";
+        OverlayToggleButton.ToolTip = "Hide the in-game filter overlay";
+    }
+
+    private void HideOverlay()
+    {
+        bool wasVisible = _overlayWindow.IsVisible;
+        if (wasVisible)
+        {
+            _overlayWindow.Hide();
+            if (_previousForeground != IntPtr.Zero)
+            {
+                SetForegroundWindow(_previousForeground);
+                _previousForeground = IntPtr.Zero;
+            }
+        }
+
+        OverlayToggleButton.Content = "Overlay (Ctrl+Alt+F3)";
+        OverlayToggleButton.ToolTip = string.IsNullOrEmpty(_overlayHotkeyFailure)
+            ? "Show the in-game filter overlay (global hotkey Ctrl+Alt+F3)"
+            : $"Show the in-game filter overlay. {_overlayHotkeyFailure}";
     }
 
     private void AutoGameTimer_Tick(object? sender, EventArgs e)
@@ -65,6 +146,9 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_overlayWindow.IsVisible)
+            HideOverlay();
+
         if (_allowClose || !_viewModel.LiveFilters.HasActiveSession)
             return;
 
