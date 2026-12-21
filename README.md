@@ -16,15 +16,6 @@ verified live against Cyberpunk 2077 on this machine (RTX 3080 Ti, driver
 
 **Version: 0.2.0**
 
-## Releases
-
-Pushing a `v*` tag runs `.github/workflows/release.yml` (Windows runner): it
-runs the tests, publishes self-contained single-file `nvoc` and `nvoc-gui`
-(`win-x64`), extracts the matching `docs/CHANGELOG.md` section as the release
-notes, and attaches `nvoc-<version>-win-x64.zip`,
-`nvoc-gui-<version>-win-x64.zip` and the images under `screenshots/` to the
-GitHub release. Binaries are never committed to the repository.
-
 ## What works today
 
 | Capability | State |
@@ -242,3 +233,11 @@ milestones are in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 MIT. Reference projects under `references/` keep their own licences and are
 local-only study clones (excluded by `.gitignore`); see `THIRD_PARTY_NOTICES.md`.
 No NVIDIA binaries, shaders, assets or schemas are redistributed.
+
+## Releases
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`: tests, self-contained
+single-file `nvoc` and `nvoc-gui` (`win-x64`) builds, the matching
+`docs/CHANGELOG.md` section as release notes, and assets
+`nvoc-<version>-win-x64.zip`, `nvoc-gui-<version>-win-x64.zip` and
+`screenshots/`. Binaries are never committed to the repository.
