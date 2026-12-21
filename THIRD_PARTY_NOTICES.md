@@ -4,7 +4,8 @@
 study clones of third-party repositories; each keeps its own licence.
 `references/` is local-only and excluded from version control (`.gitignore`),
 so none of those clones are redistributed with this repository. No upstream
-source is vendored into `src/` or `tests/` at this time.
+source is vendored into `src/` or `tests/`. The bundled `third_party/rtx-hdr-unlock/`
+GPL-3.0-only builds and sources are described below.
 
 ## Reference projects
 
@@ -41,6 +42,12 @@ Required attribution for categories 1 and 2, as stated by upstream:
 The upstream NVIDIA App installation that corpus documents is NVIDIA
 Corporation's software; its distributed third-party notices are preserved
 upstream in `evidence/text/` via `THIRD_PARTY_NOTICES.txt`.
+
+## Bundled third-party binaries
+
+| Project | Upstream | Licence | Role / what is bundled |
+| --- | --- | --- | --- |
+| [RtxHdrUnlock](https://github.com/JeanueOW/rtx-hdr-unlock) (`third_party/rtx-hdr-unlock/`) | https://github.com/JeanueOW/rtx-hdr-unlock (Copyright (C) 2026 EdLovecraft) | **GPL-3.0-only** (`third_party/rtx-hdr-unlock/LICENSE`, `NOTICE`) | Optional experimental proxy that raises the RTX HDR kernel's internal 1000-nit ceiling to 2000 nits in the game process. Bundled builds: `RtxHdrUnlock-sm86.dll` (local SM 8.6 port from the included modified source) and `RtxHdrUnlock-sm89.dll` (upstream v0.0.2 Ada release asset). Sources, build scripts, upstream README and port notes are in `third_party/rtx-hdr-unlock/`. |
 
 ## Trademarks
 

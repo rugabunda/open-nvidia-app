@@ -28,6 +28,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\..\third_party\rtx-hdr-unlock\RtxHdrUnlock-sm86.dll" Link="RtxHdrUnlock-sm86.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\rtx-hdr-unlock\RtxHdrUnlock-sm89.dll" Link="RtxHdrUnlock-sm89.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\rtx-hdr-unlock\LICENSE" Link="RtxHdrUnlock.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\rtx-hdr-unlock\NOTICE" Link="RtxHdrUnlock.NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\OpenNvidia.Core\OpenNvidia.Core.csproj" />
   </ItemGroup>
 

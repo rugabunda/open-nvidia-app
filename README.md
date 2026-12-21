@@ -4,8 +4,10 @@ An open-source, offline, zero-telemetry controller for NVIDIA's built-in
 filters. **P0: RTX HDR and RTX Dynamic Vibrance** through the public NVAPI
 Driver Settings (DRS) API, plus **P1 live classic filters**: the 18 Freestyle
 filters driven in real time over NVIDIA's local MessageBus (AnselIpc) — with
-real-time sliders and toggles. The official NVIDIA App is not required, **no
-internet connection is required**, and nothing is redistributed.
+real-time sliders and toggles. Experimental: an optional **2000-nit RTX HDR
+ceiling unlock** (bundled per-GPU RtxHdrUnlock proxy builds, SM 8.6 RTX 30 and
+SM 8.9 RTX 40). The official NVIDIA App is not required, **no internet
+connection is required**, and no NVIDIA binaries are redistributed.
 
 ![Open NVIDIA App — Auto-selected running game and live classic filters](screenshots/live-filters-and-auto.jpg)
 
@@ -26,7 +28,9 @@ verified live against Cyberpunk 2077 on this machine (RTX 3080 Ti, driver
 | Create/delete a named profile (with DRS backup) | verified live |
 | Dynamic Vibrance enable/intensity/saturation writes (unelevated) | verified live, read-back checked |
 | RTX HDR driver-row write (`0x00432F84`, `0x1077A11A`) | implemented; needs elevation (`--elevate`) |
-| RTX HDR overlay tone rows (enable, peak, middle grey, contrast, saturation) | DRS writes verified live; live NVAPI apply implemented (`SetTrueHDRParams`); middle grey 10–100 |
+| RTX HDR overlay tone rows (enable, peak, middle grey, contrast, saturation) | DRS writes verified live; live V2 NVAPI apply (`SetTrueHDRParams` + display id) verified live; middle grey 10-100 |
+| RTX HDR **2000-nit ceiling unlock** (experimental, `RtxHdrUnlock` proxy) | verified live on RTX 3080 Ti / driver 621.47 (SM 8.6 build; peak >1100 registers after game restart); upstream Ada SM 8.9 build bundled |
+| Windows HDR toggle, Launch game (unelevated when app is elevated), tray, overlay | verified live |
 | Pre-write DRS store backup (SHA-256 verified) | verified live |
 | Fullscreen-game write guard | implemented (D3D fullscreen/presentation only) |
 | WPF GUI: profile search, P0 controls, apply/reload/reset, discovery scan | verified rendering + reads live |
@@ -210,27 +214,37 @@ game's exe directly. If `nvoc-gui` is elevated, the launch goes through
 `explorer.exe` so the game starts at normal medium integrity rather than
 inheriting administrator rights.
 
-### Optional 2000-nit ceiling unlock (RtxHdrUnlock proxy)
+### Experimental 2000-nit RTX HDR ceiling unlock
 
-On driver 621.47 the `truehdr_drtm` CUDA kernel clamps highlights at ~1000 nits
-(hard-coded `1.001` tolerance and `1.0` clamp), so peak-brightness values above
-~1000 on the overlay path do not register. The RTX HDR card has an opt-in
-**Unlock 2000-nit RTX HDR ceiling (RtxHdrUnlock proxy)** checkbox for the
-selected installed game:
+Driver 621.47's `truehdr_drtm` CUDA kernel hard-clamps highlights around 1000
+nits (hard-coded `1.001` tolerance and `1.0` clamp), so the overlay path's Peak
+brightness stops registering above ~1000 and tops out below the panel's true
+~1365-nit native-HDR peak. There is no DRS/NVAPI switch for this — lifting it
+requires patching the kernel constants in the game process via the external
+GPL-3.0 **RtxHdrUnlock** proxy (https://github.com/JeanueOW/rtx-hdr-unlock).
 
-- Tick: copies `RtxHdrUnlock.dll` into the game's executable folder as the
-  first free proxy name (`dxgi.dll`, `winmm.dll`, `version.dll`, `winhttp.dll`)
-  — never overwriting existing files — and saves the setting as file presence.
-- Untick: removes the deployed proxy file.
-- Restart the game after either action. The proxy patches only the game
-  process's loaded RTX HDR kernel memory; system driver files are untouched.
-- The app looks for `RtxHdrUnlock.dll` next to `nvoc-gui.exe` or in
-  `%LOCALAPPDATA%\OpenNvidia\RtxHdrUnlock.dll` (or `NVOC_RTX_HDR_UNLOCK_DLL`).
-  It is not bundled: the external GPL-3.0 project is at
-  https://github.com/JeanueOW/rtx-hdr-unlock (local build in this workspace:
-  `.games/rtx-hdr-unlock`, SM 8.6 ported). Upstream v0.0.2 supports the
-  verified Ada SM 8.9 kernels for drivers 616.92–635.05; other GPUs/drivers may
-  reject safely (see its log/README).
+- Tick **Experimental** beside the RTX HDR title to reveal the option
+  (persisted in `gui-settings.json`). Unticked hides it.
+- The panel shows `Unlock 2000-nit RTX HDR ceiling` with a **RtxHdrUnlock
+  proxy** hyperlink to the maintainer's project and an `i` hover box with the
+  full explanation.
+- Verified per-architecture builds are bundled in `third_party/rtx-hdr-unlock/`
+  and copied next to `nvoc-gui.exe`:
+  - **SM 8.6 (RTX 30-series):** local SM 8.6 port of upstream v0.0.2, confirmed
+    on RTX 3080 Ti / driver 621.47.
+  - **SM 8.9 (RTX 40-series Ada):** upstream v0.0.2 official release asset,
+    upstream-verified on drivers 616.92–635.05.
+  - Other GPUs (SM 7.5 Turing, SM 12.x Blackwell): unverified; the toggle is
+    disabled and the detected-GPU line points to upstream for updates.
+- The app detects GPU, driver and compute capability via `nvidia-smi` and picks
+  the matching build (`RtxHdrUnlock-sm86.dll` / `RtxHdrUnlock-sm89.dll`). A
+  custom DLL can still be forced with `NVOC_RTX_HDR_UNLOCK_DLL`.
+- Tick copies the proxy into the selected game's executable folder as the
+  first free name of `dxgi.dll`, `winmm.dll`, `version.dll`, `winhttp.dll`
+  (existing files are never overwritten). **Restart the game**, then set Peak
+  brightness above 1000 (up to 2000). Untick removes the proxy; restart to
+  restore stock behavior. System driver files are never modified; mismatched
+  kernels are rejected safely (`RtxHdrUnlock.log` in the game folder).
 
 ## Layout
 

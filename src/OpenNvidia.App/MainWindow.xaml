@@ -393,8 +393,15 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"
-                                               Margin="0" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"
+                                                   Margin="0" VerticalAlignment="Center"/>
+                                        <CheckBox Content="Experimental"
+                                                  IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
+                                                  Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Experimental RTX HDR options"
+                                                  ToolTip="Show experimental RTX HDR options, including the 2000-nit ceiling unlock proxy."/>
+                                    </StackPanel>
                                     <CheckBox Grid.Column="1" Content="Windows HDR"
                                               IsChecked="{Binding WindowsHdrEnabled, Mode=OneWay}"
                                               IsEnabled="{Binding WindowsHdrSupported}"
@@ -415,15 +422,46 @@
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
                                            Text="Overlay mode applies the four tone rows live to the running game (no NVIDIA App needed) and saves them for the next launch. Driver mode uses the driver's own tone mapping and takes effect when the game next starts (two rows need administrator rights); it ignores the tone rows by design."/>
 
-                                <CheckBox Content="Unlock 2000-nit RTX HDR ceiling (RtxHdrUnlock proxy)"
-                                          IsChecked="{Binding RtxHdrUnlockEnabled, Mode=OneWay}"
-                                          IsEnabled="{Binding CanToggleRtxHdrUnlock}"
-                                          Visibility="{Binding RtxHdrUnlockVisibility}"
-                                          Click="RtxHdrUnlock_Click"
-                                          Margin="0,0,0,8"
-                                          ToolTipService.ShowOnDisabled="True"
-                                          AutomationProperties.Name="Unlock 2000-nit RTX HDR ceiling"
-                                          ToolTip="Deploys the RtxHdrUnlock proxy DLL into this game's folder (first free of dxgi.dll / winmm.dll / version.dll / winhttp.dll) to raise the stock 1000-nit RTX HDR kernel ceiling to 2000 nits. RtxHdrUnlock.dll must be next to nvoc-gui.exe or in %LOCALAPPDATA%\OpenNvidia\ (GPL-3.0 external project, not bundled). Restart the game after toggling; untick to remove the proxy."/>
+                                <Border Visibility="{Binding RtxHdrUnlockVisibility}"
+                                        Background="{DynamicResource CardBrush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="4" Padding="10,8"
+                                        Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <CheckBox Content="Unlock 2000-nit RTX HDR ceiling"
+                                                      IsChecked="{Binding RtxHdrUnlockEnabled, Mode=OneWay}"
+                                                      IsEnabled="{Binding CanToggleRtxHdrUnlock}"
+                                                      VerticalAlignment="Center"
+                                                      Click="RtxHdrUnlock_Click"
+                                                      ToolTipService.ShowOnDisabled="True"
+                                                      AutomationProperties.Name="Unlock 2000-nit RTX HDR ceiling"
+                                                      ToolTip="Copies the verified RtxHdrUnlock proxy for your GPU into this game's folder. Restart the game to apply; untick and restart to remove."/>
+                                            <TextBlock VerticalAlignment="Center" Margin="6,0,0,0" FontSize="12"
+                                                       Foreground="{DynamicResource MutedBrush}">
+                                                <Run Text="("/><Hyperlink NavigateUri="https://github.com/JeanueOW/rtx-hdr-unlock"
+                                                                         RequestNavigate="RtxHdrUnlockLink_RequestNavigate"
+                                                                         ToolTip="Open the RtxHdrUnlock project page (maintainer JeanueOW, GPL-3.0)"><Run Text="RtxHdrUnlock proxy"/></Hyperlink><Run Text=")"/>
+                                            </TextBlock>
+                                            <Button Content="i" Style="{StaticResource InfoIconButton}"
+                                                    Margin="6,0,0,0" VerticalAlignment="Center"
+                                                    AutomationProperties.Name="About the 2000-nit RTX HDR unlock"
+                                                    ToolTipService.InitialShowDelay="150"
+                                                    ToolTipService.ShowDuration="60000">
+                                                <Button.ToolTip>
+                                                    <ToolTip MaxWidth="460">
+                                                        <TextBlock TextWrapping="Wrap" FontSize="12"
+                                                                   Text="Stock RTX HDR kernels (truehdr_drtm in nvAIHDRx.dll and nvwgf2umx.dll) hard-clamp highlights around 1000 nits even when Peak brightness is set up to 2000. The external GPL-3.0 RtxHdrUnlock proxy patches those constants in the game process before RTX HDR initializes, raising the ceiling to 2000 nits; no NVIDIA driver files are modified.  The app bundles a verified build per GPU architecture: SM 8.6 for RTX 30-series (local port confirmed on RTX 3080 Ti, driver 621.47) and SM 8.9 for RTX 40-series Ada (upstream v0.0.2, verified on drivers 616.92-635.05). Other GPUs are unverified. If a driver kernel does not match, the proxy rejects safely and the game runs stock; see RtxHdrUnlock.log in the game folder.  Tick to copy the proxy into this game's folder (first free of dxgi.dll, winmm.dll, version.dll, winhttp.dll; existing files are never overwritten), restart the game, then set Peak brightness above 1000. Untick and restart to remove it."/>
+                                                    </ToolTip>
+                                                </Button.ToolTip>
+                                            </Button>
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
+                                                   Margin="0,5,0,0" Text="{Binding RtxHdrUnlockInstructions}"/>
+                                        <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
+                                                   Margin="0,2,0,0" Text="{Binding RtxHdrUnlockDetectionText}"/>
+                                    </StackPanel>
+                                </Border>
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>

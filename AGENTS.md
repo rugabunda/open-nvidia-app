@@ -243,12 +243,17 @@ version) alongside the progress entry; it is not a history log.
   Driver-mode RTX HDR still applies at next launch. Live visual confirmation:
   middle grey changes brightness in Cyberpunk 2077 and Dynamic Vibrance works.
 - Optional 2000-nit ceiling unlock: stock truehdr_drtm kernels clamp at ~1000
-  nits (hard-coded constants); no DRS/NVAPI toggle exists. RTX HDR card has an
-  opt-in toggle that copies/removes the external GPL-3.0 RtxHdrUnlock proxy in
-  the selected game folder (dxgi/winmm/version/winhttp, never overwriting),
-  looked up next to nvoc-gui.exe or %LOCALAPPDATA%\OpenNvidia\RtxHdrUnlock.dll.
-  Restart game required. Upstream JeanueOW/rtx-hdr-unlock v0.0.2 (10d5321)
-  unchanged since Dec 3 2026; local SM 8.6 port used for RTX 3080 Ti.
+  nits (hard-coded constants); no DRS/NVAPI toggle exists. RTX HDR card has a
+  persisted Experimental checkbox beside the title; when on, a panel shows the
+  unlock checkbox, RtxHdrUnlock hyperlink + info box, steps and detected
+  GPU/SM/driver line. Per-arch builds bundled in third_party/rtx-hdr-unlock:
+  RtxHdrUnlock-sm86.dll (local SM 8.6 port, confirmed RTX 3080 Ti/621.47) and
+  RtxHdrUnlock-sm89.dll (upstream v0.0.2 Ada official asset). GPU/SM/driver
+  detected via nvidia-smi compute_cap; unverified SMs disable the toggle and
+  point to upstream. Toggle copies/removes proxy in selected game folder
+  (dxgi/winmm/version/winhttp, never overwriting); restart required.
+  Upstream JeanueOW/rtx-hdr-unlock v0.0.2 (10d5321, Dec 3 2026) had no new
+  commits/releases; upstream is Ada SM 8.9 only, SM 8.6 is our port.
 - The write guard detects fullscreen D3D/presentation only; borderless games
   are not detectable through `SHQueryUserNotificationState`.
 - GUI-to-live-game parity and the elevated apply flow are untested end-to-end.

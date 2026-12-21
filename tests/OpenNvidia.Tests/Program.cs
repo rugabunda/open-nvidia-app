@@ -121,6 +121,9 @@ internal static class Program
             File.WriteAllBytes(source, payload);
 
             True(RtxHdrUnlock.IsProxyFile(source), "proxy marker detection");
+            Equal("RtxHdrUnlock-sm86.dll", RtxHdrUnlock.FindBuild("8.6")?.FileName ?? string.Empty, "SM 8.6 build");
+            Equal("RtxHdrUnlock-sm89.dll", RtxHdrUnlock.FindBuild("8.9")?.FileName ?? string.Empty, "SM 8.9 build");
+            True(RtxHdrUnlock.FindBuild("7.5") is null, "unverified SM has no bundled build");
             string? previous = Environment.GetEnvironmentVariable("NVOC_RTX_HDR_UNLOCK_DLL");
             Environment.SetEnvironmentVariable("NVOC_RTX_HDR_UNLOCK_DLL", source);
             try

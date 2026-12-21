@@ -122,6 +122,12 @@ public sealed class MainViewModel : ObservableObject
     private bool _windowsHdrBusy;
     private bool _rtxHdrUnlockEnabled;
     private bool _rtxHdrUnlockBusy;
+    private bool _rtxHdrUnlockSourceAvailable;
+    private bool _experimentalFeatures = ThemeManager.ExperimentalFeatures;
+    private string? _unlockGpuName;
+    private string? _unlockDriverVersion;
+    private string? _unlockComputeCapability;
+    private string _rtxHdrUnlockDetectionText = "Detecting GPU and driver...";
     private bool _gameLaunchBusy;
     private bool _autoSelectGame = ThemeManager.AutoSelectGame;
     private string? _autoConnectKey;
@@ -1025,6 +1031,19 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Persisted Experimental toggle in the RTX HDR header.</summary>
+    public bool ExperimentalFeatures
+    {
+        get => _experimentalFeatures;
+        set
+        {
+            if (!Set(ref _experimentalFeatures, value))
+                return;
+            ThemeManager.SetExperimentalFeatures(value);
+            RefreshRtxHdrUnlockState();
+        }
+    }
+
     /// <summary>Whether the RtxHdrUnlock proxy is deployed in the selected game's folder.</summary>
     public bool RtxHdrUnlockEnabled
     {
@@ -1033,10 +1052,24 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public Visibility RtxHdrUnlockVisibility =>
-        GetCurrentGameDirectory() is not null ? Visibility.Visible : Visibility.Collapsed;
+        ExperimentalFeatures && GetCurrentGameDirectory() is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     public bool CanToggleRtxHdrUnlock =>
-        !_rtxHdrUnlockBusy && GetCurrentGameDirectory() is not null;
+        ExperimentalFeatures
+        && !_rtxHdrUnlockBusy
+        && GetCurrentGameDirectory() is not null
+        && (RtxHdrUnlockEnabled || _rtxHdrUnlockSourceAvailable);
+
+    public string RtxHdrUnlockInstructions { get; } =
+        "Tick, restart the game, then set Peak brightness above 1000 (up to 2000). Untick and restart to remove the proxy.";
+
+    public string RtxHdrUnlockDetectionText
+    {
+        get => _rtxHdrUnlockDetectionText;
+        private set => Set(ref _rtxHdrUnlockDetectionText, value);
+    }
 
     public Visibility LaunchGameVisibility =>
         GetCurrentGameExecutable() is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -1084,11 +1117,37 @@ public sealed class MainViewModel : ObservableObject
     public void RefreshRtxHdrUnlockState()
     {
         string? directory = GetCurrentGameDirectory();
+        RtxHdrUnlockBuild? build = RtxHdrUnlock.FindBuild(_unlockComputeCapability);
+        string? source = RtxHdrUnlock.FindSourceDll(_unlockComputeCapability);
+        _rtxHdrUnlockSourceAvailable = source is not null;
         RtxHdrUnlockEnabled = directory is not null && RtxHdrUnlock.IsEnabled(directory);
+        RtxHdrUnlockDetectionText = BuildUnlockDetectionText(build, source);
         OnPropertyChanged(nameof(RtxHdrUnlockVisibility));
         OnPropertyChanged(nameof(CanToggleRtxHdrUnlock));
         OnPropertyChanged(nameof(LaunchGameVisibility));
         OnPropertyChanged(nameof(CanLaunchGame));
+    }
+
+    private string BuildUnlockDetectionText(RtxHdrUnlockBuild? build, string? source)
+    {
+        string gpu = string.IsNullOrWhiteSpace(_unlockGpuName) ? "GPU/driver not detected" : _unlockGpuName!;
+        string sm = string.IsNullOrWhiteSpace(_unlockComputeCapability)
+            ? string.Empty
+            : " · SM " + _unlockComputeCapability;
+        string driver = string.IsNullOrWhiteSpace(_unlockDriverVersion)
+            ? string.Empty
+            : " · driver " + _unlockDriverVersion;
+
+        if (build is null)
+        {
+            return source is not null
+                ? $"{gpu}{sm}{driver} → using custom RtxHdrUnlock DLL override."
+                : $"{gpu}{sm}{driver} → no verified proxy build for this GPU yet (bundled: SM 8.6 RTX 30-series, SM 8.9 RTX 40-series); see the RtxHdrUnlock link for updates.";
+        }
+
+        return source is null
+            ? $"{gpu}{sm}{driver} → {build.Label}; bundled {build.FileName} is missing."
+            : $"{gpu}{sm}{driver} → {build.Label} ({build.VerifiedDrivers}).";
     }
 
     /// <summary>
@@ -1163,7 +1222,7 @@ public sealed class MainViewModel : ObservableObject
         {
             StatusText = enable ? "Deploying RtxHdrUnlock proxy..." : "Removing RtxHdrUnlock proxy...";
             RtxHdrUnlockResult result = await Task.Run(() => enable
-                ? RtxHdrUnlock.Enable(directory)
+                ? RtxHdrUnlock.Enable(directory, null, _unlockComputeCapability)
                 : RtxHdrUnlock.Disable(directory));
             if (result.Ok)
             {
@@ -1346,6 +1405,19 @@ public sealed class MainViewModel : ObservableObject
             IsBusy = false;
         }
 
+        try
+        {
+            GpuComputeInfo gpu = await Task.Run(() => RtxHdrUnlock.DetectGpu());
+            _unlockGpuName = gpu.Name;
+            _unlockDriverVersion = gpu.DriverVersion;
+            _unlockComputeCapability = gpu.ComputeCapability;
+        }
+        catch
+        {
+            // nvidia-smi detection is best-effort.
+        }
+
+        RefreshRtxHdrUnlockState();
         await ScanProgramsAsync();
     }
 

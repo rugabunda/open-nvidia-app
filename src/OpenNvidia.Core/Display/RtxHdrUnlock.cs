@@ -1,9 +1,19 @@
-using System.Security.Cryptography;
+using System.Diagnostics;
 using System.Text;
 
 namespace OpenNvidia.Core.Display;
 
 public readonly record struct RtxHdrUnlockResult(bool Ok, string? FileName, string Message);
+
+/// <summary>One verified RtxHdrUnlock proxy build bundled with the app.</summary>
+public sealed record RtxHdrUnlockBuild(
+    string ComputeCapability,
+    string FileName,
+    string Label,
+    string VerifiedDrivers);
+
+/// <summary>Detected NVIDIA GPU / driver / compute capability (via nvidia-smi).</summary>
+public sealed record GpuComputeInfo(string? Name, string? DriverVersion, string? ComputeCapability);
 
 /// <summary>
 /// Manages the optional RtxHdrUnlock proxy DLL (GPL-3.0 external project) that
@@ -13,6 +23,21 @@ public readonly record struct RtxHdrUnlockResult(bool Ok, string? FileName, stri
 /// </summary>
 public static class RtxHdrUnlock
 {
+    /// <summary>Verified per-architecture builds bundled under RtxHdrUnlock-smNN.dll.</summary>
+    public static IReadOnlyList<RtxHdrUnlockBuild> Builds { get; } = new[]
+    {
+        new RtxHdrUnlockBuild(
+            "8.6",
+            "RtxHdrUnlock-sm86.dll",
+            "SM 8.6 build (RTX 30-series)",
+            "confirmed on RTX 3080 Ti, driver 621.47"),
+        new RtxHdrUnlockBuild(
+            "8.9",
+            "RtxHdrUnlock-sm89.dll",
+            "upstream v0.0.2 Ada build (SM 8.9)",
+            "verified drivers 616.92, 617.42, 621.01, 621.14, 635.05"),
+    };
+
     /// <summary>Proxy names in the order recommended by RtxHdrUnlock.</summary>
     public static IReadOnlyList<string> ProxyFileNames { get; } = new[]
     {
@@ -25,17 +50,115 @@ public static class RtxHdrUnlock
     private static readonly byte[] MarkerAscii = Encoding.ASCII.GetBytes("DLL_LOADED");
     private static readonly byte[] MarkerNameAscii = Encoding.ASCII.GetBytes("RtxHdrUnlock");
 
-    public static string? FindSourceDll()
+    public static RtxHdrUnlockBuild? FindBuild(string? computeCapability)
+    {
+        if (string.IsNullOrWhiteSpace(computeCapability))
+            return null;
+        string normalized = computeCapability.Trim();
+        return Builds.FirstOrDefault(build =>
+            string.Equals(build.ComputeCapability, normalized, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Queries nvidia-smi for the first GPU's name, driver version and compute capability.</summary>
+    public static GpuComputeInfo DetectGpu()
+    {
+        try
+        {
+            var startInfo = new ProcessStartInfo("nvidia-smi")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            startInfo.ArgumentList.Add("--query-gpu=name,driver_version,compute_cap");
+            startInfo.ArgumentList.Add("--format=csv,noheader");
+
+            using Process? process = Process.Start(startInfo);
+            if (process is null)
+                return new GpuComputeInfo(null, null, null);
+
+            string output = process.StandardOutput.ReadToEnd();
+            if (!process.WaitForExit(2000))
+            {
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch
+                {
+                }
+
+                return new GpuComputeInfo(null, null, null);
+            }
+
+            if (process.ExitCode != 0)
+                return new GpuComputeInfo(null, null, null);
+
+            string? line = output
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => item.Trim())
+                .FirstOrDefault(item => item.Length > 0);
+            if (line is null)
+                return new GpuComputeInfo(null, null, null);
+
+            string[] parts = line.Split(',');
+            string? name = parts.Length > 0 && parts[0].Trim() is { Length: > 0 } gpuName ? gpuName : null;
+            string? driver = parts.Length > 1 && parts[1].Trim() is { Length: > 0 } driverVersion ? driverVersion : null;
+            string? capability = parts.Length > 2 && parts[2].Trim() is { Length: > 0 } computeCapability ? computeCapability : null;
+            return new GpuComputeInfo(name, driver, capability);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return new GpuComputeInfo(null, null, null);
+        }
+    }
+
+    /// <summary>
+    /// Finds the bundled/installed proxy build for a compute capability (or the
+    /// legacy generic RtxHdrUnlock.dll when <paramref name="computeCapability"/>
+    /// is null), or a path supplied via NVOC_RTX_HDR_UNLOCK_DLL.
+    /// </summary>
+    public static string? FindSourceDll(string? computeCapability = null)
     {
         var candidates = new List<string>();
         string? overridePath = Environment.GetEnvironmentVariable("NVOC_RTX_HDR_UNLOCK_DLL");
         if (!string.IsNullOrWhiteSpace(overridePath))
             candidates.Add(overridePath);
-        candidates.Add(Path.Combine(AppContext.BaseDirectory, "RtxHdrUnlock.dll"));
-        candidates.Add(Path.Combine(
+
+        string legacyName = "RtxHdrUnlock.dll";
+        string localDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "OpenNvidia",
-            "RtxHdrUnlock.dll"));
+            "OpenNvidia");
+        string localUnlockDir = Path.Combine(localDir, "unlock");
+
+        string? fileName;
+        if (string.IsNullOrWhiteSpace(computeCapability))
+        {
+            fileName = legacyName;
+        }
+        else
+        {
+            RtxHdrUnlockBuild? build = FindBuild(computeCapability);
+            if (build is null)
+                return null;
+            fileName = build.FileName;
+        }
+
+        if (fileName != legacyName)
+        {
+            candidates.Add(Path.Combine(AppContext.BaseDirectory, fileName));
+            candidates.Add(Path.Combine(localDir, fileName));
+            candidates.Add(Path.Combine(localUnlockDir, fileName));
+        }
+
+        if (string.IsNullOrWhiteSpace(computeCapability) || string.Equals(computeCapability.Trim(), "8.6", StringComparison.Ordinal))
+        {
+            // Backward-compatible local placement used before per-architecture builds were bundled.
+            candidates.Add(Path.Combine(AppContext.BaseDirectory, legacyName));
+            candidates.Add(Path.Combine(localDir, legacyName));
+            candidates.Add(Path.Combine(localUnlockDir, legacyName));
+        }
 
         foreach (string candidate in candidates)
         {
@@ -104,10 +227,14 @@ public static class RtxHdrUnlock
     public static bool IsEnabled(string gameDirectory) => FindDeployedProxy(gameDirectory) is not null;
 
     /// <summary>
-    /// Copies the proxy DLL into <paramref name="gameDirectory"/> using the first
-    /// free proxy name (never overwriting an existing game/third-party DLL).
+    /// Copies the proxy DLL matching <paramref name="computeCapability"/> into
+    /// <paramref name="gameDirectory"/> using the first free proxy name (never
+    /// overwriting an existing game/third-party DLL).
     /// </summary>
-    public static RtxHdrUnlockResult Enable(string gameDirectory, string? sourcePath = null)
+    public static RtxHdrUnlockResult Enable(
+        string gameDirectory,
+        string? sourcePath = null,
+        string? computeCapability = null)
     {
         if (string.IsNullOrWhiteSpace(gameDirectory) || !Directory.Exists(gameDirectory))
             return new RtxHdrUnlockResult(false, null, "The selected game folder does not exist.");
@@ -117,13 +244,16 @@ public static class RtxHdrUnlock
             return new RtxHdrUnlockResult(true, Path.GetFileName(existing),
                 $"RtxHdrUnlock proxy is already deployed as {Path.GetFileName(existing)}.");
 
-        string? source = sourcePath ?? FindSourceDll();
+        string? source = sourcePath ?? FindSourceDll(computeCapability);
         if (string.IsNullOrWhiteSpace(source) || !File.Exists(source) || !IsProxyFile(source))
         {
+            RtxHdrUnlockBuild? build = FindBuild(computeCapability);
+            string detail = build is not null
+                ? $"Expected bundled {build.FileName} ({build.Label}) next to nvoc-gui.exe, or a local copy in %LOCALAPPDATA%\\OpenNvidia\\."
+                : $"No verified build exists for compute capability {computeCapability ?? "unknown"} yet (currently SM 8.6 RTX 30-series and SM 8.9 RTX 40-series Ada).";
             return new RtxHdrUnlockResult(false, null,
-                "RtxHdrUnlock.dll was not found. Place it next to nvoc-gui.exe or in " +
-                @"%LOCALAPPDATA%\OpenNvidia\RtxHdrUnlock.dll (or set NVOC_RTX_HDR_UNLOCK_DLL). " +
-                "Source/build: https://github.com/JeanueOW/rtx-hdr-unlock (GPL-3.0).");
+                "RtxHdrUnlock.dll was not found. " + detail +
+                " You can also set NVOC_RTX_HDR_UNLOCK_DLL. Source/build: https://github.com/JeanueOW/rtx-hdr-unlock (GPL-3.0).");
         }
 
         string? destination = null;

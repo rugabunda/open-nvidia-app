@@ -40,6 +40,20 @@ public static class ThemeManager
         Save();
     }
 
+    private static bool _experimentalFeatures;
+
+    /// <summary>Remembered Experimental toggle (RTX HDR card experimental options).</summary>
+    public static bool ExperimentalFeatures => _experimentalFeatures;
+
+    /// <summary>Persists the Experimental toggle so it is restored on the next start.</summary>
+    public static void SetExperimentalFeatures(bool value)
+    {
+        if (_experimentalFeatures == value)
+            return;
+        _experimentalFeatures = value;
+        Save();
+    }
+
     /// <summary>Remembered Games-tab Auto toggle (persisted in gui-settings.json with the theme).</summary>
     public static bool AutoSelectGame => _autoSelectGame;
 
@@ -105,7 +119,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, PreviewSelectedFilter = _previewSelectedFilter, TrayBehavior = _trayBehavior, LiveFiltersEnabledByGame = _liveFiltersByGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, TrayBehavior = _trayBehavior, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -217,6 +231,7 @@ public static class ThemeManager
             if (!File.Exists(SettingsPath))
             {
                 _autoSelectGame = false;
+                _experimentalFeatures = false;
                 _previewSelectedFilter = false;
                 _trayBehavior = 1;
                 _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -225,6 +240,7 @@ public static class ThemeManager
 
             var settings = JsonSerializer.Deserialize<GuiSettings>(File.ReadAllText(SettingsPath));
             _autoSelectGame = settings?.AutoSelectGame ?? false;
+            _experimentalFeatures = settings?.ExperimentalFeatures ?? false;
             _previewSelectedFilter = settings?.PreviewSelectedFilter ?? false;
             _trayBehavior = settings?.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
             _liveFiltersByGame = settings?.LiveFiltersEnabledByGame is { } saved
@@ -235,6 +251,7 @@ public static class ThemeManager
         catch (IOException)
         {
             _autoSelectGame = false;
+            _experimentalFeatures = false;
             _previewSelectedFilter = false;
             _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -243,6 +260,7 @@ public static class ThemeManager
         catch (JsonException)
         {
             _autoSelectGame = false;
+            _experimentalFeatures = false;
             _previewSelectedFilter = false;
             _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -255,6 +273,8 @@ public static class ThemeManager
         public string Theme { get; set; } = Dark;
 
         public bool AutoSelectGame { get; set; }
+
+        public bool ExperimentalFeatures { get; set; }
 
         public bool PreviewSelectedFilter { get; set; }
 
