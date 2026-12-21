@@ -22,14 +22,19 @@ internal sealed class GlobalHotkey : IDisposable
     public const int AlreadyRegisteredError = 1409;
 
     /// <summary>
-    /// Ctrl+Alt (no auto-repeat) for the default overlay hotkey. NVIDIA's overlay
-    /// owns Alt+F3 (Game filter) and Alt+F1 (Screenshot) globally on this machine
-    /// (error 1409 when registering either); Ctrl+Alt+Z is free.
+    /// Preferred overlay-toggle combinations, tried in order at startup.
+    /// NVIDIA's overlay owns Alt+F3 (Game filter) and Alt+F1 (Screenshot)
+    /// globally on this machine, and something else currently owns
+    /// Ctrl+Alt+Z (both fail with error 1409), so the first candidate that
+    /// registers wins and its label is shown in the UI.
     /// </summary>
-    public const uint DefaultModifiers = ModControl | ModAlt | ModNoRepeat;
-
-    /// <summary>Z virtual-key code, paired with Ctrl+Alt for the overlay toggle.</summary>
-    public const uint DefaultVirtualKey = 0x5A;
+    public static readonly IReadOnlyList<(uint Modifiers, uint VirtualKey, string Label)> DefaultCandidates = new[]
+    {
+        (ModControl | ModAlt | ModNoRepeat, 0x5Au, "Ctrl+Alt+Z"),
+        (ModAlt | ModNoRepeat, 0x4Fu, "Alt+O"),
+        (ModNoRepeat, 0x2Du, "Insert"),
+        (ModControl | ModAlt | ModNoRepeat, 0x72u, "Ctrl+Alt+F3"),
+    };
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
@@ -79,6 +84,32 @@ internal sealed class GlobalHotkey : IDisposable
 
         errorCode = 0;
         return new GlobalHotkey(source, pressed);
+    }
+
+    /// <summary>
+    /// Tries each candidate in order and returns the first that registers.
+    /// <paramref name="label"/> receives the winning candidate's display label
+    /// (or the first candidate's label when every registration failed).
+    /// </summary>
+    public static GlobalHotkey? TryRegisterFirst(
+        Window window,
+        Action pressed,
+        out string label,
+        out int errorCode)
+    {
+        label = DefaultCandidates[0].Label;
+        errorCode = 0;
+        foreach ((uint modifiers, uint virtualKey, string candidateLabel) in DefaultCandidates)
+        {
+            GlobalHotkey? hotkey = TryRegister(window, modifiers, virtualKey, pressed, out errorCode);
+            if (hotkey is not null)
+            {
+                label = candidateLabel;
+                return hotkey;
+            }
+        }
+
+        return null;
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

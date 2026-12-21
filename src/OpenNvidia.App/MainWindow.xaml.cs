@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private readonly OverlayWindow _overlayWindow;
     private GlobalHotkey? _overlayHotkey;
     private IntPtr _previousForeground;
+    private string _overlayHotkeyLabel = "Ctrl+Alt+Z";
     private string _overlayHotkeyFailure = "";
     private bool _closeDisconnectStarted;
     private bool _allowClose;
@@ -52,14 +53,17 @@ public partial class MainWindow : Window
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         ThemeManager.ApplyTitleBar(this);
-        _overlayHotkey = GlobalHotkey.TryRegister(
-            this, GlobalHotkey.DefaultModifiers, GlobalHotkey.DefaultVirtualKey, ToggleOverlay, out int error);
+        _overlayHotkey = GlobalHotkey.TryRegisterFirst(this, ToggleOverlay, out _overlayHotkeyLabel, out int error);
+
+        OverlayToggleButton.Content = $"Overlay ({_overlayHotkeyLabel})";
+        _overlayWindow.HotkeyLabel = $"Game filters · {_overlayHotkeyLabel} to toggle";
+
         if (_overlayHotkey is not null)
             return;
 
         _overlayHotkeyFailure = error == GlobalHotkey.AlreadyRegisteredError
-            ? "Ctrl+Alt+Z is already used by another app — use this button, or close the app that owns the hotkey."
-            : $"The Ctrl+Alt+Z hotkey could not be registered (error {error}) — use this button instead.";
+            ? $"All overlay hotkeys ({_overlayHotkeyLabel}, Alt+O, Insert, Ctrl+Alt+F3) are already used by other apps — use this button, or close the app that owns the hotkey."
+            : $"No overlay hotkey could be registered (error {error}) — use this button instead.";
         OverlayToggleButton.ToolTip = $"Show the in-game filter overlay. {_overlayHotkeyFailure}";
     }
 
@@ -90,7 +94,7 @@ public partial class MainWindow : Window
             _overlayWindow.Activate();
         }
 
-        OverlayToggleButton.Content = "Hide overlay (Ctrl+Alt+Z)";
+        OverlayToggleButton.Content = $"Hide overlay ({_overlayHotkeyLabel})";
         OverlayToggleButton.ToolTip = "Hide the in-game filter overlay";
     }
 
@@ -107,9 +111,9 @@ public partial class MainWindow : Window
             }
         }
 
-        OverlayToggleButton.Content = "Overlay (Ctrl+Alt+Z)";
+        OverlayToggleButton.Content = $"Overlay ({_overlayHotkeyLabel})";
         OverlayToggleButton.ToolTip = string.IsNullOrEmpty(_overlayHotkeyFailure)
-            ? "Show the in-game filter overlay (global hotkey Ctrl+Alt+Z)"
+            ? $"Show the in-game filter overlay (global hotkey {_overlayHotkeyLabel})"
             : $"Show the in-game filter overlay. {_overlayHotkeyFailure}";
     }
 

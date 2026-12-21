@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Input;
 using OpenNvidia.App.ViewModels;
 
+using System.Windows.Controls;
+
 namespace OpenNvidia.App;
 
 /// <summary>
@@ -19,6 +21,13 @@ public partial class OverlayWindow : Window
     {
         InitializeComponent();
         DataContext = filters;
+    }
+
+    /// <summary>Hotkey hint shown under the overlay title; set to the combo that actually registered.</summary>
+    public string HotkeyLabel
+    {
+        get => HotkeyHint.Text;
+        set => HotkeyHint.Text = value;
     }
 
     /// <summary>Raised when the user asks to dismiss the sidebar (Esc or the close button).</summary>
