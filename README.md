@@ -21,6 +21,19 @@ and unelevated Launch game button.
 
 **Version: 0.3.0**
 
+## In-game overlay
+
+Press **Ctrl+Alt+Z** (or the header **Overlay** button) while a game is running.
+
+![Open NVIDIA App in-game overlay — RTX HDR, RTX Dynamic Vibrance and live classic filters](screenshots/overlay.jpg)
+
+The compact overlay sits on top of the game: **Windows HDR** toggle, RTX HDR
+mode and tone sliders (Peak brightness, Middle grey, Contrast, Saturation),
+RTX Dynamic Vibrance, and the live classic-filter stack with Preview/Disable,
+Add filter and per-filter sliders and toggles. Overlay-mode RTX HDR and Dynamic
+Vibrance apply live to the running game and edits are saved to the driver
+profile.
+
 ## What works today
 
 | Capability | State |
@@ -133,7 +146,9 @@ offers 0–8 even though this driver enumerates only `[0, 0xFF]`. The two P0
 filters keep their dedicated preset controls above; the raw table is an advanced
 escape hatch.
 
-The GUI is an out-of-game configuration shell; it is not an in-game overlay.
+The main window is the desktop configuration shell; the compact in-game overlay
+(header **Overlay** button or **Ctrl+Alt+Z**) sits on top of the running game
+and applies RTX HDR, Dynamic Vibrance and live classic-filter edits live.
 
 ## Usage
 
@@ -283,10 +298,11 @@ and a `NvContainerLocalSystem` restart. Details: `patchers/README.md`,
 ## Scope
 
 P0 is filter-only: RTX HDR and RTX Dynamic Vibrance, with a desktop configuration
-GUI as the P0 shell. Per-game auto-detection, in-game overlay/OSD, monitoring,
-capture and stats are deferred until P0 and P1 work offline. See the Scope
-section in `AGENTS.md`; the local working plan (`PLAN.md`) is gitignored. Public
-milestones are in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+GUI as the P0 shell. Per-game auto-detection, the compact in-game filter overlay
+and live classic filters are shipped; additional monitoring dashboards, capture
+and stats overlays are deferred. See the Scope section in `AGENTS.md`; the local
+working plan (`PLAN.md`) is gitignored. Public milestones are in
+[`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
 ## Licence
 
