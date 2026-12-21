@@ -229,11 +229,18 @@ version) alongside the progress entry; it is not a history log.
   killed, or whether some NvContainer service must stay alive.
 - Driver-version support matrix beyond 621.47.
 - RTX HDR overlay tone rows and Dynamic Vibrance apply live to the running game
-  through `nvapi_QueryInterface`: `NvAPI_SYS_SetTrueHDRParams` (`0x71FC0FF2`)
-  and `NvAPI_Set_DeepDVC_Intensity` (`0x0678AF11`), no NVIDIA App process
-  needed (derived from NvBackend64.dll reverse pseudocode). Middle grey 10–100
-  (driver returns NVAPI_INVALID_ARGUMENT for 200); contrast/saturation
-  -100..100 → bytes +100. Driver-mode RTX HDR still applies at next launch.
+  through `nvapi_QueryInterface`: `NvAPI_SYS_SetTrueHDRParams` (`0x71FC0FF2`) V2
+  struct `0x3001C` with NVIDIA display id (resolved from the game window's
+  monitor via `NvAPI_GetAssociatedNvidiaDisplayHandle` `0x35C29134` and
+  `NvAPI_DISP_GetDisplayIdFromDisplayHandle` `0x4575DD94`; legacy V1 struct
+  `0x10014` returns OK but does not activate) and `NvAPI_Set_DeepDVC_Intensity`
+  (`0x0678AF11`), no NVIDIA App process needed (derived from NvBackend64.dll
+  reverse pseudocode). Peak is clamped to the display's reported range
+  (400–1100 here), middle grey 10–100 (driver rejects 200 with
+  NVAPI_INVALID_ARGUMENT), contrast/saturation -100..100 → bytes +100. In-game
+  HDR must be off (Windows HDR on) for RTX HDR / Dynamic Vibrance to act.
+  Driver-mode RTX HDR still applies at next launch. Live visual confirmation:
+  middle grey changes brightness in Cyberpunk 2077 and Dynamic Vibrance works.
 - The write guard detects fullscreen D3D/presentation only; borderless games
   are not detectable through `SHQueryUserNotificationState`.
 - GUI-to-live-game parity and the elevated apply flow are untested end-to-end.

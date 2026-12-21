@@ -185,12 +185,18 @@ Global options: `--dry-run`, `--no-backup`, `--elevate`, `--json`.
 - **Overlay path** (`hdr.driver-flags` = 0): the peak/middle-grey/contrast/
   saturation rows. `nvoc-gui` applies them live to the running game via the
   same private NVAPI calls NvBackend uses for the official overlay sliders
-  (`NvAPI_SYS_SetTrueHDRParams`, interface id `0x71FC0FF2`; RTX Dynamic
-  Vibrance via `NvAPI_Set_DeepDVC_Intensity`, `0x0678AF11`), using
-  `nvapi64.dll!nvapi_QueryInterface`. No NVIDIA App process is needed; DRS
-  rows are also saved for the next launch. Middle grey is valid 10–100 (the
-  driver rejects higher values); contrast and saturation are -100..100.
-  `nvoc hdr ... --overlay` computes the rows (BT.2408 paper white, gamma).
+  (`NvAPI_SYS_SetTrueHDRParams` V2 struct `0x3001C`: display id, process
+  id, enabled, peak clamped to the display's reported 400–1100 range, middle
+  grey 10–100, contrast+100, saturation+100; RTX Dynamic Vibrance via
+  `NvAPI_Set_DeepDVC_Intensity`, `0x0678AF11`), using
+  `nvapi64.dll!nvapi_QueryInterface`. The display id is resolved like
+  NvBackend: process window → monitor device name → NVIDIA display handle
+  (`0x35C29134`) → display id (`0x4575DD94`); the legacy 20-byte V1 struct
+  (`0x10014`) returned OK but did not activate RTX HDR. No NVIDIA App process
+  is needed; DRS rows are also saved for the next launch. Middle grey is valid
+  10–100 (the driver rejects higher values); contrast and saturation are
+  -100..100. `nvoc hdr ... --overlay` computes the rows (BT.2408 paper white,
+  gamma).
 
 Do not expect both sets of tone controls to act at once; they are alternatives.
 
