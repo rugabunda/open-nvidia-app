@@ -79,6 +79,7 @@ internal static class Program
             "reset" => Reset(options),
             "doctor" => Doctor(options),
             "filters" => FiltersCommand(options),
+            "live-probe" => LiveProbe(options),
             "bus-probe" => BusProbe(options),
             "about" => About(),
             "help" or "-h" or "/?" => PrintHelp(),
@@ -1266,6 +1267,74 @@ internal static class Program
         return null;
     }
 
+    private static int LiveProbe(Options options)
+    {
+        bool json = options.Bool("json");
+        using var session = NvCameraSession.Connect();
+        if (!json)
+            ConsoleUi.Info($"connected as {session.System}:{session.Module}");
+        int enabled = session.EnableModsSessionAsync().GetAwaiter().GetResult();
+        var (major, minor, patch) = session.IpcVersion;
+        if (!json)
+            ConsoleUi.Info($"mods session: status={enabled} ipc={major}.{minor}.{patch}");
+        var stack = session.GetStackInfoAsync().GetAwaiter().GetResult();
+        if (!json)
+            ConsoleUi.Info($"stack({stack.Count}): [{string.Join(", ", stack.Select(Path.GetFileName))}]");
+        var catalogue = session.GetFilterListAsync().GetAwaiter().GetResult();
+        if (!json)
+            ConsoleUi.Info($"catalogue: {catalogue.Count} filters");
+
+        string? query = options.Value("add");
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            string needle = query.Trim();
+            var match = catalogue.FirstOrDefault(f => f.Id.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || f.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || (Path.GetFileName(f.Id) ?? "").Contains(needle, StringComparison.OrdinalIgnoreCase));
+            if (match.Id is null)
+            {
+                ConsoleUi.Error($"No filter matches '{query}'.");
+                return ExitUsage;
+            }
+
+            int index = options.IntValue("index", 0);
+            int addStatus = session.SetFilterAsync(match.Id, index).GetAwaiter().GetResult();
+            if (!json)
+                ConsoleUi.Info($"SetFilter({Path.GetFileName(match.Id)}, stackIdx {index}) -> status {addStatus}");
+            Thread.Sleep(300);
+            stack = session.GetStackInfoAsync().GetAwaiter().GetResult();
+            if (!json)
+                ConsoleUi.Info($"stack after add({stack.Count}): [{string.Join(", ", stack.Select(Path.GetFileName))}]");
+            try
+            {
+                var props = session.GetFilterInfoAsync(index).GetAwaiter().GetResult();
+                if (!json)
+                    ConsoleUi.Info($"GetFilterInfo({index}) -> {Path.GetFileName(props.FilterId)} ({props.FilterDisplayNameEnglish ?? props.FilterDisplayName}) {props.Controls.Count} controls");
+            }
+            catch (Exception ex)
+            {
+                if (!json)
+                    ConsoleUi.Warn($"GetFilterInfo({index}) failed: {ex.Message}");
+            }
+
+            if (options.Bool("remove"))
+            {
+                int removeStatus = session.RemoveFilterAsync(index).GetAwaiter().GetResult();
+                if (!json)
+                    ConsoleUi.Info($"RemoveFilter({index}) -> status {removeStatus}");
+                Thread.Sleep(300);
+                var after = session.GetStackInfoAsync().GetAwaiter().GetResult();
+                if (!json)
+                    ConsoleUi.Info($"stack after remove({after.Count}): [{string.Join(", ", after.Select(Path.GetFileName))}]");
+            }
+        }
+
+        int disabled = session.DisableSessionAsync().GetAwaiter().GetResult();
+        if (!json)
+            ConsoleUi.Info($"session disabled: status={disabled}");
+        return ExitOk;
+    }
+
     private static int BusProbe(Options options)
     {
         string system = options.Value("system") ?? "Nvoc";
@@ -1543,6 +1612,7 @@ internal static class Program
         ConsoleUi.Info("  reset <profile|global> <setting>        restore a setting to the driver default");
         ConsoleUi.Info("  doctor [--json]                         environment and catalog checks");
         ConsoleUi.Info("  filters list | show <exe-fragment> [--json]  stored classic-filter presets (read-only)");
+        ConsoleUi.Info("  live-probe [--add FILTER] [--index N] [--remove] [--json]  live NvCamera session check (driver)");
         ConsoleUi.Info("  bus-probe [--system S] [--module M] [--seconds N] [--send-test] [--json]");
         ConsoleUi.Info("                                          MessageBus transport probe (diagnostic; default Nvoc:Probe)");
         ConsoleUi.Info("  about                                   version and scope");

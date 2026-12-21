@@ -138,7 +138,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
 
                     int generation = _stackGeneration + 1;
                     var items = new List<LiveStackFilter>();
-                    for (int i = 1; i < stackIds.Count; i++)
+                    for (int i = 0; i < stackIds.Count; i++)
                     {
                         string id = stackIds[i];
                         if (IsNoneFilter(id))
@@ -256,8 +256,9 @@ public sealed class LiveFiltersViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Inserts <see cref="SelectedAddFilter"/> at the first free stack index
-    /// (&gt;= 1), then re-reads the stack and rebuilds the controls.
+    /// Adds <see cref="SelectedAddFilter"/> at the current active filter count
+    /// (the 0-based stack index the official overlay passes to SetFilter), then
+    /// re-reads the stack and rebuilds the controls.
     /// </summary>
     public async Task AddSelectedFilterAsync()
     {
@@ -284,13 +285,16 @@ public sealed class LiveFiltersViewModel : ObservableObject
                 if (session is null || !IsConnected)
                     return;
 
-                int nextIndex = NextFreeStackIndex();
+                int nextIndex = Stack.Count;
                 StatusText = $"Adding {choice.Name} at stack index {nextIndex}...";
 
                 int status;
                 try
                 {
-                    status = await session.InsertFilterAsync(choice.Id, nextIndex);
+                    // Verified live against Cyberpunk 2077: SetFilterRequest with stackIdx = active filter count
+                    // (0 for an empty stack) returns status 1 and makes GetStackInfo report the new filter at that index.
+                    // InsertFilterRequest / a 1-based index returns status 7 (kInvalidRequest).
+                    status = await session.SetFilterAsync(choice.Id, nextIndex);
                 }
                 catch (Exception ex)
                 {
@@ -554,7 +558,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
         IReadOnlyList<string> stackIds = await session.GetStackInfoAsync();
         int generation = _stackGeneration + 1;
         var items = new List<LiveStackFilter>();
-        for (int i = 1; i < stackIds.Count; i++)
+        for (int i = 0; i < stackIds.Count; i++)
         {
             string id = stackIds[i];
             if (IsNoneFilter(id))
@@ -627,18 +631,6 @@ public sealed class LiveFiltersViewModel : ObservableObject
         OnPropertyChanged(nameof(EmptyStackVisibility));
         OnPropertyChanged(nameof(EmptyStackText));
         RaiseCommandStates();
-    }
-
-    private int NextFreeStackIndex()
-    {
-        var occupied = new HashSet<int>();
-        foreach (LiveStackFilter item in Stack)
-            occupied.Add(item.StackIndex);
-
-        int index = 1;
-        while (occupied.Contains(index))
-            index++;
-        return index;
     }
 
     private void RaiseConnectionState()
