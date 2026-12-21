@@ -19,33 +19,18 @@ public partial class LiveFiltersView : UserControl
 
     private LiveFiltersViewModel? ViewModel => DataContext as LiveFiltersViewModel;
 
-    private async void ConnectLiveFilters_Click(object sender, RoutedEventArgs e)
+    private async void ToggleLiveFilters_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel is null)
             return;
 
         try
         {
-            await ViewModel.ConnectAsync();
+            await ViewModel.ToggleConnectionAsync();
         }
         catch (Exception ex)
         {
-            ViewModel.ReportFailure("Connect", ex);
-        }
-    }
-
-    private async void DisconnectLiveFilters_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel is null)
-            return;
-
-        try
-        {
-            await ViewModel.DisconnectAsync();
-        }
-        catch (Exception ex)
-        {
-            ViewModel.ReportFailure("Disconnect", ex);
+            ViewModel.ReportFailure(ViewModel.LiveToggleText, ex);
         }
     }
 

@@ -113,6 +113,7 @@ public sealed class MainViewModel : ObservableObject
     private HdrDriverFlagsOption? _selectedHdrDriverFlagsOption;
     private bool _hdrAllow;
     private bool _autoSelectGame;
+    private string? _autoConnectKey;
     private bool _gameFilters;
     private double _peakBrightness = 1000;
     private double _middleGrey = 50;
@@ -423,6 +424,8 @@ public sealed class MainViewModel : ObservableObject
                 return;
             if (value)
                 AutoSelectRunningGame();
+            else
+                _autoConnectKey = null;
         }
     }
 
@@ -511,6 +514,39 @@ public sealed class MainViewModel : ObservableObject
 
         if (bestGame is not null && !ReferenceEquals(SelectedGame, bestGame))
             SelectedGame = bestGame;
+
+        if (bestGame is not null)
+            AutoConnectLiveFilters(bestGame);
+    }
+
+    /// <summary>
+    /// Auto-connects the Live filters once per detected game while <see cref="AutoSelectGame"/>
+    /// is on. The key is remembered so a manual Disable (or a failed connect, e.g. the
+    /// official overlay holding the address) is not retried on every poll for the same game;
+    /// a newly detected game (or toggling Auto off/on) re-arms it.
+    /// </summary>
+    private void AutoConnectLiveFilters(GameListItem game)
+    {
+        string key = game.Path ?? game.ExeName;
+        if (string.Equals(_autoConnectKey, key, StringComparison.OrdinalIgnoreCase))
+            return;
+        if (LiveFilters.IsConnected || LiveFilters.IsBusy)
+            return;
+
+        _autoConnectKey = key;
+        _ = AutoConnectLiveFiltersAsync();
+    }
+
+    private async Task AutoConnectLiveFiltersAsync()
+    {
+        try
+        {
+            await LiveFilters.ConnectAsync();
+        }
+        catch (Exception ex)
+        {
+            LiveFilters.ReportFailure("Connect", ex);
+        }
     }
 
     public string CurrentTargetTitle => _currentTarget?.Title ?? "Select a program";

@@ -15,20 +15,13 @@
                 <TextBlock Text="Live filters" Style="{StaticResource SectionTitle}"
                            Margin="0" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Button Content="Connect"
-                            Click="ConnectLiveFilters_Click"
+                    <Button Content="{Binding LiveToggleText}"
+                            Click="ToggleLiveFilters_Click"
                             Style="{StaticResource PrimaryButton}"
                             Padding="10,4" MinWidth="72" Margin="0"
-                            IsEnabled="{Binding CanConnect}"
-                            AutomationProperties.Name="Connect live filters"
-                            ToolTip="Join the running game's NvCamera IPC as Ansel:NvCameraControl and open the Mods-only session. Close the official NVIDIA overlay first if it holds that address."/>
-                    <Button Content="Disconnect"
-                            Click="DisconnectLiveFilters_Click"
-                            Style="{StaticResource ActionButton}"
-                            Padding="10,4" MinWidth="84" Margin="6,0,0,0"
-                            IsEnabled="{Binding CanDisconnect}"
-                            AutomationProperties.Name="Disconnect live filters"
-                            ToolTip="Leave the Mods session and release the MessageBus address (the game keeps its current filters)"/>
+                            IsEnabled="{Binding CanToggleLiveFilters}"
+                            AutomationProperties.Name="Toggle live filters"
+                            ToolTip="Enable: join the running game's NvCamera IPC as Ansel:NvCameraControl and open the Mods-only session (close the official NVIDIA overlay first if it holds that address). Disable: leave the session and release the MessageBus address (the game keeps its current filters)."/>
                 </StackPanel>
             </Grid>
 

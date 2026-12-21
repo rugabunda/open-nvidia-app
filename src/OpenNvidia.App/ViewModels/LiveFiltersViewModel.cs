@@ -86,6 +86,12 @@ public sealed class LiveFiltersViewModel : ObservableObject
 
     public bool CanConnect => !IsBusy && !IsConnected;
     public bool CanDisconnect => !IsBusy && IsConnected;
+
+    /// <summary>Single toggle label: Enable while disconnected, Disable while connected.</summary>
+    public string LiveToggleText => IsConnected ? "Disable" : "Enable";
+
+    /// <summary>The toggle is usable whenever the VM is not busy (connect when off, disconnect when on).</summary>
+    public bool CanToggleLiveFilters => !IsBusy;
     public bool CanChooseFilter => IsConnected && !IsBusy && AvailableFilters.Count > 0;
     public bool CanAddFilter => CanChooseFilter && SelectedAddFilter is not null;
     public bool CanEditStack => IsConnected && !IsBusy;
@@ -645,9 +651,20 @@ public sealed class LiveFiltersViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanConnect));
         OnPropertyChanged(nameof(CanDisconnect));
+        OnPropertyChanged(nameof(CanToggleLiveFilters));
+        OnPropertyChanged(nameof(LiveToggleText));
         OnPropertyChanged(nameof(CanChooseFilter));
         OnPropertyChanged(nameof(CanAddFilter));
         OnPropertyChanged(nameof(CanEditStack));
+    }
+
+    /// <summary>Enable (connect) when disconnected, Disable (disconnect) when connected.</summary>
+    public async Task ToggleConnectionAsync()
+    {
+        if (IsConnected)
+            await DisconnectAsync();
+        else
+            await ConnectAsync();
     }
 
     private static bool IsNoneFilter(string? id)
