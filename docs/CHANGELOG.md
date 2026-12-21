@@ -64,8 +64,8 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 - Dependency-free test runner grew from 26 to **40** passed tests (preset
   layer, codecs, control metadata).
 - Release workflow: GitHub releases use the matching changelog section as
-  their notes and attach the app screenshots (`docs/screenshots/`).
-- Screenshot: `docs/screenshots/live-filters-and-auto.png` — Auto-selected
+  their notes and attach the app screenshots (`screenshots/`, now tracked).
+- Screenshot: `screenshots/live-filters-and-auto.jpg` — Auto-selected
   Cyberpunk 2077 with the Live filters panel connected.
 
 ## 0.1.0 - 2026-12-20

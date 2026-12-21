@@ -7,7 +7,7 @@ filters driven in real time over NVIDIA's local MessageBus (AnselIpc) — with
 real-time sliders and toggles. The official NVIDIA App is not required and
 nothing is redistributed.
 
-![Open NVIDIA App — Auto-selected running game and live classic filters](docs/screenshots/live-filters-and-auto.png)
+![Open NVIDIA App — Auto-selected running game and live classic filters](screenshots/live-filters-and-auto.jpg)
 
 Status: **0.2.0**. Live NvCamera filters (18-filter catalogue, live stack,
 real-time sliders/booleans) and the Games-tab **Auto** run-game selection are
@@ -24,8 +24,8 @@ Pushing a `v*` tag runs `.github/workflows/release.yml` (Windows runner): it
 runs the tests, publishes self-contained single-file `nvoc` and `nvoc-gui`
 (`win-x64`), extracts the matching `docs/CHANGELOG.md` section as the release
 notes, and attaches `nvoc-<version>-win-x64.zip`,
-`nvoc-gui-<version>-win-x64.zip` and `docs/screenshots/*.png` to the GitHub
-release. Binaries are never committed to the repository.
+`nvoc-gui-<version>-win-x64.zip` and the images under `screenshots/` to the
+GitHub release. Binaries are never committed to the repository.
 
 ## What works today
 

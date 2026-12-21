@@ -22,7 +22,6 @@
 *.lnk
 
 # Local-only working files
-/screenshots/
 /TODO.md
 /PROGRESS.md
 /PLAN.md
