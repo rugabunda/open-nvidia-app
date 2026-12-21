@@ -26,13 +26,47 @@
         <SolidColorBrush x:Key="SelectionBrush" Color="#2C3C1C"/>
         <SolidColorBrush x:Key="StatusBarBrush" Color="#0F0F0F"/>
 
-        <!-- Shared wrapped tooltip for the small (i) info icons. -->
+        <!-- Shared wrapped tooltip for every control; info icons also reference it explicitly. -->
         <Style x:Key="InfoToolTip" TargetType="ToolTip">
-            <Setter Property="MaxWidth" Value="440"/>
+            <Setter Property="MaxWidth" Value="400"/>
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="HasDropShadow" Value="True"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Grid Margin="6,6,8,8">
+                            <Border Background="#55000000" CornerRadius="7" Margin="0,3,0,0">
+                                <Border.Effect>
+                                    <BlurEffect Radius="8"/>
+                                </Border.Effect>
+                            </Border>
+                            <Border Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="6"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter>
+                                    <ContentPresenter.Resources>
+                                        <!-- Plain string tooltips are rendered by ContentPresenter as a TextBlock;
+                                             force wrapping so they never stretch into a single long line. -->
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                        </Style>
+                                    </ContentPresenter.Resources>
+                                </ContentPresenter>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
+        <Style TargetType="ToolTip" BasedOn="{StaticResource InfoToolTip}"/>
 
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
