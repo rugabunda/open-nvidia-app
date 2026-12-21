@@ -18,6 +18,11 @@ public partial class MainWindow : Window
     private IntPtr _previousForeground;
     private string _overlayHotkeyLabel = "Ctrl+Alt+Z";
     private string _overlayHotkeyFailure = "";
+    private System.Windows.Forms.NotifyIcon? _trayIcon;
+    private System.Windows.Forms.ContextMenuStrip? _trayMenu;
+    private bool _trayCycleArmed;
+    private bool _exitRequested;
+    private WindowState _restoreWindowState = WindowState.Normal;
     private bool _closeDisconnectStarted;
     private bool _allowClose;
 
@@ -45,9 +50,133 @@ public partial class MainWindow : Window
             _overlayHotkey = null;
             _overlayWindow.HideRequested -= HideOverlay;
             _overlayWindow.Close();
+            _trayIcon?.Dispose();
+            _trayIcon = null;
+            _trayMenu?.Dispose();
+            _trayMenu = null;
             _viewModel.LiveFilters.DisposeSession();
         };
+        InitializeTrayIcon();
+        UpdateTrayCycleButton();
         _autoGameTimer.Start();
+    }
+
+    private void InitializeTrayIcon()
+    {
+        try
+        {
+            System.Drawing.Icon? icon = null;
+            try
+            {
+                if (!string.IsNullOrEmpty(Environment.ProcessPath))
+                    icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+            }
+            catch
+            {
+                // Fall back to the embedded application icon resource.
+            }
+
+            if (icon is null)
+            {
+                var stream = System.Windows.Application.GetResourceStream(
+                    new Uri("pack://application:,,,/nvoc-gui;component/icons/nvidia2.ico"))?.Stream;
+                if (stream is not null)
+                    icon = new System.Drawing.Icon(stream);
+            }
+
+            if (icon is null)
+                return;
+
+            _trayMenu = new System.Windows.Forms.ContextMenuStrip();
+            var openItem = new System.Windows.Forms.ToolStripMenuItem("Open Open NVIDIA App");
+            openItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+            var exitItem = new System.Windows.Forms.ToolStripMenuItem("Exit");
+            exitItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ExitFromTray));
+            _trayMenu.Items.Add(openItem);
+            _trayMenu.Items.Add(exitItem);
+
+            _trayIcon = new System.Windows.Forms.NotifyIcon
+            {
+                Icon = icon,
+                Text = "Open NVIDIA App",
+                ContextMenuStrip = _trayMenu,
+                Visible = true,
+            };
+            _trayIcon.MouseClick += (_, e) =>
+            {
+                if (e.Button == System.Windows.Forms.MouseButtons.Left)
+                    Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+            };
+        }
+        catch
+        {
+            // System tray integration is best-effort (e.g. shell not available).
+        }
+    }
+
+    private void UpdateTrayCycleButton()
+    {
+        if (_trayCycleArmed)
+        {
+            TrayCycleButton.Tag = "Armed";
+            TrayCycleButton.ToolTip = "Tapped once (minimized to tray). Next tap: CLOSE this window to the tray instead — the app keeps running in the tray. Right-click the tray icon and choose Exit to quit.";
+        }
+        else
+        {
+            TrayCycleButton.Tag = null;
+            TrayCycleButton.ToolTip = "Tap once: minimize to tray. Tap a second time (after restoring or via the tray icon): close to tray. The app keeps running in the tray; right-click the tray icon for Open / Exit.";
+        }
+    }
+
+    private void TrayCycle_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_trayCycleArmed)
+        {
+            _trayCycleArmed = true;
+            UpdateTrayCycleButton();
+            MinimizeToTray();
+        }
+        else
+        {
+            CloseToTray();
+        }
+    }
+
+    private void MinimizeToTray()
+    {
+        _restoreWindowState = WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        if (_overlayWindow.IsVisible)
+            HideOverlay();
+        Hide();
+    }
+
+    private void CloseToTray()
+    {
+        _trayCycleArmed = false;
+        UpdateTrayCycleButton();
+        Close();
+    }
+
+    private void RestoreFromTray()
+    {
+        if (!IsVisible)
+        {
+            Show();
+            WindowState = _restoreWindowState;
+            Activate();
+        }
+        else
+        {
+            if (WindowState == WindowState.Minimized)
+                WindowState = _restoreWindowState;
+            Activate();
+        }
+    }
+
+    private void ExitFromTray()
+    {
+        _exitRequested = true;
+        Close();
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -149,6 +278,16 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (!_exitRequested)
+        {
+            // Minimize and close both go to the tray; only the tray icon's Exit quits.
+            e.Cancel = true;
+            _trayCycleArmed = false;
+            UpdateTrayCycleButton();
+            MinimizeToTray();
+            return;
+        }
+
         if (_overlayWindow.IsVisible)
             HideOverlay();
 
@@ -279,11 +418,11 @@ public partial class MainWindow : Window
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e)
-        => WindowState = WindowState.Minimized;
+        => MinimizeToTray();
 
     private void Maximize_Click(object sender, RoutedEventArgs e)
         => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void Close_Click(object sender, RoutedEventArgs e)
-        => Close();
+        => CloseToTray();
 }

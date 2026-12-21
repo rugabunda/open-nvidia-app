@@ -3,12 +3,19 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>nvoc-gui</AssemblyName>
     <RootNamespace>OpenNvidia.App</RootNamespace>
     <!-- WPF's XmlLanguage breaks under invariant globalization. -->
     <InvariantGlobalization>false</InvariantGlobalization>
     <ApplicationIcon>..\..\icons\nvidia2.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UseWindowsForms is only for the tray NotifyIcon; keep WinForms out of the ambiguous implicit usings. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="..\..\icons\nvidia2.ico" Link="icons\nvidia2.ico" />
