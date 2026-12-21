@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="screenshots/splash.png" width="580" alt="Open NVIDIA App splash screen">
+</p>
+
 # Open NVIDIA App (`nvoc` / `nvoc-gui`)
 
 An open-source, offline, zero-telemetry controller for NVIDIA's built-in
@@ -79,6 +83,8 @@ dotnet run --project tests/OpenNvidia.Tests/OpenNvidia.Tests.csproj -c Release
 ## GUI (`nvoc-gui`)
 
 Launch `nvoc-gui.exe` or `dotnet run --project src/OpenNvidia.App -c Release`.
+A short WPF-native splash (logo pop-in, orbit arc, glow pulse and loading sweep)
+plays while profiles and GPU info initialize, then fades into the main window.
 
 Three tabs, like the NVIDIA App's *Program Settings* / *Global Settings* pages:
 

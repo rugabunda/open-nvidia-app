@@ -1440,7 +1440,9 @@ public sealed class MainViewModel : ObservableObject
         }
 
         RefreshRtxHdrUnlockState();
-        await ScanProgramsAsync();
+        // The game scan can take several seconds; let the main window reveal once
+        // profiles/GPU are ready and fill the Games list when the scan finishes.
+        _ = ScanProgramsAsync();
     }
 
     public async Task ScanProgramsAsync()

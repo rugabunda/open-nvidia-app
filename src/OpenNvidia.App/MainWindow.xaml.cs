@@ -25,6 +25,10 @@ public partial class MainWindow : Window
     private WindowState _restoreWindowState = WindowState.Normal;
     private bool _closeDisconnectStarted;
     private bool _allowClose;
+    private readonly TaskCompletionSource _initializationCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes after the first Loaded pass has loaded profiles, games and GPU info.</summary>
+    public Task InitializationTask => _initializationCompleted.Task;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
@@ -258,14 +262,21 @@ public partial class MainWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        await _viewModel.InitializeAsync();
-        _viewModel.RefreshWindowsHdr();
+        try
+        {
+            await _viewModel.InitializeAsync();
+            _viewModel.RefreshWindowsHdr();
 
-        if (_viewModel.SelectedProfile is not null)
-            ProfilesList.ScrollIntoView(_viewModel.SelectedProfile);
+            if (_viewModel.SelectedProfile is not null)
+                ProfilesList.ScrollIntoView(_viewModel.SelectedProfile);
 
-        if (_viewModel.SelectedGame is not null)
-            GamesList.ScrollIntoView(_viewModel.SelectedGame);
+            if (_viewModel.SelectedGame is not null)
+                GamesList.ScrollIntoView(_viewModel.SelectedGame);
+        }
+        finally
+        {
+            _initializationCompleted.TrySetResult();
+        }
     }
 
     private async void Apply_Click(object sender, RoutedEventArgs e)
