@@ -23,12 +23,13 @@ internal sealed class GlobalHotkey : IDisposable
 
     /// <summary>
     /// Ctrl+Alt (no auto-repeat) for the default overlay hotkey. NVIDIA's overlay
-    /// owns Alt+F3 globally on this machine (error 1409 when registering it).
+    /// owns Alt+F3 (Game filter) and Alt+F1 (Screenshot) globally on this machine
+    /// (error 1409 when registering either); Ctrl+Alt+Z is free.
     /// </summary>
     public const uint DefaultModifiers = ModControl | ModAlt | ModNoRepeat;
 
-    /// <summary>F3 virtual-key code, paired with Ctrl+Alt for the overlay toggle.</summary>
-    public const uint DefaultVirtualKey = 0x72;
+    /// <summary>Z virtual-key code, paired with Ctrl+Alt for the overlay toggle.</summary>
+    public const uint DefaultVirtualKey = 0x5A;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);

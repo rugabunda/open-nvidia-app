@@ -165,11 +165,11 @@
                                  IsChecked="{Binding IsGlobalTab, Mode=TwoWay}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="OverlayToggleButton" Content="Overlay (Ctrl+Alt+F3)"
+                    <Button x:Name="OverlayToggleButton" Content="Overlay (Ctrl+Alt+Z)"
                             Style="{StaticResource ActionButton}"
                             Click="ToggleOverlay_Click"
                             AutomationProperties.Name="Toggle filter overlay"
-                            ToolTip="Show the in-game filter overlay (global hotkey Ctrl+Alt+F3)"
+                            ToolTip="Show the in-game filter overlay (global hotkey Ctrl+Alt+Z)"
                             Margin="0,0,8,0"/>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                 Visibility="{Binding ProfilePanelVisibility}">

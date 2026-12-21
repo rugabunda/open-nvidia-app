@@ -58,8 +58,8 @@ public partial class MainWindow : Window
             return;
 
         _overlayHotkeyFailure = error == GlobalHotkey.AlreadyRegisteredError
-            ? "Ctrl+Alt+F3 is already used by another app — use this button, or close the app that owns the hotkey."
-            : $"The Ctrl+Alt+F3 hotkey could not be registered (error {error}) — use this button instead.";
+            ? "Ctrl+Alt+Z is already used by another app — use this button, or close the app that owns the hotkey."
+            : $"The Ctrl+Alt+Z hotkey could not be registered (error {error}) — use this button instead.";
         OverlayToggleButton.ToolTip = $"Show the in-game filter overlay. {_overlayHotkeyFailure}";
     }
 
@@ -90,7 +90,7 @@ public partial class MainWindow : Window
             _overlayWindow.Activate();
         }
 
-        OverlayToggleButton.Content = "Hide overlay (Ctrl+Alt+F3)";
+        OverlayToggleButton.Content = "Hide overlay (Ctrl+Alt+Z)";
         OverlayToggleButton.ToolTip = "Hide the in-game filter overlay";
     }
 
@@ -107,9 +107,9 @@ public partial class MainWindow : Window
             }
         }
 
-        OverlayToggleButton.Content = "Overlay (Ctrl+Alt+F3)";
+        OverlayToggleButton.Content = "Overlay (Ctrl+Alt+Z)";
         OverlayToggleButton.ToolTip = string.IsNullOrEmpty(_overlayHotkeyFailure)
-            ? "Show the in-game filter overlay (global hotkey Ctrl+Alt+F3)"
+            ? "Show the in-game filter overlay (global hotkey Ctrl+Alt+Z)"
             : $"Show the in-game filter overlay. {_overlayHotkeyFailure}";
     }
 

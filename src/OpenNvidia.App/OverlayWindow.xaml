@@ -24,7 +24,7 @@
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                     <TextBlock Text="Open NVIDIA App" FontSize="15" FontWeight="SemiBold"
                                Foreground="{DynamicResource InkBrush}"/>
-                    <TextBlock Text="Game filters · Ctrl+Alt+F3 to toggle" Style="{StaticResource Muted}"
+                    <TextBlock Text="Game filters · Ctrl+Alt+Z to toggle" Style="{StaticResource Muted}"
                                FontSize="11" Margin="0,2,0,0"/>
                 </StackPanel>
                 <Button Grid.Column="1" Content="&#x2715;"
