@@ -1175,6 +1175,9 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>True while the loaded snapshot differs from the current RTX HDR / Dynamic Vibrance controls.</summary>
+    public bool HasPendingP0Changes => _hasSnapshot && BuildWrites().Count > 0;
+
     public async Task ApplyAsync()
     {
         if (IsBusy || !_hasSnapshot || _currentTarget is null)

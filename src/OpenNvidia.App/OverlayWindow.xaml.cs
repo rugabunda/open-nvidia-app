@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using OpenNvidia.App.ViewModels;
 
 using System.Windows.Controls;
@@ -17,7 +19,23 @@ public partial class OverlayWindow : Window
 {
     public const double PreferredWidth = 420;
 
+    private static readonly HashSet<string> AutoApplyProperties = new(StringComparer.Ordinal)
+    {
+        nameof(MainViewModel.HdrModeIndex),
+        nameof(MainViewModel.SelectedHdrDriverFlagsOption),
+        nameof(MainViewModel.HdrAllow),
+        nameof(MainViewModel.GameFilters),
+        nameof(MainViewModel.PeakBrightness),
+        nameof(MainViewModel.MiddleGrey),
+        nameof(MainViewModel.Contrast),
+        nameof(MainViewModel.Saturation),
+        nameof(MainViewModel.DvEnabled),
+        nameof(MainViewModel.DvIntensity),
+        nameof(MainViewModel.DvSaturation),
+    };
+
     private readonly MainViewModel _viewModel;
+    private readonly DispatcherTimer _autoApplyTimer;
 
     public OverlayWindow(MainViewModel viewModel)
     {
@@ -25,6 +43,49 @@ public partial class OverlayWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         FiltersView.DataContext = viewModel.LiveFilters;
+
+        // Like NVIDIA's overlay, tuning the RTX HDR / Dynamic Vibrance controls
+        // here takes effect without a separate Apply button: edits are written
+        // (backup + guard + read-back) shortly after the user stops changing them.
+        _autoApplyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _autoApplyTimer.Tick += AutoApplyTimer_Tick;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        Closed += (_, _) =>
+        {
+            _autoApplyTimer.Stop();
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        };
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!IsVisible || e.PropertyName is null || !AutoApplyProperties.Contains(e.PropertyName))
+            return;
+
+        // Debounce slider drags and coalesce checkbox/combo edits into one write.
+        _autoApplyTimer.Stop();
+        _autoApplyTimer.Start();
+    }
+
+    private async void AutoApplyTimer_Tick(object? sender, EventArgs e)
+    {
+        _autoApplyTimer.Stop();
+        if (!_viewModel.HasPendingP0Changes)
+            return;
+        if (_viewModel.IsBusy)
+        {
+            _autoApplyTimer.Start();
+            return;
+        }
+
+        try
+        {
+            await _viewModel.ApplyAsync();
+        }
+        catch
+        {
+            // ApplyAsync reports its own failures through StatusText and themed dialogs.
+        }
     }
 
     /// <summary>Hotkey hint shown under the overlay title; set to the combo that actually registered.</summary>
@@ -54,9 +115,6 @@ public partial class OverlayWindow : Window
 
     private async void ResetDynamicVibrance_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ResetDynamicVibranceAsync();
-
-    private async void ApplyP0_Click(object sender, RoutedEventArgs e)
-        => await _viewModel.ApplyAsync();
 
     private void Overlay_PreviewKeyDown(object sender, KeyEventArgs e)
     {

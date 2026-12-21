@@ -221,21 +221,6 @@
                         </StackPanel>
                     </Border>
 
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Pending RTX HDR / Dynamic Vibrance changes are written by Apply (backup + read-back)."
-                                   Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Button Grid.Column="1" Content="Apply" Style="{StaticResource PrimaryButton}"
-                                Click="ApplyP0_Click" IsEnabled="{Binding IsNotBusy}"
-                                Padding="12,4" Margin="0"
-                                AutomationProperties.Name="Apply RTX HDR and Dynamic Vibrance changes"
-                                ToolTip="Write the changed P0 rows (RTX HDR / Dynamic Vibrance) to this profile. Backs up first, verifies read-back."/>
-                    </Grid>
-
                     <views:LiveFiltersView x:Name="FiltersView"/>
                 </StackPanel>
             </ScrollViewer>
