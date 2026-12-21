@@ -15,7 +15,6 @@ public static class NvApiGraphics
     private const uint IdInitialize = 0x0150E828;
     private const uint IdSysSetTrueHdrParams = 1912344562;   // 0x71FC0FF2 (V2 struct 0x3001C)
     private const uint IdSetDeepDvcIntensity = 108572433;    // 0x0678AF11
-    private const uint IdDispQueryTrueHdrSupportV2 = 3111209731; // 0xB9714B03
     private const uint IdGetAssociatedNvidiaDisplayHandle = 901943604; // 0x35C29134
     private const uint IdDispGetDisplayIdFromDisplayHandle = 1165352340; // 0x4575DD94
 
@@ -26,7 +25,6 @@ public static class NvApiGraphics
     private static InitializeDelegate? _initialize;
     private static SetTrueHdrParamsDelegate? _setTrueHdr;
     private static SetDeepDvcIntensityDelegate? _setDeepDvc;
-    private static QueryTrueHdrSupportDelegate? _queryTrueHdrSupport;
     private static GetAssociatedDisplayHandleDelegate? _getAssociatedDisplayHandle;
     private static DispGetDisplayIdDelegate? _getDisplayIdFromHandle;
 
@@ -43,9 +41,11 @@ public static class NvApiGraphics
     /// <summary>
     /// Pushes the overlay-path RTX HDR tone settings to a running game process
     /// using the V2 NVAPI struct (version 0x3001C) with the NVIDIA display id of
-    /// the monitor showing the game window. Middle grey is clamped to 10..100,
-    /// peak to the display's reported range (e.g. 400..1100), contrast and
-    /// saturation to -100..100.
+    /// the monitor showing the game window. Peak brightness is sent as requested
+    /// (400..2000) rather than being clamped to the display's reported max, so
+    /// the optional RtxHdrUnlock kernel ceiling can be exercised above 1000/1100;
+    /// the stock kernel still clamps highlights itself. Middle grey is clamped
+    /// to 10..100, contrast and saturation to -100..100.
     /// </summary>
     public static int ApplyTrueHdr(
         uint processId,
@@ -60,28 +60,11 @@ public static class NvApiGraphics
         if (processId == 0 || !TryResolveDisplayId(processId, out uint displayId))
             return -5; // NVAPI_INVALID_ARGUMENT
 
-        int minPeak = 400;
-        int maxPeak = 2000;
-        if (_queryTrueHdrSupport is not null)
-        {
-            var support = new TrueHdrSupportParams { Version = 0x00040010 };
-            if (_queryTrueHdrSupport(displayId, ref support) == 0)
-            {
-                int low = (int)(support.Range & 0xFFFF);
-                int high = (int)((support.Range >> 16) & 0xFFFF);
-                if (low > 0 && high > 0 && low <= high)
-                {
-                    minPeak = low;
-                    maxPeak = high;
-                }
-            }
-        }
-
         var parameters = new TrueHdrParams
         {
             Version = 0x0003001C,
             Enabled = (byte)(enabled ? 1 : 0),
-            PeakBrightness = (uint)Math.Clamp(peakBrightness, minPeak, maxPeak),
+            PeakBrightness = (uint)Math.Clamp(peakBrightness, 400, 2000),
             MiddleGrey = (byte)Math.Clamp(middleGrey, 10, 100),
             ContrastPlus100 = (byte)(Math.Clamp(contrast, -100, 100) + 100),
             SaturationPlus100 = (byte)(Math.Clamp(saturation, -100, 100) + 100),
@@ -191,7 +174,6 @@ public static class NvApiGraphics
                 _initialize = Resolve<InitializeDelegate>(IdInitialize);
                 _setTrueHdr = Resolve<SetTrueHdrParamsDelegate>(IdSysSetTrueHdrParams);
                 _setDeepDvc = Resolve<SetDeepDvcIntensityDelegate>(IdSetDeepDvcIntensity);
-                _queryTrueHdrSupport = Resolve<QueryTrueHdrSupportDelegate>(IdDispQueryTrueHdrSupportV2);
                 _getAssociatedDisplayHandle = Resolve<GetAssociatedDisplayHandleDelegate>(IdGetAssociatedNvidiaDisplayHandle);
                 _getDisplayIdFromHandle = Resolve<DispGetDisplayIdDelegate>(IdDispGetDisplayIdFromDisplayHandle);
                 if (_initialize is null || _setTrueHdr is null || _setDeepDvc is null)
@@ -236,15 +218,6 @@ public static class NvApiGraphics
         public uint ProcessId;
         public uint Pad4;
         public int DisplayId;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct TrueHdrSupportParams
-    {
-        public uint Version;
-        public uint Flags;
-        public uint Range;
-        public uint Reserved;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -294,9 +267,6 @@ public static class NvApiGraphics
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SetDeepDvcIntensityDelegate(ref DeepDvcParams parameters);
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int QueryTrueHdrSupportDelegate(uint displayId, ref TrueHdrSupportParams parameters);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
     private delegate int GetAssociatedDisplayHandleDelegate([MarshalAs(UnmanagedType.LPStr)] string displayName, out IntPtr handle);

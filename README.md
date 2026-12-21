@@ -186,8 +186,10 @@ Global options: `--dry-run`, `--no-backup`, `--elevate`, `--json`.
   saturation rows. `nvoc-gui` applies them live to the running game via the
   same private NVAPI calls NvBackend uses for the official overlay sliders
   (`NvAPI_SYS_SetTrueHDRParams` V2 struct `0x3001C`: display id, process
-  id, enabled, peak clamped to the display's reported 400–1100 range, middle
-  grey 10–100, contrast+100, saturation+100; RTX Dynamic Vibrance via
+  id, enabled, peak sent as requested 400–2000 (the app no longer clamps live
+  peak to the display's reported max so >1100 targets reach the kernel when the
+  unlock proxy is active), middle grey 10–100, contrast+100, saturation+100;
+  RTX Dynamic Vibrance via
   `NvAPI_Set_DeepDVC_Intensity`, `0x0678AF11`), using
   `nvapi64.dll!nvapi_QueryInterface`. The display id is resolved like
   NvBackend: process window → monitor device name → NVIDIA display handle

@@ -235,10 +235,11 @@ version) alongside the progress entry; it is not a history log.
   `NvAPI_DISP_GetDisplayIdFromDisplayHandle` `0x4575DD94`; legacy V1 struct
   `0x10014` returns OK but does not activate) and `NvAPI_Set_DeepDVC_Intensity`
   (`0x0678AF11`), no NVIDIA App process needed (derived from NvBackend64.dll
-  reverse pseudocode). Peak is clamped to the display's reported range
-  (400–1100 here), middle grey 10–100 (driver rejects 200 with
-  NVAPI_INVALID_ARGUMENT), contrast/saturation -100..100 → bytes +100. In-game
-  HDR must be off (Windows HDR on) for RTX HDR / Dynamic Vibrance to act.
+  reverse pseudocode). Peak is sent 400–2000 as requested (not clamped to the
+  display's reported 1100, so the optional unlock proxy can act above 1000/1100),
+  middle grey 10–100 (driver rejects 200 with NVAPI_INVALID_ARGUMENT),
+  contrast/saturation -100..100 → bytes +100. In-game HDR must be off (Windows
+  HDR on) for RTX HDR / Dynamic Vibrance to act.
   Driver-mode RTX HDR still applies at next launch. Live visual confirmation:
   middle grey changes brightness in Cyberpunk 2077 and Dynamic Vibrance works.
 - Optional 2000-nit ceiling unlock: stock truehdr_drtm kernels clamp at ~1000
