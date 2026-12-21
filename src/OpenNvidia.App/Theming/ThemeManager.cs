@@ -21,6 +21,25 @@ public static class ThemeManager
 
     private static bool _autoSelectGame;
 
+    private static int _trayBehavior = 1;
+
+    /// <summary>
+    /// Remembered title-bar tray behavior: 1 = minimize to tray only,
+    /// 2 = close to tray, 3 = normal (minimize to taskbar, close exits).
+    /// Persisted in gui-settings.json with the theme.
+    /// </summary>
+    public static int TrayBehavior => _trayBehavior;
+
+    /// <summary>Persists the tray-behavior mode (clamped to 1..3).</summary>
+    public static void SetTrayBehavior(int value)
+    {
+        value = value is >= 1 and <= 3 ? value : 1;
+        if (_trayBehavior == value)
+            return;
+        _trayBehavior = value;
+        Save();
+    }
+
     /// <summary>Remembered Games-tab Auto toggle (persisted in gui-settings.json with the theme).</summary>
     public static bool AutoSelectGame => _autoSelectGame;
 
@@ -86,7 +105,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, PreviewSelectedFilter = _previewSelectedFilter, LiveFiltersEnabledByGame = _liveFiltersByGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, PreviewSelectedFilter = _previewSelectedFilter, TrayBehavior = _trayBehavior, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -199,6 +218,7 @@ public static class ThemeManager
             {
                 _autoSelectGame = false;
                 _previewSelectedFilter = false;
+                _trayBehavior = 1;
                 _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                 return Dark;
             }
@@ -206,6 +226,7 @@ public static class ThemeManager
             var settings = JsonSerializer.Deserialize<GuiSettings>(File.ReadAllText(SettingsPath));
             _autoSelectGame = settings?.AutoSelectGame ?? false;
             _previewSelectedFilter = settings?.PreviewSelectedFilter ?? false;
+            _trayBehavior = settings?.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
             _liveFiltersByGame = settings?.LiveFiltersEnabledByGame is { } saved
                 ? new Dictionary<string, bool>(saved, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -215,6 +236,7 @@ public static class ThemeManager
         {
             _autoSelectGame = false;
             _previewSelectedFilter = false;
+            _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
         }
@@ -222,6 +244,7 @@ public static class ThemeManager
         {
             _autoSelectGame = false;
             _previewSelectedFilter = false;
+            _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
         }
@@ -234,6 +257,8 @@ public static class ThemeManager
         public bool AutoSelectGame { get; set; }
 
         public bool PreviewSelectedFilter { get; set; }
+
+        public int TrayBehavior { get; set; } = 1;
 
         public Dictionary<string, bool> LiveFiltersEnabledByGame { get; set; } = new();
     }

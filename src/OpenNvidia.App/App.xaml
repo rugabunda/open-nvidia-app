@@ -433,8 +433,11 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Root" Property="Background" Value="#99FFFFFF"/>
                             </Trigger>
-                            <Trigger Property="Tag" Value="Armed">
+                            <Trigger Property="Tag" Value="Mode2">
                                 <Setter TargetName="Root" Property="Background" Value="#6676B900"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Mode3">
+                                <Setter TargetName="Root" Property="Background" Value="#55FFFFFF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

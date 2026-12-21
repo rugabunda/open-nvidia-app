@@ -20,7 +20,7 @@ public partial class MainWindow : Window
     private string _overlayHotkeyFailure = "";
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private System.Windows.Forms.ContextMenuStrip? _trayMenu;
-    private bool _trayCycleArmed;
+    private int _trayBehavior = ThemeManager.TrayBehavior;
     private bool _exitRequested;
     private WindowState _restoreWindowState = WindowState.Normal;
     private bool _closeDisconnectStarted;
@@ -116,30 +116,36 @@ public partial class MainWindow : Window
 
     private void UpdateTrayCycleButton()
     {
-        if (_trayCycleArmed)
+        switch (_trayBehavior)
         {
-            TrayCycleButton.Tag = "Armed";
-            TrayCycleButton.ToolTip = "Tapped once (minimized to tray). Next tap: CLOSE this window to the tray instead — the app keeps running in the tray. Right-click the tray icon and choose Exit to quit.";
+            case 1:
+                TrayCycleButton.Tag = "Mode1";
+                TrayCycleButton.ToolTip =
+                    "Tray behavior 1/3 — minimize to tray only: the minimize button hides to the tray; Close exits. Click for 2/3 (close to tray).";
+                break;
+            case 2:
+                TrayCycleButton.Tag = "Mode2";
+                TrayCycleButton.ToolTip =
+                    "Tray behavior 2/3 — close to tray: the close button (and Alt+F4) hides to the tray; minimize stays on the taskbar. Click for 3/3 (normal).";
+                break;
+            default:
+                TrayCycleButton.Tag = "Mode3";
+                TrayCycleButton.ToolTip =
+                    "Tray behavior 3/3 — normal: minimize goes to the taskbar and Close exits. Click for 1/3 (minimize to tray only).";
+                break;
         }
-        else
-        {
-            TrayCycleButton.Tag = null;
-            TrayCycleButton.ToolTip = "Tap once: minimize to tray. Tap a second time (after restoring or via the tray icon): close to tray. The app keeps running in the tray; right-click the tray icon for Open / Exit.";
-        }
+
+        if (MinimizeButton is not null)
+            MinimizeButton.ToolTip = _trayBehavior == 1 ? "Minimize to tray" : "Minimize to taskbar";
+        if (CloseButton is not null)
+            CloseButton.ToolTip = _trayBehavior == 2 ? "Close to tray (Exit from the tray icon menu to quit)" : "Close";
     }
 
     private void TrayCycle_Click(object sender, RoutedEventArgs e)
     {
-        if (!_trayCycleArmed)
-        {
-            _trayCycleArmed = true;
-            UpdateTrayCycleButton();
-            MinimizeToTray();
-        }
-        else
-        {
-            CloseToTray();
-        }
+        _trayBehavior = _trayBehavior is >= 1 and <= 2 ? _trayBehavior + 1 : 1;
+        ThemeManager.SetTrayBehavior(_trayBehavior);
+        UpdateTrayCycleButton();
     }
 
     private void MinimizeToTray()
@@ -148,13 +154,6 @@ public partial class MainWindow : Window
         if (_overlayWindow.IsVisible)
             HideOverlay();
         Hide();
-    }
-
-    private void CloseToTray()
-    {
-        _trayCycleArmed = false;
-        UpdateTrayCycleButton();
-        Close();
     }
 
     private void RestoreFromTray()
@@ -278,12 +277,11 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (!_exitRequested)
+        if (!_exitRequested && _trayBehavior == 2)
         {
-            // Minimize and close both go to the tray; only the tray icon's Exit quits.
+            // Mode 2 (close to tray): the close button / Alt+F4 hides to the tray;
+            // only Exit from the tray icon menu really quits.
             e.Cancel = true;
-            _trayCycleArmed = false;
-            UpdateTrayCycleButton();
             MinimizeToTray();
             return;
         }
@@ -418,11 +416,21 @@ public partial class MainWindow : Window
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e)
-        => MinimizeToTray();
+    {
+        if (_trayBehavior == 1)
+            MinimizeToTray();
+        else
+            WindowState = WindowState.Minimized;
+    }
 
     private void Maximize_Click(object sender, RoutedEventArgs e)
         => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void Close_Click(object sender, RoutedEventArgs e)
-        => CloseToTray();
+    {
+        if (_trayBehavior == 2)
+            MinimizeToTray();
+        else
+            Close();
+    }
 }
