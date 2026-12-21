@@ -1,6 +1,8 @@
-![Open NVIDIA App splash screen](screenshots/splash-transparent.gif)
+<p align="center">
+  <img src="screenshots/splash-transparent.gif" width="544" alt="Open NVIDIA App splash screen">
+</p>
 
-# Open NVIDIA App (`nvoc` / `nvoc-gui`)
+<h1 align="center">Open NVIDIA App (<code>nvoc</code> / <code>nvoc-gui</code>)</h1>
 
 An open-source, offline, zero-telemetry controller for NVIDIA's built-in
 filters. **P0: RTX HDR and RTX Dynamic Vibrance** through the public NVAPI
