@@ -22,7 +22,13 @@ namespace OpenNvidia.App.ViewModels;
 public sealed class LiveFiltersViewModel : ObservableObject
 {
     private const string DefaultStatus =
-        "Not connected. Start a game with its NVIDIA NvCamera/overlay IPC active, then connect.";
+        "Not connected. Enable while a game is running to read and edit its live filter stack.";
+
+    private const string WaitingForGameStatus =
+        "Waiting for game — armed. Live filters will connect when the game starts.";
+
+    private const string WaitingForPeerStatus =
+        "Game is running — waiting for its NvCamera peer to become ready, retrying automatically...";
 
     private readonly SemaphoreSlim _opsGate = new(1, 1);
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
@@ -30,6 +36,12 @@ public sealed class LiveFiltersViewModel : ObservableObject
     private NvCameraSession? _session;
     private bool _isConnected;
     private bool _isBusy;
+    private bool _isArmed;
+    private string? _runningGameKey;
+    private string? _connectedGameKey;
+    private DateTime _nextAttemptUtc = DateTime.MinValue;
+    private int _waitFailures;
+    private bool _lastFailureWasPeerWait;
     private string _statusText = DefaultStatus;
     private LiveFilterChoice? _selectedAddFilter;
     private int _stackGeneration;
@@ -124,13 +136,21 @@ public sealed class LiveFiltersViewModel : ObservableObject
     /// <summary>True while a session or an in-flight connect exists (used when the window closes).</summary>
     public bool HasActiveSession => _session is not null || IsConnected || IsBusy;
 
-    public bool CanConnect => !IsBusy && !IsConnected;
-    public bool CanDisconnect => !IsBusy && IsConnected;
+    /// <summary>
+    /// Armed means Enable was chosen: keep waiting for the game and connect
+    /// automatically whenever a running game is detected, until Disable.
+    /// </summary>
+    public bool IsArmed => _isArmed;
 
-    /// <summary>Single toggle label: Enable while disconnected, Disable while connected.</summary>
-    public string LiveToggleText => IsConnected ? "Disable" : "Enable";
+    public bool IsEnabled => IsArmed || IsConnected;
 
-    /// <summary>The toggle is usable whenever the VM is not busy (connect when off, disconnect when on).</summary>
+    public bool CanConnect => !IsBusy && !IsConnected && !IsArmed;
+    public bool CanDisconnect => !IsBusy && (IsConnected || IsArmed);
+
+    /// <summary>Single toggle label: Enable while disarmed, Disable while armed or connected.</summary>
+    public string LiveToggleText => IsConnected || IsArmed ? "Disable" : "Enable";
+
+    /// <summary>The toggle is usable whenever the VM is not busy (armed/enable or disarm/disable).</summary>
     public bool CanToggleLiveFilters => !IsBusy;
     public bool CanChooseFilter => IsConnected && !IsBusy && AvailableFilters.Count > 0;
     public bool CanAddFilter => CanChooseFilter && SelectedAddFilter is not null;
@@ -139,7 +159,9 @@ public sealed class LiveFiltersViewModel : ObservableObject
     public Visibility EmptyStackVisibility => Stack.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public string EmptyStackText => !IsConnected
-        ? "Connect while the game is running to read and edit its live filter stack."
+        ? IsArmed
+            ? WaitingForGameStatus
+            : "Enable while a game is running to read and edit its live filter stack."
         : Stack.Count == 0
             ? "No filters are stacked in the game. Pick a filter above and add it."
             : string.Empty;
@@ -214,6 +236,10 @@ public sealed class LiveFiltersViewModel : ObservableObject
                     _previewStackIndex = null;
 
                     IsConnected = true;
+                    _connectedGameKey = _runningGameKey;
+                    _waitFailures = 0;
+                    _nextAttemptUtc = DateTime.MinValue;
+                    _lastFailureWasPeerWait = false;
                     ReplaceStack(items, generation);
 
                     var version = _session.IpcVersion;
@@ -239,7 +265,17 @@ public sealed class LiveFiltersViewModel : ObservableObject
                 }
 
                 ClearState();
-                StatusText = DescribeConnectFailure(ex, joined);
+                if (ex is TimeoutException && joined && IsArmed && _runningGameKey is not null)
+                {
+                    // The game is loading; its NvCamera peer is not ready yet. Keep armed.
+                    _lastFailureWasPeerWait = true;
+                    StatusText = WaitingForPeerStatus;
+                }
+                else
+                {
+                    _lastFailureWasPeerWait = false;
+                    StatusText = DescribeConnectFailure(ex, joined);
+                }
             }
             finally
             {
@@ -255,14 +291,28 @@ public sealed class LiveFiltersViewModel : ObservableObject
     /// <summary>
     /// Best-effort DisableSessionAsync, then disposes the session and clears
     /// state so a later <see cref="ConnectAsync"/> starts fresh. Never throws.
+    /// Also disarms (used by window close).
     /// </summary>
-    public async Task DisconnectAsync()
+    public Task DisconnectAsync()
+    {
+        SetArmed(false);
+        _connectedGameKey = null;
+        _waitFailures = 0;
+        _nextAttemptUtc = DateTime.MinValue;
+        return DisconnectCoreAsync(keepArmed: false, statusWhenOk: "Disconnected.");
+    }
+
+    private async Task DisconnectCoreAsync(bool keepArmed, string statusWhenOk)
     {
         await _opsGate.WaitAsync();
         try
         {
             if (_session is null && !IsConnected)
+            {
+                if (!keepArmed)
+                    StatusText = statusWhenOk;
                 return;
+            }
 
             IsBusy = true;
             StatusText = "Disconnecting...";
@@ -303,15 +353,122 @@ public sealed class LiveFiltersViewModel : ObservableObject
             }
 
             ClearState();
-            StatusText = disableError is null
-                ? "Disconnected."
-                : $"Disconnected (the game did not acknowledge the disable request: {disableError}).";
+            if (disableError is null)
+                StatusText = keepArmed && IsArmed ? WaitingForGameStatus : statusWhenOk;
+            else
+                StatusText = keepArmed && IsArmed
+                    ? $"Waiting for game (disconnect warning: {disableError})."
+                    : $"Disconnected (the game did not acknowledge the disable request: {disableError}).";
         }
         finally
         {
             IsBusy = false;
             _opsGate.Release();
         }
+    }
+
+    /// <summary>
+    /// Arms Live filters without connecting: they connect automatically as soon
+    /// as a running game is detected, and stay armed across game exits/restarts.
+    /// </summary>
+    public void Arm()
+    {
+        if (_isArmed)
+            return;
+        SetArmed(true);
+        _waitFailures = 0;
+        _nextAttemptUtc = DateTime.MinValue;
+        _lastFailureWasPeerWait = false;
+        if (!IsConnected && !IsBusy)
+            StatusText = WaitingForGameStatus;
+    }
+
+    /// <summary>
+    /// Called from the game-detection poll with the running game's instance key
+    /// (<c>path#pid</c>) or null when no game is running. Drives automatic
+    /// connects/retries and releases the session while leaving Live filters
+    /// armed across game exits.
+    /// </summary>
+    public void NotifyRunningGame(string? gameInstanceKey)
+    {
+        gameInstanceKey = string.IsNullOrWhiteSpace(gameInstanceKey) ? null : gameInstanceKey;
+
+        if (gameInstanceKey is null)
+        {
+            _runningGameKey = null;
+            _waitFailures = 0;
+            _nextAttemptUtc = DateTime.MinValue;
+            if (!IsBusy && (_session is not null || IsConnected))
+                _ = DisconnectCoreAsync(keepArmed: true, statusWhenOk: WaitingForGameStatus);
+            else if (IsArmed && !IsBusy && !IsConnected)
+                StatusText = WaitingForGameStatus;
+            return;
+        }
+
+        if (!string.Equals(_runningGameKey, gameInstanceKey, StringComparison.Ordinal))
+        {
+            _runningGameKey = gameInstanceKey;
+            _waitFailures = 0;
+            _nextAttemptUtc = DateTime.MinValue;
+        }
+
+        if (!IsArmed || IsBusy)
+            return;
+
+        if (IsConnected)
+        {
+            if (_connectedGameKey is null)
+            {
+                _connectedGameKey = gameInstanceKey;
+                return;
+            }
+
+            if (!string.Equals(_connectedGameKey, gameInstanceKey, StringComparison.Ordinal))
+                _ = ReconnectForNewGameAsync();
+            return;
+        }
+
+        if (DateTime.UtcNow < _nextAttemptUtc)
+            return;
+        _ = ConnectArmedAsync();
+    }
+
+    private async Task ConnectArmedAsync()
+    {
+        if (!IsArmed || IsConnected || IsBusy || _runningGameKey is null)
+            return;
+
+        await ConnectAsync();
+        if (IsConnected)
+        {
+            _connectedGameKey = _runningGameKey;
+            _waitFailures = 0;
+            _nextAttemptUtc = DateTime.MinValue;
+            return;
+        }
+
+        if (!IsArmed)
+            return;
+
+        if (_lastFailureWasPeerWait)
+            _waitFailures++;
+        else
+            _waitFailures = Math.Max(_waitFailures, 2);
+        int seconds = Math.Min(15, 2 + _waitFailures * 2);
+        _nextAttemptUtc = DateTime.UtcNow.AddSeconds(seconds);
+    }
+
+    private async Task ReconnectForNewGameAsync()
+    {
+        if (IsBusy)
+            return;
+        await DisconnectCoreAsync(keepArmed: true, statusWhenOk: "Game changed — reconnecting...");
+        if (!IsArmed)
+            return;
+        _connectedGameKey = null;
+        _waitFailures = 0;
+        _nextAttemptUtc = DateTime.MinValue;
+        await ConnectArmedAsync();
     }
 
     /// <summary>
@@ -685,9 +842,21 @@ public sealed class LiveFiltersViewModel : ObservableObject
         OnPropertyChanged(nameof(EmptyStackText));
     }
 
+    private void SetArmed(bool value)
+    {
+        if (!Set(ref _isArmed, value))
+            return;
+        RaiseCommandStates();
+        OnPropertyChanged(nameof(IsArmed));
+        OnPropertyChanged(nameof(IsEnabled));
+        OnPropertyChanged(nameof(EmptyStackVisibility));
+        OnPropertyChanged(nameof(EmptyStackText));
+    }
+
     private void ClearState()
     {
         _session = null;
+        _connectedGameKey = null;
         _stackGeneration++;
         _previewStackIndex = null;
         Stack.Clear();
@@ -713,33 +882,65 @@ public sealed class LiveFiltersViewModel : ObservableObject
         OnPropertyChanged(nameof(CanDisconnect));
         OnPropertyChanged(nameof(CanToggleLiveFilters));
         OnPropertyChanged(nameof(LiveToggleText));
+        OnPropertyChanged(nameof(IsEnabled));
         OnPropertyChanged(nameof(CanChooseFilter));
         OnPropertyChanged(nameof(CanAddFilter));
         OnPropertyChanged(nameof(CanEditStack));
     }
 
     /// <summary>
-    /// Raised after a manual Enable/Disable toggle with the resulting connected
-    /// state. Window-close disconnects do not raise it, so the remembered
-    /// per-game state survives app restarts while a game keeps running.
+    /// Raised after a manual Enable/Disable toggle with the resulting enabled
+    /// (armed or connected) state. Window-close and game-exit disconnects do not
+    /// raise it, so the remembered per-game state survives while armed.
     /// </summary>
     public event Action<bool>? ConnectionToggled;
 
-    /// <summary>Enable (connect) when disconnected, Disable (disconnect) when connected.</summary>
+    /// <summary>
+    /// Enable arms Live filters (connecting now if a game is detected, else
+    /// waiting for one); Disable disarms and releases any session.
+    /// </summary>
     public async Task ToggleConnectionAsync()
     {
-        if (IsConnected)
-            await DisconnectAsync();
+        bool enabled;
+        if (IsArmed || IsConnected)
+        {
+            await DisarmAsync();
+            enabled = false;
+        }
         else
-            await ConnectAsync();
+        {
+            Arm();
+            enabled = true;
+            if (_runningGameKey is not null)
+                await ConnectArmedAsync();
+        }
 
         try
         {
-            ConnectionToggled?.Invoke(IsConnected);
+            ConnectionToggled?.Invoke(enabled);
         }
         catch
         {
             // Subscriber faults must not surface as toggle failures.
+        }
+    }
+
+    private async Task DisarmAsync()
+    {
+        SetArmed(false);
+        _waitFailures = 0;
+        _nextAttemptUtc = DateTime.MinValue;
+        _connectedGameKey = null;
+        _lastFailureWasPeerWait = false;
+        if (IsBusy)
+            return;
+
+        if (_session is not null || IsConnected)
+            await DisconnectCoreAsync(keepArmed: false, statusWhenOk: "Disconnected.");
+        else
+        {
+            ClearState();
+            StatusText = DefaultStatus;
         }
     }
 

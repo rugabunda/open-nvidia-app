@@ -5,9 +5,15 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased - 2026-12-23
 
-### Live filters: clearer connect failures
+### Live filters: armed state and clearer connect failures
 
-- Live filters connect errors now distinguish a MessageBus join timeout (the
+- **Enable** now arms Live filters instead of failing when the game is not
+  running: status reads "Waiting for game — armed", the button reads **Disable**,
+  and the game-detection poll connects automatically once a game is detected.
+- While a running game's NvCamera peer is still starting, retries back off and
+  keep the armed/waiting state; game exit releases the MessageBus session but
+  stays armed, and a restarted game reconnects automatically. **Disable** cancels.
+- Live filters connect errors distinguish a MessageBus join timeout (the
   official NVIDIA overlay may hold `Ansel:NvCameraControl` — close it and try
   again) from a post-join timeout (joined the bus, but the game's `NvCamera`
   peer did not answer — make sure the game is fully loaded and running).

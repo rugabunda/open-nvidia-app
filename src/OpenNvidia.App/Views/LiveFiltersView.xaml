@@ -26,7 +26,7 @@
                             Padding="10,4" MinWidth="72" Margin="0"
                             IsEnabled="{Binding CanToggleLiveFilters}"
                             AutomationProperties.Name="Toggle live filters"
-                            ToolTip="Enable: join the running game's NvCamera IPC as Ansel:NvCameraControl and open the Mods-only session (close the official NVIDIA overlay first if it holds that address). Disable: leave the session and release the MessageBus address (the game keeps its current filters)."/>
+                            ToolTip="Enable: stay armed and connect automatically whenever the game is running and its NvCamera peer answers (close the official NVIDIA overlay first if it holds Ansel:NvCameraControl). Disable: cancel armed state and release any MessageBus session (the game keeps its current filters)."/>
                 </StackPanel>
             </Grid>
 

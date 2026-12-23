@@ -465,7 +465,10 @@ public sealed class MainViewModel : ObservableObject
     public void AutoSelectRunningGame()
     {
         if (Games.Count == 0)
+        {
+            LiveFilters.NotifyRunningGame(null);
             return;
+        }
 
         uint foregroundPid = 0;
         IntPtr foreground = GetForegroundWindow();
@@ -506,6 +509,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         GameListItem? bestGame = null;
+        int bestPid = 0;
         bool bestForeground = false;
         DateTime bestStarted = DateTime.MinValue;
         foreach (GameListItem game in GamesView.Cast<GameListItem>())
@@ -528,6 +532,7 @@ public sealed class MainViewModel : ObservableObject
                     || (isForeground == bestForeground && started > bestStarted))
                 {
                     bestGame = game;
+                    bestPid = pid;
                     bestForeground = isForeground;
                     bestStarted = started;
                 }
@@ -542,6 +547,11 @@ public sealed class MainViewModel : ObservableObject
             AutoConnectLiveFilters(bestGame);
             ApplyRealtimeGraphics();
         }
+
+        string? runningInstance = bestGame is null
+            ? null
+            : $"{bestGame.Path ?? bestGame.ExeName}#{bestPid}";
+        LiveFilters.NotifyRunningGame(runningInstance);
     }
 
     /// <summary>
@@ -723,12 +733,12 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Auto-connects the Live filters once per detected game when either Auto
-    /// following is on or this game was last left enabled
-    /// (<see cref="ThemeManager.LiveFiltersEnabledFor"/>). The attempt key is
-    /// remembered so a manual Disable (or a failed connect, e.g. the official
-    /// overlay holding the address) is not retried on every poll for the same
-    /// game; a newly detected game (or toggling Auto off/on) re-arms it.
+    /// Arms the Live filters once per detected game when either Auto following
+    /// is on or this game was last left enabled
+    /// (<see cref="ThemeManager.LiveFiltersEnabledFor"/>); the armed state then
+    /// connects/retries automatically via <see cref="LiveFiltersViewModel.NotifyRunningGame"/>.
+    /// The attempt key is remembered so a manual Disable is not fought by polling
+    /// for the same game; a newly detected game (or toggling Auto off/on) re-arms it.
     /// </summary>
     private void AutoConnectLiveFilters(GameListItem game)
     {
@@ -737,25 +747,11 @@ public sealed class MainViewModel : ObservableObject
             return;
         if (string.Equals(_autoConnectKey, key, StringComparison.OrdinalIgnoreCase))
             return;
-        if (LiveFilters.IsConnected || LiveFilters.IsBusy)
-            return;
 
         _autoConnectKey = key;
-        _ = AutoConnectLiveFiltersAsync(key);
-    }
-
-    private async Task AutoConnectLiveFiltersAsync(string key)
-    {
-        try
-        {
-            await LiveFilters.ConnectAsync();
-            if (LiveFilters.IsConnected)
-                ThemeManager.SetLiveFiltersEnabled(key, true);
-        }
-        catch (Exception ex)
-        {
-            LiveFilters.ReportFailure("Connect", ex);
-        }
+        LiveFilters.Arm();
+        if (_autoSelectGame)
+            ThemeManager.SetLiveFiltersEnabled(key, true);
     }
 
     /// <summary>
