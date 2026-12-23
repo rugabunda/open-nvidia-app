@@ -480,6 +480,20 @@ public sealed class MainViewModel : ObservableObject
         {
             try
             {
+                // Process.GetProcesses also returns exited "zombie" entries whose
+                // handles are still held (e.g. a launcher); ignore them.
+                bool exited;
+                try
+                {
+                    exited = process.HasExited;
+                }
+                catch
+                {
+                    exited = false;
+                }
+                if (exited)
+                    continue;
+
                 DateTime started;
                 try
                 {

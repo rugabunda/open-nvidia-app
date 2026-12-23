@@ -160,7 +160,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
 
     public string EmptyStackText => !IsConnected
         ? IsArmed
-            ? WaitingForGameStatus
+            ? string.Empty
             : "Enable while a game is running to read and edit its live filter stack."
         : Stack.Count == 0
             ? "No filters are stacked in the game. Pick a filter above and add it."

@@ -13,6 +13,9 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 - While a running game's NvCamera peer is still starting, retries back off and
   keep the armed/waiting state; game exit releases the MessageBus session but
   stays armed, and a restarted game reconnects automatically. **Disable** cancels.
+- Game detection now skips exited/zombie process entries (their handles can
+  linger under the game's name), so stale `Cyberpunk2077.exe` entries no longer
+  count as a running game.
 - Live filters connect errors distinguish a MessageBus join timeout (the
   official NVIDIA overlay may hold `Ansel:NvCameraControl` — close it and try
   again) from a post-join timeout (joined the bus, but the game's `NvCamera`
