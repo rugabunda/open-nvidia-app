@@ -3,6 +3,19 @@
 Public milestone summary. The detailed session-by-session log stays local-only
 in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
+## Unreleased - 2026-12-23
+
+### Live filters: Claim NvCamera
+
+- The shared Live filters header (main window Classic filters and the in-game
+  overlay) now has a persisted **Claim NvCamera** checkbox with an info button.
+- When checked, connecting while the official NVIDIA Overlay holds
+  `Ansel:NvCameraControl` temporarily closes the `NVIDIA Overlay` host processes,
+  retries the MessageBus join inside the 2-3 s respawn window, and holds the
+  channel until Disconnect or app exit.
+- When unchecked, the timeout message now says to close the overlay or check
+  **Claim NvCamera**.
+
 ## 0.3.0 - 2026-12-20
 
 ### Live RTX HDR and RTX Dynamic Vibrance

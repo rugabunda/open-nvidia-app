@@ -70,6 +70,20 @@ public static class ThemeManager
 
     private static bool _previewSelectedFilter;
 
+    private static bool _claimNvCamera;
+
+    /// <summary>Remembered Live-filters Claim NvCamera checkmark (persisted with the theme/Auto settings).</summary>
+    public static bool ClaimNvCamera => _claimNvCamera;
+
+    /// <summary>Persists the Live-filters Claim NvCamera checkmark so it is restored on the next start.</summary>
+    public static void SetClaimNvCamera(bool value)
+    {
+        if (_claimNvCamera == value)
+            return;
+        _claimNvCamera = value;
+        Save();
+    }
+
     /// <summary>Remembered Live-filters Preview checkmark (persisted with the theme/Auto settings).</summary>
     public static bool PreviewSelectedFilter => _previewSelectedFilter;
 
@@ -119,7 +133,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, TrayBehavior = _trayBehavior, LiveFiltersEnabledByGame = _liveFiltersByGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, ClaimNvCamera = _claimNvCamera, TrayBehavior = _trayBehavior, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -233,6 +247,7 @@ public static class ThemeManager
                 _autoSelectGame = false;
                 _experimentalFeatures = false;
                 _previewSelectedFilter = false;
+                _claimNvCamera = false;
                 _trayBehavior = 1;
                 _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                 return Dark;
@@ -242,6 +257,7 @@ public static class ThemeManager
             _autoSelectGame = settings?.AutoSelectGame ?? false;
             _experimentalFeatures = settings?.ExperimentalFeatures ?? false;
             _previewSelectedFilter = settings?.PreviewSelectedFilter ?? false;
+            _claimNvCamera = settings?.ClaimNvCamera ?? false;
             _trayBehavior = settings?.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
             _liveFiltersByGame = settings?.LiveFiltersEnabledByGame is { } saved
                 ? new Dictionary<string, bool>(saved, StringComparer.OrdinalIgnoreCase)
@@ -253,6 +269,7 @@ public static class ThemeManager
             _autoSelectGame = false;
             _experimentalFeatures = false;
             _previewSelectedFilter = false;
+            _claimNvCamera = false;
             _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
@@ -262,6 +279,7 @@ public static class ThemeManager
             _autoSelectGame = false;
             _experimentalFeatures = false;
             _previewSelectedFilter = false;
+            _claimNvCamera = false;
             _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
@@ -277,6 +295,8 @@ public static class ThemeManager
         public bool ExperimentalFeatures { get; set; }
 
         public bool PreviewSelectedFilter { get; set; }
+
+        public bool ClaimNvCamera { get; set; }
 
         public int TrayBehavior { get; set; } = 1;
 
