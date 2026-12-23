@@ -15,16 +15,6 @@
                 <TextBlock Text="Live filters" Style="{StaticResource SectionTitle}"
                            Margin="0" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <CheckBox Content="Claim NvCamera"
-                              IsChecked="{Binding ClaimNvCamera, Mode=TwoWay}"
-                              VerticalAlignment="Center" Margin="0,0,3,0" FontSize="12"
-                              AutomationProperties.Name="Claim NvCamera"
-                              ToolTip="Claim NvCamera automatically closes NVIDIA Overlay and claims live filter control. No more prompts while this is on; the overlay returns on disconnect."/>
-                    <Button Content="i" Style="{StaticResource InfoIconButton}"
-                            Margin="0,0,9,0" VerticalAlignment="Center"
-                            Click="ClaimInfo_Click"
-                            AutomationProperties.Name="Claim NvCamera info"
-                            ToolTip="Claim NvCamera automatically closes NVIDIA Overlay and claims live filter control. No more prompts while this is on; the overlay returns on disconnect."/>
                     <CheckBox Content="Preview"
                               IsChecked="{Binding PreviewSelected, Mode=TwoWay}"
                               VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"
@@ -36,7 +26,7 @@
                             Padding="10,4" MinWidth="72" Margin="0"
                             IsEnabled="{Binding CanToggleLiveFilters}"
                             AutomationProperties.Name="Toggle live filters"
-                            ToolTip="Enable: join the running game's NvCamera IPC as Ansel:NvCameraControl and open the Mods-only session. Claim NvCamera closes the official NVIDIA overlay temporarily if it holds that address. Disable: leave the session and release the MessageBus address (the game keeps its current filters)."/>
+                            ToolTip="Enable: join the running game's NvCamera IPC as Ansel:NvCameraControl and open the Mods-only session (close the official NVIDIA overlay first if it holds that address). Disable: leave the session and release the MessageBus address (the game keeps its current filters)."/>
                 </StackPanel>
             </Grid>
 

@@ -34,7 +34,6 @@ public sealed class LiveFiltersViewModel : ObservableObject
     private LiveFilterChoice? _selectedAddFilter;
     private int _stackGeneration;
     private bool _previewSelected = ThemeManager.PreviewSelectedFilter;
-    private bool _claimNvCamera = ThemeManager.ClaimNvCamera;
     private bool _suppressPreview;
     private bool _previewWorkerRunning;
     private bool _previewPending;
@@ -95,28 +94,6 @@ public sealed class LiveFiltersViewModel : ObservableObject
                 QueuePreview();
         }
     }
-
-    /// <summary>
-    /// When checked, connecting automatically stops the official NVIDIA Overlay
-    /// hosts and claims <c>Ansel:NvCameraControl</c> inside the respawn window
-    /// instead of failing with the close-the-overlay hint. Persisted in
-    /// gui-settings.json.
-    /// </summary>
-    public bool ClaimNvCamera
-    {
-        get => _claimNvCamera;
-        set
-        {
-            if (!Set(ref _claimNvCamera, value))
-                return;
-            ThemeManager.SetClaimNvCamera(value);
-        }
-    }
-
-    /// <summary>Tooltip text for the Claim NvCamera checkbox and its info button.</summary>
-    public const string ClaimTooltipText =
-        "Claim NvCamera automatically closes NVIDIA Overlay and claims live filter control. " +
-        "No more prompts while this is on; the overlay returns on disconnect.";
 
     /// <summary>
     /// When checked, picking a filter from the catalogue immediately enables it
@@ -185,24 +162,16 @@ public sealed class LiveFiltersViewModel : ObservableObject
             IsBusy = true;
             StatusText = "Connecting to the in-game NvCamera peer...";
             NvCameraSession? session = null;
-            bool claimAttempted = false;
+            bool joined = false;
 
             try
             {
                 await _sessionGate.WaitAsync();
                 try
                 {
-                    try
-                    {
-                        // The MessageBus join blocks while it waits for the broadcaster; keep the UI thread free.
-                        session = await Task.Run(() => NvCameraSession.Connect());
-                    }
-                    catch (TimeoutException) when (ClaimNvCamera && NvCameraOverlayClaim.HasRunningOverlay())
-                    {
-                        claimAttempted = true;
-                        StatusText = "NVIDIA Overlay is using NvCamera - closing it and claiming live filter control...";
-                        session = await NvCameraOverlayClaim.StopOverlayAndConnectAsync();
-                    }
+                    // The MessageBus join blocks while it waits for the broadcaster; keep the UI thread free.
+                    session = await Task.Run(() => NvCameraSession.Connect());
+                    joined = true;
 
                     await session.EnableModsSessionAsync();
                     IReadOnlyList<(string Id, string Name)> filterList = await session.GetFilterListAsync();
@@ -270,9 +239,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
                 }
 
                 ClearState();
-                StatusText = claimAttempted && ex is TimeoutException
-                    ? "Connect failed: NVIDIA Overlay was closed to claim NvCamera, but the game's NvCamera peer did not answer. Make sure the game is running, then try again."
-                    : DescribeConnectFailure(ex);
+                StatusText = DescribeConnectFailure(ex, joined);
             }
             finally
             {
@@ -950,11 +917,14 @@ public sealed class LiveFiltersViewModel : ObservableObject
                || string.Equals(Path.GetFileNameWithoutExtension(trimmed), "None", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string DescribeConnectFailure(Exception ex) => ex switch
+    private static string DescribeConnectFailure(Exception ex, bool joined) => ex switch
     {
+        TimeoutException when joined =>
+            "Connect failed: joined Ansel:NvCameraControl, but the game's NvCamera peer did not answer. " +
+            "Make sure the game is fully loaded and running, then try again.",
         TimeoutException =>
-            "Connect failed: the game's NvCamera peer did not answer. If the official NVIDIA overlay is running, " +
-            "it holds the Ansel:NvCameraControl address — close the overlay or check Claim NvCamera.",
+            "Connect failed: the Ansel:NvCameraControl address did not accept the join — the official NVIDIA " +
+            "overlay may be holding it. Close the overlay and try again.",
         FileNotFoundException =>
             "Connect failed: NvMessageBus.dll was not found. Install the NVIDIA App/driver components that provide " +
             "the MessageBus library, then try again.",

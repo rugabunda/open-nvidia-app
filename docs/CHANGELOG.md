@@ -5,16 +5,12 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased - 2026-12-23
 
-### Live filters: Claim NvCamera
+### Live filters: clearer connect failures
 
-- The shared Live filters header (main window Classic filters and the in-game
-  overlay) now has a persisted **Claim NvCamera** checkbox with an info button.
-- When checked, connecting while the official NVIDIA Overlay holds
-  `Ansel:NvCameraControl` temporarily closes the `NVIDIA Overlay` host processes,
-  retries the MessageBus join inside the 2-3 s respawn window, and holds the
-  channel until Disconnect or app exit.
-- When unchecked, the timeout message now says to close the overlay or check
-  **Claim NvCamera**.
+- Live filters connect errors now distinguish a MessageBus join timeout (the
+  official NVIDIA overlay may hold `Ansel:NvCameraControl` — close it and try
+  again) from a post-join timeout (joined the bus, but the game's `NvCamera`
+  peer did not answer — make sure the game is fully loaded and running).
 
 ## 0.3.0 - 2026-12-20
 

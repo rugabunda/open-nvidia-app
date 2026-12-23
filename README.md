@@ -52,7 +52,7 @@ profile.
 | Full driver-settings table (`nvoc settings <profile> --all`) | verified live: 200 settings exposed by driver 621.47 |
 | Curated default settings view (NVIDIA App style; legacy toggle) | verified live: 14 default rows, 23 with the legacy group, on driver 621.47 |
 | GUI driver-settings editing (NPI-style, DWORD/boolean/enum) | editing bindings verified live; writes reuse the verified DRS write+backup path |
-| Live classic filters: MessageBus client, AnselIpc codec, `NvCameraSession`, Live filters panel (Claim NvCamera, Preview, Connect/Disconnect, 18-filter catalogue, add/remove/reset stack, real-time sliders and booleans) | verified live on Cyberpunk 2077 (IPC 7.9.0, `Details.fx` at stack 0, Vignette Intensity 50→85→50 read-back, GUI add + slider drag confirmed); Claim NvCamera takeover verified live against the official overlay host |
+| Live classic filters: MessageBus client, AnselIpc codec, `NvCameraSession`, Live filters panel (Connect/Disconnect, 18-filter catalogue, add/remove/reset stack, real-time sliders and booleans) | verified live on Cyberpunk 2077 (IPC 7.9.0, `Details.fx` at stack 0, Vignette Intensity 50→85→50 read-back, GUI add + slider drag confirmed) |
 | Games tab **Auto**: follows the running game (foreground first, else latest started) and selects its profile | verified live (auto-selected Cyberpunk 2077 in under a minute) |
 | Offline classic-filter presets: 18-filter/73-control catalog, IndexedDB `FilterPresets_v1` editor, guarded overlay-closed store I/O, `nvoc filters list/show` (read-only) | Core verified with 8 synthetic-fixture tests; live store read confirmed |
 

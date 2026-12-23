@@ -19,9 +19,6 @@ public partial class LiveFiltersView : UserControl
 
     private LiveFiltersViewModel? ViewModel => DataContext as LiveFiltersViewModel;
 
-    private void ClaimInfo_Click(object sender, RoutedEventArgs e)
-        => ThemedMessageDialog.ShowInformation(LiveFiltersViewModel.ClaimTooltipText, "Claim NvCamera");
-
     private async void ToggleLiveFilters_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel is null)
