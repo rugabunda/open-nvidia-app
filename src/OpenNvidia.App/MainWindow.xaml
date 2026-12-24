@@ -825,11 +825,6 @@
                                 <Expander.Header>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-                                        <CheckBox Content="Experimental"
-                                                  IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
-                                                  Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center"
-                                                  AutomationProperties.Name="Experimental RTX HDR options"
-                                                  ToolTip="Show experimental RTX HDR options, including the 2000-nit ceiling unlock proxy."/>
                                             <Button Content="i" Style="{StaticResource InfoIconButton}"
                                                     Margin="8,0,0,0" VerticalAlignment="Center"
                                                     Click="HdrInfo_Click"
@@ -846,6 +841,11 @@
                                                     </ToolTip>
                                                 </Button.ToolTip>
                                             </Button>
+                                        <CheckBox Content="Experimental"
+                                                  IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
+                                                  Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Experimental RTX HDR options"
+                                                  ToolTip="Show experimental RTX HDR options, including the 2000-nit ceiling unlock proxy."/>
                                     </StackPanel>
                                 </Expander.Header>
                                 <StackPanel Margin="0,6,0,0">
@@ -1119,16 +1119,11 @@
                         <!-- Classic filters gate -->
                         <Border Style="{StaticResource Card}" Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
+                            <Grid>
                             <Expander IsExpanded="{Binding ClassicFiltersExpanded, Mode=TwoWay}"
                                       AutomationProperties.Name="Classic filters section">
                                 <Expander.Header>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="Classic filters" Style="{StaticResource SectionTitle}"
-                                                   VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding ClassicFiltersStateText}"
-                                                   Style="{StaticResource Muted}" VerticalAlignment="Center"
-                                                   Margin="10,0,0,0"/>
-                                    </StackPanel>
+                                    <TextBlock Text="Classic filters" Style="{StaticResource SectionTitle}"/>
                                 </Expander.Header>
                             <StackPanel Margin="0,6,0,0">
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
@@ -1162,6 +1157,12 @@
                                 <views:LiveFiltersView DataContext="{Binding LiveFilters}" Margin="0,12,0,0"/>
                             </StackPanel>
                             </Expander>
+                            <TextBlock Text="{Binding ClassicFiltersStateText}"
+                                       Style="{StaticResource Muted}" FontSize="12"
+                                       HorizontalAlignment="Right" VerticalAlignment="Top"
+                                       Margin="0,2,0,0"
+                                       AutomationProperties.Name="Classic filters state"/>
+                            </Grid>
                         </Border>
 
                         <!-- Driver settings table (DWORD rows editable, NPI-style) -->

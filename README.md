@@ -176,10 +176,10 @@ Shared detail pane for all three tabs:
   (same arrow style as the Options telemetry section), expanded by default;
   each section's expanded/collapsed state is remembered across app restarts in
   `gui-settings.json`.
-  Headers keep the controls compact: RTX HDR has title, Experimental, info,
+  Headers keep the controls compact: RTX HDR has title, info, Experimental,
   Windows HDR and Reset on one line; Dynamic Vibrance has title, Enable,
-  requirements info icon and Reset on one line; Classic filters header
-  combines title and enabled state
+  requirements info icon and Reset on one line; Classic filters header has
+  the title on the left and enabled state right-aligned
   with the description and Live filters panel collapsing below.
 - RTX HDR: mode `Off` / `Driver` / `Overlay`, Allow and Game Filters toggles,
   and the overlay tone sliders (peak, middle grey, contrast, saturation).

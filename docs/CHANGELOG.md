@@ -22,14 +22,15 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 - **RTX HDR**, **RTX Dynamic Vibrance**, and **Classic filters** cards on the
   profile detail pane are now collapsible expanders using the same arrow as
   the Options telemetry section; each section remembers its expanded/collapsed
-  state across restarts in `gui-settings.json`. RTX HDR header combines title, Experimental,
-  info, Windows HDR and Reset on one line (Windows HDR/Reset right-aligned);
+  state across restarts in `gui-settings.json`. RTX HDR header puts title,
+  info icon and Experimental on the left with Windows HDR/Reset right-aligned;
   Dynamic Vibrance header combines title, Enable checkbox, requirements info
   icon and right-aligned Reset, with Intensity/Saturation immediately below.
   The info icon/popup explains that Dynamic Vibrance requires an HDR-capable
   monitor and Windows HDR enabled, and has no effect otherwise. Classic
-  filters header now pairs the title with its enabled/disabled state, with
-  the gate description/buttons and Live filters panel collapsing below.
+  filters header shows the title on the left and its enabled/disabled state
+  right-aligned, with the gate description/buttons and Live filters panel
+  collapsing below.
 - **Drivers** tab gained a **Restart NVIDIA driver** section below **Latest
   driver**; its button carries a UAC shield and runs `nvidia-smi -r` elevated.
 - **Options** gained a collapsed-by-default **Block NVIDIA driver telemetry
