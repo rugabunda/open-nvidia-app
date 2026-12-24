@@ -64,6 +64,7 @@
                                         <TextBlock TextWrapping="Wrap">
                                             <Run FontWeight="SemiBold" Text="RTX HDR requirements"/><LineBreak/><LineBreak/>
                                             <Run Text="• Windows HDR: ON — tick the Windows HDR checkbox or press Win + Alt + B (or enable it in Windows Settings &gt; System &gt; Display &gt; HDR)."/><LineBreak/><LineBreak/>
+                                            <Run Text="• Non-HDR monitor: RTX HDR has no effect — leave it off."/><LineBreak/><LineBreak/>
                                             <Run Text="• In-game HDR: OFF — RTX HDR converts SDR to HDR. If the game's own HDR is on, RTX HDR and RTX Dynamic Vibrance are bypassed."/><LineBreak/><LineBreak/>
                                             <Run Text="• Restart the game after changing HDR mode or deploying the 2000-nit unlock proxy."/>
                                         </TextBlock>
@@ -737,6 +738,7 @@
                                                     <TextBlock TextWrapping="Wrap">
                                                         <Run FontWeight="SemiBold" Text="RTX HDR requirements"/><LineBreak/><LineBreak/>
                                                         <Run Text="• Windows HDR: ON — tick the Windows HDR checkbox or press Win + Alt + B (or enable it in Windows Settings &gt; System &gt; Display &gt; HDR)."/><LineBreak/><LineBreak/>
+                                                        <Run Text="• Non-HDR monitor: RTX HDR has no effect — leave it off."/><LineBreak/><LineBreak/>
                                                         <Run Text="• In-game HDR: OFF — RTX HDR converts SDR to HDR. If the game's own HDR is on, RTX HDR and RTX Dynamic Vibrance are bypassed."/><LineBreak/><LineBreak/>
                                                         <Run Text="• Restart the game after changing HDR mode or deploying the 2000-nit unlock proxy."/>
                                                     </TextBlock>
