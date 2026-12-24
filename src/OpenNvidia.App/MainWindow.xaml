@@ -530,13 +530,17 @@
                                           ToolTip="Automatically close NVIDIA Overlay and claim Ansel:NvCameraControl when connecting Live filters; the overlay returns on disconnect."/>
                                 <CheckBox Content="Preview the selected live filter immediately"
                                           IsChecked="{Binding LiveFilters.PreviewSelected, Mode=TwoWay}"
-                                          FontSize="12" Margin="0,0,0,6"
+                                          FontSize="12" Margin="0,0,0,0"
                                           AutomationProperties.Name="Preview selected live filter"
                                           ToolTip="Choosing a filter in the Live filters catalogue applies it as a preview without pressing Add filter."/>
-                                <CheckBox Content="Experimental RTX HDR options (2000-nit unlock proxy panel)"
+                                <TextBlock Text="Experimental"
+                                           FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource MutedBrush}"
+                                           Margin="0,8,0,4"/>
+                                <CheckBox Content="RTX HDR options (2000-nit unlock proxy panel)"
                                           IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
                                           FontSize="12" Margin="0,0,0,0"
-                                          AutomationProperties.Name="Experimental RTX HDR options"
+                                          AutomationProperties.Name="RTX HDR options (2000-nit unlock proxy panel)"
                                           ToolTip="Reveal the experimental RtxHdrUnlock controls beside the RTX HDR card."/>
                             </StackPanel>
                         </Border>
