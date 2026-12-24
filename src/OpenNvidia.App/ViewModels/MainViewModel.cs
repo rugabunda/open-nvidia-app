@@ -18,10 +18,16 @@ using OpenNvidia.Core.Updates;
 namespace OpenNvidia.App.ViewModels;
 
 /// <summary>One option in the Options tab's minimize / tray behavior selector.</summary>
-public sealed record TrayBehaviorOption(int Value, string Label);
+public sealed record TrayBehaviorOption(int Value, string Label)
+{
+    public override string ToString() => Label;
+}
 
 /// <summary>One option in the Options tab's automatic update-check interval selector.</summary>
-public sealed record UpdateIntervalOption(int Hours, string Label);
+public sealed record UpdateIntervalOption(int Hours, string Label)
+{
+    public override string ToString() => Label;
+}
 
 /// <summary>Which rows the driver-settings table shows.</summary>
 public enum SettingsViewMode
