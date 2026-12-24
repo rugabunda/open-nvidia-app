@@ -79,6 +79,7 @@ internal static class Program
         Run("view model unsaved-change guards", TestViewModelUnsavedGuards);
         Run("nvidia app uninstaller detection", TestNvidiaAppUninstaller);
         Run("start menu shortcut", TestStartMenuShortcut);
+        Run("nvtopps plugin decode", TestNvToppsPlugin);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -459,6 +460,19 @@ internal static class Program
         Equal("runas", info.Verb, "uninstaller requests elevation");
         Equal(parsed.FileName, info.FileName, "start info file name");
         Equal(parsed.Arguments, info.Arguments, "start info arguments");
+    }
+
+    private static void TestNvToppsPlugin()
+    {
+        True(NvToppsPlugin.IsDisabledValue(1), "DisableLoad=1 disables");
+        True(NvToppsPlugin.IsDisabledValue(-1), "non-zero disables");
+        True(!NvToppsPlugin.IsDisabledValue(0), "DisableLoad=0 enables");
+        True(!NvToppsPlugin.IsDisabledValue(null), "missing DisableLoad enables by default");
+        Equal(
+            @"SYSTEM\CurrentControlSet\Services\NVDisplay.ContainerLocalSystem\Parameters\LocalSystem\_nvtopps",
+            NvToppsPlugin.KeyPath,
+            "nvtopps registry key path");
+        Equal("DisableLoad", NvToppsPlugin.ValueName, "nvtopps value name");
     }
 
     private static void TestRtxHdrUnlock()

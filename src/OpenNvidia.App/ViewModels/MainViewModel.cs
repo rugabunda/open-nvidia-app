@@ -661,6 +661,109 @@ public sealed class MainViewModel : ObservableObject
         private set => Set(ref _startMenuShortcutStatus, value);
     }
 
+    private bool _nvToppsPluginEnabled = !NvToppsPlugin.IsDisabled();
+    private bool OfferEnableNvToppsIfDisabled(string context)
+    {
+        if (!NvToppsPlugin.IsDisabled())
+            return false;
+
+        string message =
+            context + "\n\n" +
+            "NVIDIA's _nvtopps plugin is disabled. Open NVIDIA App requires it for live RTX HDR and RTX Dynamic Vibrance; without it those live calls fail with NVAPI status -132.\n\n" +
+            "Enable it now? The Display Container restarts and the display may briefly flicker.";
+        if (!GameStateGuard.IsElevated)
+        {
+            if (Views.ThemedMessageDialog.Confirm(
+                    message + "\n\nAdministrator rights are required. Restart Open NVIDIA App as administrator now?",
+                    "NVIDIA _nvtopps plugin required",
+                    "Restart"))
+            {
+                RestartElevated();
+            }
+
+            return false;
+        }
+
+        if (!Views.ThemedMessageDialog.Confirm(message, "NVIDIA _nvtopps plugin required", "Enable"))
+            return false;
+
+        try
+        {
+            NvToppsPlugin.SetDisabled(false);
+            _nvToppsPluginEnabled = true;
+            _nvToppsPluginNote = "Enabled: live RTX HDR and Dynamic Vibrance are available again; the Display Container was restarted.";
+            _lastRealtimeSignature = string.Empty;
+            OnPropertyChanged(nameof(NvToppsPluginEnabled));
+            OnPropertyChanged(nameof(NvToppsPluginNote));
+            ApplyRealtimeGraphics();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _nvToppsPluginNote = $"Could not enable the _nvtopps plugin: {ex.Message}";
+            OnPropertyChanged(nameof(NvToppsPluginEnabled));
+            OnPropertyChanged(nameof(NvToppsPluginNote));
+            Views.ThemedMessageDialog.ShowWarning(ex.Message, "NVIDIA _nvtopps plugin");
+            return false;
+        }
+    }
+
+    private string _nvToppsPluginNote = NvToppsPlugin.IsDisabled()
+        ? "Disabled: live RTX HDR and Dynamic Vibrance cannot work (NVAPI status -132) until this is re-enabled and the Display Container restarts."
+        : "Enabled: required for live RTX HDR and Dynamic Vibrance; disabling it is only the workaround for NVIDIA's SSD-write bug.";
+
+    /// <summary>Options: whether NVIDIA's _nvtopps plugin is loaded (DisableLoad=0).</summary>
+    public bool NvToppsPluginEnabled
+    {
+        get => _nvToppsPluginEnabled;
+        set
+        {
+            if (_nvToppsPluginEnabled == value)
+                return;
+
+            if (!GameStateGuard.IsElevated)
+            {
+                OnPropertyChanged(nameof(NvToppsPluginEnabled));
+                if (Views.ThemedMessageDialog.Confirm(
+                        "Changing the NVIDIA _nvtopps plugin requires administrator rights.\n\nRestart Open NVIDIA App as administrator now?",
+                        "Administrator required",
+                        "Restart"))
+                {
+                    RestartElevated();
+                }
+
+                return;
+            }
+
+            try
+            {
+                NvToppsPlugin.SetDisabled(!value);
+                _nvToppsPluginEnabled = value;
+                _nvToppsPluginNote = value
+                    ? "Enabled: live RTX HDR and Dynamic Vibrance are available again; the Display Container was restarted."
+                    : "Disabled: live RTX HDR and Dynamic Vibrance will fail (NVAPI status -132) after the game restarts; the Display Container was restarted.";
+                _lastRealtimeSignature = string.Empty;
+                OnPropertyChanged(nameof(NvToppsPluginEnabled));
+                OnPropertyChanged(nameof(NvToppsPluginNote));
+                if (value)
+                    ApplyRealtimeGraphics();
+            }
+            catch (Exception ex)
+            {
+                _nvToppsPluginNote = $"Could not update the _nvtopps plugin: {ex.Message}";
+                OnPropertyChanged(nameof(NvToppsPluginEnabled));
+                OnPropertyChanged(nameof(NvToppsPluginNote));
+                Views.ThemedMessageDialog.ShowWarning(ex.Message, "NVIDIA _nvtopps plugin");
+            }
+        }
+    }
+
+    public string NvToppsPluginNote
+    {
+        get => _nvToppsPluginNote;
+        private set => Set(ref _nvToppsPluginNote, value);
+    }
+
     /// <summary>Creates or replaces the current user's Start Menu shortcut.</summary>
     public void CreateStartMenuShortcut()
     {
@@ -1524,6 +1627,8 @@ public sealed class MainViewModel : ObservableObject
             }
 
             _hdrFlagsDirty = _hdrModeIndex == LoadedMode() && _hdrDriverFlagsRaw != RawOf(HdrFlagsDef, 0);
+            if (value == 2)
+                OfferEnableNvToppsIfDisabled("RTX HDR Overlay mode was selected.");
         }
     }
 
@@ -1623,6 +1728,8 @@ public sealed class MainViewModel : ObservableObject
                 WindowsHdrSupported = status.Supported;
                 WindowsHdrEnabled = status.Enabled;
                 _lastRealtimeSignature = string.Empty;
+                if (target && status.Enabled)
+                    OfferEnableNvToppsIfDisabled("Windows HDR was enabled.");
                 string liveNote = ApplyRealtimeGraphics();
                 StatusText = (status.Enabled
                     ? "Windows HDR is on for the primary display (same as Win + Alt + B)."

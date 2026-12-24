@@ -637,16 +637,17 @@ public partial class MainWindow : Window
     private void HdrModeInfo_Click(object sender, RoutedEventArgs e)
         => Views.ThemedMessageDialog.ShowInformation(
             "RTX HDR modes\n\n" +
-            "Off — disables RTX HDR.\n\n" +
-            "Overlay — applies the four tone rows (Peak brightness, Middle grey, Contrast, Saturation) live to the running game without NVIDIA App, and saves them for the next launch.\n\n" +
-            "Driver — uses the driver's own tone mapping; takes effect when the game next starts. Two rows need administrator rights, and the four tone rows are ignored by design.",
+            "Off - disables RTX HDR.\n\n" +
+            "Overlay - applies the four tone rows (Peak brightness, Middle grey, Contrast, Saturation) live to the running game without NVIDIA App, and saves them for the next launch. Live overlay updates require NVIDIA's _nvtopps plugin enabled (Options > NVIDIA _nvtopps plugin).\n\n" +
+            "Driver - uses the driver's own tone mapping; takes effect when the game next starts. Two rows need administrator rights, and the four tone rows are ignored by design.",
             "RTX HDR modes");
 
     private void HdrInfo_Click(object sender, RoutedEventArgs e)
         => Views.ThemedMessageDialog.ShowInformation(
             "RTX HDR and RTX Dynamic Vibrance require HDR enabled in Windows to function.\n\n" +
             "Use the Windows HDR checkbox in the RTX HDR section (same as Win + Alt + B), or enable it in Windows Settings > System > Display > HDR.\n\n" +
-            "The game's own in-game HDR must be OFF (SDR output): RTX HDR converts SDR to HDR. With in-game HDR on, the game outputs HDR itself and RTX HDR / Dynamic Vibrance are bypassed.",
+            "The game's own in-game HDR must be OFF (SDR output): RTX HDR converts SDR to HDR. With in-game HDR on, the game outputs HDR itself and RTX HDR / Dynamic Vibrance are bypassed.\n\n" +
+            "Live changes require NVIDIA's _nvtopps plugin enabled (Options > NVIDIA _nvtopps plugin); if disabled, live RTX HDR / Dynamic Vibrance fail with NVAPI status -132.",
             "RTX HDR requirements");
 
     private async void Scan_Click(object sender, RoutedEventArgs e)

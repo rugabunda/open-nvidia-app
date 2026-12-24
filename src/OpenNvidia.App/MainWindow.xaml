@@ -584,6 +584,24 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- NVIDIA _nvtopps plugin (above Minimize & tray; keep NVIDIA App card at the bottom) -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="NVIDIA _nvtopps plugin" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="NVIDIA Display Container's power/logging plugin (default: enabled). Disabling it is a workaround for NVIDIA's SSD-write bug (driver 621.47 already includes the fix), but it also removes the shared-memory bridge used by Open NVIDIA App's live RTX HDR and RTX Dynamic Vibrance (they fail with NVAPI status -132). Changing this restarts the Display Container; restart the game to apply."/>
+                                <CheckBox Content="Enable NVIDIA __nvtopps plugin (live RTX HDR / Dynamic Vibrance)"
+                                          IsChecked="{Binding NvToppsPluginEnabled, Mode=TwoWay}"
+                                          FontSize="12" Margin="0,0,0,0"
+                                          AutomationProperties.Name="Enable NVIDIA nvtopps plugin"
+                                          ToolTip="Controls DisableLoad for NVDisplay.ContainerLocalSystem's _nvtopps plugin. Requires administrator rights; restarting the Display Container may briefly flicker the display."/>
+                                <TextBlock Text="{Binding NvToppsPluginNote}" Style="{StaticResource Muted}"
+                                           FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           AutomationProperties.Name="NVIDIA _nvtopps plugin status"/>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Minimize / tray behavior -->
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
                                 Padding="14" Margin="0,0,0,12">
