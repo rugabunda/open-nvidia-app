@@ -168,6 +168,11 @@ Three tabs, like the NVIDIA App's *Program Settings* / *Global Settings* pages:
 
 Shared detail pane for all three tabs:
 
+- RTX HDR, RTX Dynamic Vibrance, and Classic filters are collapsible expanders
+  (same arrow style as the Options telemetry section), expanded by default.
+  Headers keep the controls compact: RTX HDR has title, Experimental, info,
+  Windows HDR and Reset on one line; Dynamic Vibrance has title, Enable and
+  Reset on one line; Classic filters collapses its gate and Live filters.
 - RTX HDR: mode `Off` / `Driver` / `Overlay`, Allow and Game Filters toggles,
   and the overlay tone sliders (peak, middle grey, contrast, saturation).
 - RTX Dynamic Vibrance: enable, intensity, saturation.

@@ -813,55 +813,36 @@
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
                                 Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
+                            <Grid>
+                            <Expander IsExpanded="True"
+                                      AutomationProperties.Name="RTX HDR section">
+                                <Expander.Header>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}"
-                                                   Margin="0" VerticalAlignment="Center"/>
-                                        <Button Content="i" Style="{StaticResource InfoIconButton}"
-                                                Margin="8,0,0,0" VerticalAlignment="Center"
-                                                Click="HdrInfo_Click"
-                                                AutomationProperties.Name="RTX HDR requirements info">
-                                            <Button.ToolTip>
-                                                <ToolTip Style="{StaticResource InfoToolTip}">
-                                                    <TextBlock TextWrapping="Wrap">
-                                                        <Run FontWeight="SemiBold" Text="RTX HDR requirements"/><LineBreak/><LineBreak/>
-                                                        <Run Text="• Windows HDR: ON — tick the Windows HDR checkbox or press Win + Alt + B (or enable it in Windows Settings &gt; System &gt; Display &gt; HDR)."/><LineBreak/><LineBreak/>
-                                                        <Run Text="• Non-HDR monitor: RTX HDR has no effect — leave it off."/><LineBreak/><LineBreak/>
-                                                        <Run Text="• In-game HDR: OFF — RTX HDR converts SDR to HDR. If the game's own HDR is on, RTX HDR and RTX Dynamic Vibrance are bypassed."/><LineBreak/><LineBreak/>
-                                                        <Run Text="• Restart the game after changing HDR mode or deploying the 2000-nit unlock proxy."/>
-                                                    </TextBlock>
-                                                </ToolTip>
-                                            </Button.ToolTip>
-                                        </Button>
+                                        <TextBlock Text="RTX HDR" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
                                         <CheckBox Content="Experimental"
                                                   IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
                                                   Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center"
                                                   AutomationProperties.Name="Experimental RTX HDR options"
                                                   ToolTip="Show experimental RTX HDR options, including the 2000-nit ceiling unlock proxy."/>
+                                            <Button Content="i" Style="{StaticResource InfoIconButton}"
+                                                    Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Click="HdrInfo_Click"
+                                                    AutomationProperties.Name="RTX HDR requirements info">
+                                                <Button.ToolTip>
+                                                    <ToolTip Style="{StaticResource InfoToolTip}">
+                                                        <TextBlock TextWrapping="Wrap">
+                                                            <Run FontWeight="SemiBold" Text="RTX HDR requirements"/><LineBreak/><LineBreak/>
+                                                            <Run Text="• Windows HDR: ON — tick the Windows HDR checkbox or press Win + Alt + B (or enable it in Windows Settings &gt; System &gt; Display &gt; HDR)."/><LineBreak/><LineBreak/>
+                                                            <Run Text="• Non-HDR monitor: RTX HDR has no effect — leave it off."/><LineBreak/><LineBreak/>
+                                                            <Run Text="• In-game HDR: OFF — RTX HDR converts SDR to HDR. If the game's own HDR is on, RTX HDR and RTX Dynamic Vibrance are bypassed."/><LineBreak/><LineBreak/>
+                                                            <Run Text="• Restart the game after changing HDR mode or deploying the 2000-nit unlock proxy."/>
+                                                        </TextBlock>
+                                                    </ToolTip>
+                                                </Button.ToolTip>
+                                            </Button>
                                     </StackPanel>
-                                    <CheckBox Grid.Column="1" Content="Windows HDR"
-                                              IsChecked="{Binding WindowsHdrEnabled, Mode=OneWay}"
-                                              IsEnabled="{Binding WindowsHdrSupported}"
-                                              VerticalAlignment="Center" Margin="0,0,10,0"
-                                              Click="WindowsHdr_Click"
-                                              ToolTipService.ShowOnDisabled="True"
-                                              AutomationProperties.Name="Windows HDR"
-                                              ToolTip="Toggle Windows HDR on the primary display — same as the Win + Alt + B shortcut. RTX HDR and RTX Dynamic Vibrance require Windows HDR to be on."/>
-                                    <Button Grid.Column="2" Content="Reset"
-                                            Style="{StaticResource ActionButton}"
-                                            Padding="10,4" MinWidth="0" Margin="0"
-                                            Click="ResetRtxHdr_Click"
-                                            IsEnabled="{Binding CanResetRtxHdr}"
-                                            ToolTipService.ShowOnDisabled="True"
-                                            AutomationProperties.Name="Reset RTX HDR"
-                                            ToolTip="Restore only the RTX HDR rows (enable, driver flags/debanding, allow, game filters, tone sliders) in this profile to driver defaults. Backs up first; requires administrator rights for the driver-owned rows — use the shield above when prompted."/>
-                                </Grid>
+                                </Expander.Header>
+                                <StackPanel Margin="0,6,0,0">
                                 <Border Visibility="{Binding RtxHdrUnlockVisibility}"
                                         Background="{DynamicResource CardBrush}"
                                         BorderBrush="{DynamicResource CardBorderBrush}"
@@ -1031,76 +1012,100 @@
                                                Text="{Binding Saturation, StringFormat={}{0:F0}}"/>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                            </Expander>
+
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                            VerticalAlignment="Top" Margin="0,0,0,0">
+                                    <CheckBox Content="Windows HDR"
+                                              IsChecked="{Binding WindowsHdrEnabled, Mode=OneWay}"
+                                              IsEnabled="{Binding WindowsHdrSupported}"
+                                              VerticalAlignment="Center" Margin="0,0,10,0"
+                                              Click="WindowsHdr_Click"
+                                              ToolTipService.ShowOnDisabled="True"
+                                              AutomationProperties.Name="Windows HDR"
+                                              ToolTip="Toggle Windows HDR on the primary display - same as the Win + Alt + B shortcut. RTX HDR and RTX Dynamic Vibrance require Windows HDR to be on."/>
+                                    <Button Content="Reset"
+                                            Style="{StaticResource ActionButton}"
+                                            Padding="10,4" MinWidth="0" Margin="0" VerticalAlignment="Center"
+                                            Click="ResetRtxHdr_Click"
+                                            IsEnabled="{Binding CanResetRtxHdr}"
+                                            ToolTipService.ShowOnDisabled="True"
+                                            AutomationProperties.Name="Reset RTX HDR"
+                                            ToolTip="Restore only the RTX HDR rows (enable, driver flags/debanding, allow, game filters, tone sliders) in this profile to driver defaults. Backs up first; requires administrator rights for the driver-owned rows - use the shield above when prompted."/>
+                                </StackPanel>
+                            </Grid>                        </Border>
 
                         <!-- Dynamic Vibrance -->
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
                                 Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="RTX Dynamic Vibrance" Style="{StaticResource SectionTitle}"
-                                               Margin="0" VerticalAlignment="Center"/>
-                                    <Button Grid.Column="1" Content="Reset"
-                                            Style="{StaticResource ActionButton}"
-                                            Padding="10,4" MinWidth="0" Margin="0"
-                                            Click="ResetDynamicVibrance_Click"
-                                            IsEnabled="{Binding CanResetDynamicVibrance}"
-                                            AutomationProperties.Name="Reset Dynamic Vibrance"
-                                            ToolTip="Restore only the RTX Dynamic Vibrance rows (enable, intensity, saturation) in this profile to driver defaults. Backs up first; works without administrator rights."/>
-                                </Grid>
-                                <CheckBox Content="Enable Dynamic Vibrance"
-                                          IsChecked="{Binding DvEnabled}" Margin="0,0,0,10"/>
+                            <Grid>
+                                <Expander IsExpanded="True"
+                                          AutomationProperties.Name="RTX Dynamic Vibrance section">
+                                    <Expander.Header>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="RTX Dynamic Vibrance" Style="{StaticResource SectionTitle}"
+                                                       VerticalAlignment="Center"/>
+                                            <CheckBox Content="Enable"
+                                                      IsChecked="{Binding DvEnabled}"
+                                                      Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                                      AutomationProperties.Name="Enable Dynamic Vibrance"/>
+                                        </StackPanel>
+                                    </Expander.Header>
+                                    <StackPanel Margin="0,6,0,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="150"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="90"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Intensity" VerticalAlignment="Center"/>
+                                            <Slider Grid.Column="1" Minimum="0" Maximum="100"
+                                                    SmallChange="1" LargeChange="10"
+                                                    Value="{Binding DvIntensity, Mode=TwoWay}"/>
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                                       HorizontalAlignment="Right"
+                                                       Text="{Binding DvIntensity, StringFormat={}{0:F0}%}"/>
+                                        </Grid>
 
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="90"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Intensity" VerticalAlignment="Center"/>
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="100"
-                                            SmallChange="1" LargeChange="10"
-                                            Value="{Binding DvIntensity, Mode=TwoWay}"/>
-                                    <TextBlock Grid.Column="2" VerticalAlignment="Center"
-                                               HorizontalAlignment="Right"
-                                               Text="{Binding DvIntensity, StringFormat={}{0:F0}%}"/>
-                                </Grid>
-
-                                <Grid Margin="0,4,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="90"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Saturation" VerticalAlignment="Center"/>
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="100"
-                                            SmallChange="1" LargeChange="10"
-                                            Value="{Binding DvSaturation, Mode=TwoWay}"/>
-                                    <TextBlock Grid.Column="2" VerticalAlignment="Center"
-                                               HorizontalAlignment="Right"
-                                               Text="{Binding DvSaturation, StringFormat={}{0:F0}%}"/>
-                                </Grid>
-                            </StackPanel>
+                                        <Grid Margin="0,4,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="150"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="90"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Saturation" VerticalAlignment="Center"/>
+                                            <Slider Grid.Column="1" Minimum="0" Maximum="100"
+                                                    SmallChange="1" LargeChange="10"
+                                                    Value="{Binding DvSaturation, Mode=TwoWay}"/>
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                                       HorizontalAlignment="Right"
+                                                       Text="{Binding DvSaturation, StringFormat={}{0:F0}%}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Expander>
+                                <Button Content="Reset"
+                                        Style="{StaticResource ActionButton}"
+                                        Padding="10,4" MinWidth="0" Margin="0" VerticalAlignment="Top"
+                                        HorizontalAlignment="Right"
+                                        Click="ResetDynamicVibrance_Click"
+                                        IsEnabled="{Binding CanResetDynamicVibrance}"
+                                        AutomationProperties.Name="Reset Dynamic Vibrance"
+                                        ToolTip="Restore only the RTX Dynamic Vibrance rows (enable, intensity, saturation) in this profile to driver defaults. Backs up first; works without administrator rights."/>
+                            </Grid>
                         </Border>
 
                         <!-- Classic filters gate -->
                         <Border Style="{StaticResource Card}" Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
+                            <Expander IsExpanded="True"
+                                      AutomationProperties.Name="Classic filters section">
+                                <Expander.Header>
                                     <TextBlock Text="Classic filters" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding ClassicFiltersStateText}"
-                                               Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                                </Grid>
+                                </Expander.Header>
+                            <StackPanel>
+                                <TextBlock Text="{Binding ClassicFiltersStateText}"
+                                           Style="{StaticResource Muted}" Margin="0,8,0,6"/>
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
                                            Text="The 18 classic overlay filters are gated by one DRS setting (Game Filters). Enable or disable them for this profile here, or toggle the same setting in the Driver Settings table below."/>
                                 <StackPanel Orientation="Horizontal">
@@ -1131,6 +1136,7 @@
                                 <!-- Live in-game filters (NvCamera AnselIpc over MessageBus) -->
                                 <views:LiveFiltersView DataContext="{Binding LiveFilters}" Margin="0,12,0,0"/>
                             </StackPanel>
+                            </Expander>
                         </Border>
 
                         <!-- Driver settings table (DWORD rows editable, NPI-style) -->
