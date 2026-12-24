@@ -445,7 +445,7 @@
                             <StackPanel>
                                 <TextBlock Text="Restart NVIDIA driver" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
                                 <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
-                                           Text="Runs nvidia-smi -r to reset the NVIDIA GPU driver. Close games first; the display may briefly flicker."/>
+                                           Text="Runs nvidia-smi -r to reset the NVIDIA GPU driver. The display may briefly flicker."/>
                                 <Button Style="{StaticResource ActionButton}"
                                         Padding="10,5" MinWidth="0" Margin="0" HorizontalAlignment="Left"
                                         Click="RestartDriver_Click"
