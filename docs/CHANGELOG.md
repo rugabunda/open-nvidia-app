@@ -5,6 +5,13 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased - 2026-12-23
 
+### Startup options
+
+- Options > Startup gained persisted **No splash screen on startup** (skip
+  the splash window) and **Start minimized** (stay hidden in the notification
+  area until restored from the tray) toggles. The Start with Windows note is
+  inline to the right of its checkbox.
+
 ### Claim NvCamera, Options order and NVIDIA App uninstall
 
 - Restored the persisted **Claim NvCamera** option beside Preview in the

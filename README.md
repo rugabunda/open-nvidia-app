@@ -42,7 +42,8 @@ The **Options** tab holds app-wide settings:
   immediate Preview for the selected live filter, and Claim NvCamera
   automatically.
 - **Start with Windows** — per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
-  registration for `nvoc-gui.exe` (no admin required).
+  registration for `nvoc-gui.exe` (no admin required); optional **No splash
+  screen on startup** and **Start minimized** (hidden to tray).
 - **Minimize & tray** — dropdown listing the same three behaviors as the
   top-bar tray-cycle button: **1 Normal**, **2 Minimize to tray**,
   **3 Exit to tray**; persisted and synced both ways.
