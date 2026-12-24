@@ -5,6 +5,10 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased
 
+- Automatic NVIDIA driver update checks now show a custom themed pinned
+  notification card bottom-right (topmost, stays until dismissed) with app
+  icon, driver version/release metadata, and Release details / Later / Download
+  driver actions, replacing the auto-dismissing tray balloon.
 - **RTX HDR**, **RTX Dynamic Vibrance**, and **Classic filters** cards on the
   profile detail pane are now collapsible expanders using the same arrow as
   the Options telemetry section. RTX HDR header combines title, Experimental,

@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private WindowState _restoreWindowState = WindowState.Normal;
     private bool _closeDisconnectStarted;
     private bool _allowClose;
+    private Views.DriverUpdateNotificationWindow? _driverUpdateNotification;
     private readonly TaskCompletionSource _initializationCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Completes after the first Loaded pass has loaded profiles, games and GPU info.</summary>
@@ -63,6 +64,8 @@ public partial class MainWindow : Window
             _overlayHotkey = null;
             _overlayWindow.HideRequested -= HideOverlay;
             _overlayWindow.Close();
+            _driverUpdateNotification?.Close();
+            _driverUpdateNotification = null;
             _trayIcon?.Dispose();
             _trayIcon = null;
             _trayMenu?.Dispose();
@@ -482,18 +485,39 @@ public partial class MainWindow : Window
 
     private void OnDriverUpdateNotification(string title, string message)
     {
-        if (_trayIcon is null)
-            return;
         try
         {
-            _trayIcon.BalloonTipTitle = title;
-            _trayIcon.BalloonTipText = message;
-            _trayIcon.BalloonTipIcon = System.Windows.Forms.ToolTipIcon.Info;
-            _trayIcon.ShowBalloonTip(10000);
+            _driverUpdateNotification?.Close();
+            var notification = new Views.DriverUpdateNotificationWindow(
+                title,
+                message,
+                _viewModel.DriverLatestMeta,
+                _viewModel.DriverDownloadUrl,
+                _viewModel.DriverDetailsUrl);
+            notification.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_driverUpdateNotification, notification))
+                    _driverUpdateNotification = null;
+            };
+            _driverUpdateNotification = notification;
+            notification.Show();
         }
         catch
         {
             // Tray notifications are best-effort.
+            try
+            {
+                if (_trayIcon is null)
+                    return;
+                _trayIcon.BalloonTipTitle = title;
+                _trayIcon.BalloonTipText = message;
+                _trayIcon.BalloonTipIcon = System.Windows.Forms.ToolTipIcon.Info;
+                _trayIcon.ShowBalloonTip(10000);
+            }
+            catch
+            {
+                // Ignore notification failures.
+            }
         }
     }
 

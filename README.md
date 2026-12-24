@@ -178,6 +178,9 @@ Shared detail pane for all three tabs:
 - RTX HDR: mode `Off` / `Driver` / `Overlay`, Allow and Game Filters toggles,
   and the overlay tone sliders (peak, middle grey, contrast, saturation).
 - RTX Dynamic Vibrance: enable, intensity, saturation.
+- When an automatic check detects a newer NVIDIA driver, a custom themed
+  notification card appears bottom-right, stays topmost until dismissed, and
+  offers **Release details**, **Later**, and **Download driver** actions.
 - Only changed rows are written; rows that are absent/default display neutral
   values instead of pretending to be set.
 - Apply always backs up the DRS store and verifies read-back. Elevated rows
