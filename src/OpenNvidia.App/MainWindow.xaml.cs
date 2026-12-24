@@ -21,7 +21,6 @@ public partial class MainWindow : Window
     private string _overlayHotkeyFailure = "";
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private System.Windows.Forms.ContextMenuStrip? _trayMenu;
-    private int _trayBehavior = ThemeManager.TrayBehavior;
     private bool _exitRequested;
     private WindowState _restoreWindowState = WindowState.Normal;
     private bool _closeDisconnectStarted;
@@ -41,6 +40,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _viewModel;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _overlayWindow = new OverlayWindow(_viewModel);
         _overlayWindow.HideRequested += HideOverlay;
         _autoGameTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
@@ -62,6 +62,7 @@ public partial class MainWindow : Window
             _trayIcon = null;
             _trayMenu?.Dispose();
             _trayMenu = null;
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.LiveFilters.DisposeSession();
         };
         InitializeTrayIcon();
@@ -122,9 +123,16 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.TrayBehavior))
+            UpdateTrayCycleButton();
+    }
+
     private void UpdateTrayCycleButton()
     {
-        switch (_trayBehavior)
+        int trayBehavior = _viewModel.TrayBehavior;
+        switch (trayBehavior)
         {
             case 1:
                 TrayCycleButton.Tag = "Mode1";
@@ -144,17 +152,13 @@ public partial class MainWindow : Window
         }
 
         if (MinimizeButton is not null)
-            MinimizeButton.ToolTip = _trayBehavior == 1 ? "Minimize to tray" : "Minimize to taskbar";
+            MinimizeButton.ToolTip = trayBehavior == 1 ? "Minimize to tray" : "Minimize to taskbar";
         if (CloseButton is not null)
-            CloseButton.ToolTip = _trayBehavior == 2 ? "Close to tray (Exit from the tray icon menu to quit)" : "Close";
+            CloseButton.ToolTip = trayBehavior == 2 ? "Close to tray (Exit from the tray icon menu to quit)" : "Close";
     }
 
     private void TrayCycle_Click(object sender, RoutedEventArgs e)
-    {
-        _trayBehavior = _trayBehavior is >= 1 and <= 2 ? _trayBehavior + 1 : 1;
-        ThemeManager.SetTrayBehavior(_trayBehavior);
-        UpdateTrayCycleButton();
-    }
+        => _viewModel.TrayBehavior = _viewModel.TrayBehavior is >= 1 and <= 2 ? _viewModel.TrayBehavior + 1 : 1;
 
     private void MinimizeToTray()
     {
@@ -319,7 +323,7 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (!_exitRequested && _trayBehavior == 2)
+        if (!_exitRequested && _viewModel.TrayBehavior == 2)
         {
             // Mode 2 (close to tray): the close button / Alt+F4 hides to the tray;
             // only Exit from the tray icon menu really quits.
@@ -494,7 +498,7 @@ public partial class MainWindow : Window
 
     private void Minimize_Click(object sender, RoutedEventArgs e)
     {
-        if (_trayBehavior == 1)
+        if (_viewModel.TrayBehavior == 1)
             MinimizeToTray();
         else
             WindowState = WindowState.Minimized;
@@ -505,7 +509,7 @@ public partial class MainWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        if (_trayBehavior == 2)
+        if (_viewModel.TrayBehavior == 2)
             MinimizeToTray();
         else
             Close();

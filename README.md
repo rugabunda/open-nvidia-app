@@ -41,6 +41,9 @@ The **Options** tab holds app-wide settings:
   immediate Preview for the selected live filter.
 - **Start with Windows** — per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
   registration for `nvoc-gui.exe` (no admin required).
+- **Minimize & tray** — dropdown listing the same three behaviors as the
+  top-bar tray-cycle button (minimize to tray only, close to tray, normal),
+  persisted and synced both ways.
 
 ## What works today
 

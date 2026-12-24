@@ -17,6 +17,9 @@ using OpenNvidia.Core.Updates;
 
 namespace OpenNvidia.App.ViewModels;
 
+/// <summary>One option in the Options tab's minimize / tray behavior selector.</summary>
+public sealed record TrayBehaviorOption(int Value, string Label);
+
 /// <summary>Which rows the driver-settings table shows.</summary>
 public enum SettingsViewMode
 {
@@ -138,6 +141,7 @@ public sealed class MainViewModel : ObservableObject
         ? $"Last checked {lastCheck.ToLocalTime():yyyy-MM-dd HH:mm}."
         : "Not checked yet.";
     private string? _updateReleaseUrl;
+    private int _trayBehavior = ThemeManager.TrayBehavior;
     private string? _unlockGpuName;
     private string? _unlockDriverVersion;
     private string? _unlockComputeCapability;
@@ -235,6 +239,30 @@ public sealed class MainViewModel : ObservableObject
         ?? "0.1.0";
 
     public string OptionsVersionText => $"nvoc {VersionText} · MIT · no NVIDIA App required";
+
+    /// <summary>Minimize / close options matching the top-bar tray-cycle button and persisted setting.</summary>
+    public TrayBehaviorOption[] TrayBehaviorOptions { get; } =
+    {
+        new(1, "Minimize to tray only"),
+        new(2, "Close to tray"),
+        new(3, "Normal (minimize to taskbar, close exits)"),
+    };
+
+    /// <summary>
+    /// Shared with the top-bar tray button: 1 = minimize to tray only,
+    /// 2 = close to tray, 3 = normal. Persisted in gui-settings.json.
+    /// </summary>
+    public int TrayBehavior
+    {
+        get => _trayBehavior;
+        set
+        {
+            value = value is >= 1 and <= 3 ? value : 1;
+            if (!Set(ref _trayBehavior, value))
+                return;
+            ThemeManager.SetTrayBehavior(value);
+        }
+    }
 
     /// <summary>Options: automatic anonymous GitHub release checks (persisted, at most every 3 hours).</summary>
     public bool CheckForUpdates

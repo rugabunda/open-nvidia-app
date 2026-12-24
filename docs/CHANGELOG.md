@@ -16,6 +16,9 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   the throttle and an **Open release page** button opens the latest release.
 - **Start with Windows**: per-user HKCU Run registration for `nvoc-gui.exe`
   (no elevation, quoted path, removable).
+- **Minimize & tray** dropdown in Options lists the same three behaviors as
+  the top-bar tray-cycle button (minimize to tray only, close to tray, normal);
+  both controls edit the shared persisted `TrayBehavior` setting.
 
 ### Live filters: armed state and clearer connect failures
 
