@@ -800,6 +800,20 @@ public sealed class MainViewModel : ObservableObject
 
     public bool CanUnlockFilters => !IsBusy && _currentTarget is not null;
 
+    /// <summary>True when driver-table or P0 edits have not been applied yet.</summary>
+    public bool HasUnsavedChanges => HasPendingP0Changes || PendingSettingWrites > 0;
+
+    /// <summary>Asks before discarding pending edits; returns true when it is safe to continue.</summary>
+    public bool ConfirmDiscardUnsavedChanges()
+    {
+        if (!HasUnsavedChanges)
+            return true;
+        return Views.ThemedMessageDialog.Confirm(
+            "You have unsaved driver-setting edits. Discard them?",
+            "Unsaved changes",
+            "Discard");
+    }
+
     /// <summary>Snapshot state of the Game Filters gate for the current profile.</summary>
     public bool ClassicFiltersEnabled => _hasSnapshot && RawOf(GameFiltersDef, 0) != 0;
 
@@ -900,6 +914,13 @@ public sealed class MainViewModel : ObservableObject
         get => _selectedProfile;
         set
         {
+            if (ReferenceEquals(_selectedProfile, value))
+                return;
+            if (_selectedTab == TabProfiles && !ConfirmDiscardUnsavedChanges())
+            {
+                OnPropertyChanged(nameof(SelectedProfile));
+                return;
+            }
             if (Set(ref _selectedProfile, value))
                 RefreshCurrentTarget();
         }
@@ -910,6 +931,13 @@ public sealed class MainViewModel : ObservableObject
         get => _selectedGame;
         set
         {
+            if (ReferenceEquals(_selectedGame, value))
+                return;
+            if (_selectedTab == TabGames && !ConfirmDiscardUnsavedChanges())
+            {
+                OnPropertyChanged(nameof(SelectedGame));
+                return;
+            }
             if (Set(ref _selectedGame, value))
                 RefreshCurrentTarget();
         }
@@ -961,50 +989,81 @@ public sealed class MainViewModel : ObservableObject
         if (foreground != IntPtr.Zero)
             GetWindowThreadProcessId(foreground, out foregroundPid);
 
+        var candidateNames = GamesView.Cast<GameListItem>()
+            .Where(game => !game.IsHidden && !string.IsNullOrWhiteSpace(game.ExeName))
+            .Select(game => System.IO.Path.GetFileNameWithoutExtension(game.ExeName))
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         var running = new List<(string ExeName, int Pid, DateTime Started, string? FileName)>();
-        foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcesses())
+        foreach (string candidateName in candidateNames)
         {
+            System.Diagnostics.Process[] processes;
             try
             {
-                // Process.GetProcesses also returns exited "zombie" entries whose
-                // handles are still held (e.g. a launcher); ignore them.
-                bool exited;
-                try
-                {
-                    exited = process.HasExited;
-                }
-                catch
-                {
-                    exited = false;
-                }
-                if (exited)
-                    continue;
-
-                DateTime started;
-                try
-                {
-                    started = process.StartTime;
-                }
-                catch
-                {
-                    started = DateTime.MinValue;
-                }
-
-                string? fileName = null;
-                try
-                {
-                    fileName = process.MainModule?.FileName;
-                }
-                catch
-                {
-                    // Access denied for protected/elevated processes; fall back to the name match.
-                }
-
-                running.Add((process.ProcessName + ".exe", process.Id, started, fileName));
+                processes = System.Diagnostics.Process.GetProcessesByName(candidateName);
             }
-            finally
+            catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException)
             {
-                process.Dispose();
+                continue;
+            }
+
+            foreach (System.Diagnostics.Process process in processes)
+            {
+                try
+                {
+                    // Ignore exited zombie entries and windowless helpers/services.
+                    bool exited;
+                    try
+                    {
+                        exited = process.HasExited;
+                    }
+                    catch
+                    {
+                        exited = false;
+                    }
+                    if (exited)
+                        continue;
+
+                    IntPtr windowHandle;
+                    try
+                    {
+                        windowHandle = process.MainWindowHandle;
+                    }
+                    catch
+                    {
+                        windowHandle = IntPtr.Zero;
+                    }
+                    if (windowHandle == IntPtr.Zero)
+                        continue;
+
+                    DateTime started;
+                    try
+                    {
+                        started = process.StartTime;
+                    }
+                    catch
+                    {
+                        started = DateTime.MinValue;
+                    }
+
+                    string? fileName = null;
+                    try
+                    {
+                        fileName = process.MainModule?.FileName;
+                    }
+                    catch
+                    {
+                        // Access denied for protected/elevated processes; fall back to the name match.
+                    }
+
+                    running.Add((process.ProcessName + ".exe", process.Id, started, fileName));
+                }
+                finally
+                {
+                    process.Dispose();
+                }
             }
         }
 
@@ -1039,7 +1098,8 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        if (bestGame is not null && _autoSelectGame && !ReferenceEquals(SelectedGame, bestGame))
+        if (bestGame is not null && _autoSelectGame && !ReferenceEquals(SelectedGame, bestGame)
+            && !HasUnsavedChanges)
             SelectedGame = bestGame;
 
         if (bestGame is not null)
@@ -2490,17 +2550,28 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private void SetTab(int tab)
+    private void RaiseTabSelectionProperties()
     {
-        if (_selectedTab == tab)
-            return;
-
-        _selectedTab = tab;
         OnPropertyChanged(nameof(IsGamesTab));
         OnPropertyChanged(nameof(IsProfilesTab));
         OnPropertyChanged(nameof(IsGlobalTab));
         OnPropertyChanged(nameof(IsDriversTab));
         OnPropertyChanged(nameof(IsOptionsTab));
+    }
+
+    private void SetTab(int tab)
+    {
+        if (_selectedTab == tab)
+            return;
+
+        if (!ConfirmDiscardUnsavedChanges())
+        {
+            RaiseTabSelectionProperties();
+            return;
+        }
+
+        _selectedTab = tab;
+        RaiseTabSelectionProperties();
         OnPropertyChanged(nameof(GamesPanelVisibility));
         OnPropertyChanged(nameof(ProfilesPanelVisibility));
         OnPropertyChanged(nameof(LeftPanelVisibility));

@@ -509,6 +509,13 @@ public partial class MainWindow : Window
         if (_overlayWindow.IsVisible)
             HideOverlay();
 
+        if (!_allowClose && _viewModel.HasUnsavedChanges && !_viewModel.ConfirmDiscardUnsavedChanges())
+        {
+            e.Cancel = true;
+            _exitRequested = false;
+            return;
+        }
+
         if (_allowClose || !_viewModel.LiveFilters.HasActiveSession)
             return;
 
