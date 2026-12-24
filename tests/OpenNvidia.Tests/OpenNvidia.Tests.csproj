@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpenNvidia.Core\OpenNvidia.Core.csproj" />
+    <ProjectReference Include="..\..\src\OpenNvidia.Cli\OpenNvidia.Cli.csproj" />
   </ItemGroup>
 
 </Project>

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using OpenNvidia.Cli;
 using OpenNvidia.Core.Display;
 using OpenNvidia.Core.Drivers;
 using OpenNvidia.Core.Hdr;
@@ -69,6 +70,7 @@ internal static class Program
         Run("driver feed device key", TestDriverFeedDeviceKey);
         Run("driver feed version compare", TestDriverFeedVersionCompare);
         Run("driver feed response parse", TestDriverFeedResponseParse);
+        Run("cli options parser", TestCliOptionsParser);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -209,6 +211,25 @@ internal static class Program
         True(studio is not null && studio.IsStudio, "studio flag retained");
         True(DriverFeed.ParseResponse("""{"DriverAttributes":{}}""") is null, "missing fields rejected");
         True(DriverFeed.ParseResponse("""{"Status":"error"}""") is null, "missing DriverAttributes rejected");
+    }
+
+    private static void TestCliOptionsParser()
+    {
+        Options withPositional = Options.Parse(new[] { "--json", "profile1" });
+        Equal(1, withPositional.Positionals.Count, "boolean flag does not consume positional");
+        Equal("profile1", withPositional.Positionals[0], "positional preserved");
+        True(withPositional.Bool("json"), "bare boolean flag true");
+
+        True(!Options.Parse(new[] { "--json=false" }).Bool("json"), "boolean false value honored");
+        True(!Options.Parse(new[] { "--all=off" }).Bool("all"), "boolean off value honored");
+        Equal(5, Options.Parse(new[] { "--index=5" }).IntValue("index", 0), "--flag=value parsed");
+        Equal(-1, Options.Parse(new[] { "--index", "-1" }).IntValue("index", 0), "negative integer consumed");
+        Throws<ArgumentException>(() => Options.Parse(new[] { "--index", "nope" }).IntValue("index", 0),
+            "invalid integer rejected");
+        Throws<ArgumentException>(() => Options.Parse(new[] { "--gamma", "nope" }).DoubleValue("gamma", 2.2),
+            "invalid number rejected");
+        True(Options.Parse(new[] { "--label" }).Value("label") is null, "missing value left null");
+        Equal(0, Options.Parse(new[] { "--flag-only" }).Positionals.Count, "unknown flag does not eat next token");
     }
 
     private static void TestRtxHdrUnlock()
