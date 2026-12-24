@@ -137,24 +137,24 @@ public partial class MainWindow : Window
             case 1:
                 TrayCycleButton.Tag = "Mode1";
                 TrayCycleButton.ToolTip =
-                    "Tray behavior 1/3 — minimize to tray only: the minimize button hides to the tray; Close exits. Click for 2/3 (close to tray).";
+                    "1/3 Normal — minimize to taskbar, Close exits. Click for 2/3 Minimize to tray.";
                 break;
             case 2:
                 TrayCycleButton.Tag = "Mode2";
                 TrayCycleButton.ToolTip =
-                    "Tray behavior 2/3 — close to tray: the close button (and Alt+F4) hides to the tray; minimize stays on the taskbar. Click for 3/3 (normal).";
+                    "2/3 Minimize to tray — Minimize hides to tray, Close exits. Click for 3/3 Exit to tray.";
                 break;
             default:
                 TrayCycleButton.Tag = "Mode3";
                 TrayCycleButton.ToolTip =
-                    "Tray behavior 3/3 — normal: minimize goes to the taskbar and Close exits. Click for 1/3 (minimize to tray only).";
+                    "3/3 Exit to tray — Close/Alt+F4 hides to tray, minimize stays on taskbar. Click for 1/3 Normal.";
                 break;
         }
 
         if (MinimizeButton is not null)
-            MinimizeButton.ToolTip = trayBehavior == 1 ? "Minimize to tray" : "Minimize to taskbar";
+            MinimizeButton.ToolTip = trayBehavior == 2 ? "Minimize to tray" : "Minimize to taskbar";
         if (CloseButton is not null)
-            CloseButton.ToolTip = trayBehavior == 2 ? "Close to tray (Exit from the tray icon menu to quit)" : "Close";
+            CloseButton.ToolTip = trayBehavior == 3 ? "Exit to tray (Exit from tray menu to quit)" : "Close";
     }
 
     private void TrayCycle_Click(object sender, RoutedEventArgs e)
@@ -323,7 +323,7 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (!_exitRequested && _viewModel.TrayBehavior == 2)
+        if (!_exitRequested && _viewModel.TrayBehavior == 3)
         {
             // Mode 2 (close to tray): the close button / Alt+F4 hides to the tray;
             // only Exit from the tray icon menu really quits.
@@ -498,7 +498,7 @@ public partial class MainWindow : Window
 
     private void Minimize_Click(object sender, RoutedEventArgs e)
     {
-        if (_viewModel.TrayBehavior == 1)
+        if (_viewModel.TrayBehavior == 2)
             MinimizeToTray();
         else
             WindowState = WindowState.Minimized;
@@ -509,7 +509,7 @@ public partial class MainWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        if (_viewModel.TrayBehavior == 2)
+        if (_viewModel.TrayBehavior == 3)
             MinimizeToTray();
         else
             Close();

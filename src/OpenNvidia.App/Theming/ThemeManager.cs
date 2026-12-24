@@ -30,6 +30,9 @@ public static class ThemeManager
     /// </summary>
     public static int TrayBehavior => _trayBehavior;
 
+    /// <summary>Current tray behavior order; 2 reordered 1=normal, 2=minimize to tray, 3=exit to tray.</summary>
+    public const int CurrentTrayBehaviorOrder = 2;
+
     /// <summary>Persists the tray-behavior mode (clamped to 1..3).</summary>
     public static void SetTrayBehavior(int value)
     {
@@ -73,6 +76,21 @@ public static class ThemeManager
     private static bool _checkForUpdates = true;
 
     private static DateTimeOffset? _lastUpdateCheckUtc;
+
+    private static int _updateCheckIntervalHours = 3;
+
+    /// <summary>Automatic release-check interval in hours (default 3).</summary>
+    public static int UpdateCheckIntervalHours => _updateCheckIntervalHours;
+
+    /// <summary>Persists the automatic release-check interval (clamped 1..168 hours).</summary>
+    public static void SetUpdateCheckIntervalHours(int value)
+    {
+        value = value is >= 1 and <= 168 ? value : 3;
+        if (_updateCheckIntervalHours == value)
+            return;
+        _updateCheckIntervalHours = value;
+        Save();
+    }
 
     /// <summary>Remembered Options toggle for automatic GitHub release checks (default on).</summary>
     public static bool CheckForUpdates => _checkForUpdates;
@@ -145,7 +163,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, CheckForUpdates = _checkForUpdates, LastUpdateCheckUtc = _lastUpdateCheckUtc, TrayBehavior = _trayBehavior, LiveFiltersEnabledByGame = _liveFiltersByGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, CheckForUpdates = _checkForUpdates, UpdateCheckIntervalHours = _updateCheckIntervalHours, LastUpdateCheckUtc = _lastUpdateCheckUtc, TrayBehavior = _trayBehavior, TrayBehaviorOrder = CurrentTrayBehaviorOrder, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -260,6 +278,7 @@ public static class ThemeManager
                 _experimentalFeatures = false;
                 _previewSelectedFilter = false;
                 _checkForUpdates = true;
+                _updateCheckIntervalHours = 3;
                 _lastUpdateCheckUtc = null;
                 _trayBehavior = 1;
                 _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -271,8 +290,17 @@ public static class ThemeManager
             _experimentalFeatures = settings?.ExperimentalFeatures ?? false;
             _previewSelectedFilter = settings?.PreviewSelectedFilter ?? false;
             _checkForUpdates = settings?.CheckForUpdates ?? true;
+            _updateCheckIntervalHours = settings?.UpdateCheckIntervalHours is >= 1 and <= 168
+                ? settings.UpdateCheckIntervalHours
+                : 3;
             _lastUpdateCheckUtc = settings?.LastUpdateCheckUtc;
-            _trayBehavior = settings?.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
+            int tray = settings?.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
+            if ((settings?.TrayBehaviorOrder ?? 1) < CurrentTrayBehaviorOrder)
+            {
+                // Order 1 -> 2 migration: old 1 (min trim) -> 2; old 2 (close tray) -> 3; old 3 (normal) -> 1.
+                tray = tray switch { 1 => 2, 2 => 3, _ => 1 };
+            }
+            _trayBehavior = tray;
             _liveFiltersByGame = settings?.LiveFiltersEnabledByGame is { } saved
                 ? new Dictionary<string, bool>(saved, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -284,6 +312,7 @@ public static class ThemeManager
             _experimentalFeatures = false;
             _previewSelectedFilter = false;
             _checkForUpdates = true;
+            _updateCheckIntervalHours = 3;
             _lastUpdateCheckUtc = null;
             _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -295,6 +324,7 @@ public static class ThemeManager
             _experimentalFeatures = false;
             _previewSelectedFilter = false;
             _checkForUpdates = true;
+            _updateCheckIntervalHours = 3;
             _lastUpdateCheckUtc = null;
             _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -314,9 +344,13 @@ public static class ThemeManager
 
         public bool CheckForUpdates { get; set; } = true;
 
+        public int UpdateCheckIntervalHours { get; set; } = 3;
+
         public DateTimeOffset? LastUpdateCheckUtc { get; set; }
 
         public int TrayBehavior { get; set; } = 1;
+
+        public int TrayBehaviorOrder { get; set; } = 1;
 
         public Dictionary<string, bool> LiveFiltersEnabledByGame { get; set; } = new();
     }

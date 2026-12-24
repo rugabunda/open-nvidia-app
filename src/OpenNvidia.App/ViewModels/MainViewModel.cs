@@ -20,6 +20,9 @@ namespace OpenNvidia.App.ViewModels;
 /// <summary>One option in the Options tab's minimize / tray behavior selector.</summary>
 public sealed record TrayBehaviorOption(int Value, string Label);
 
+/// <summary>One option in the Options tab's automatic update-check interval selector.</summary>
+public sealed record UpdateIntervalOption(int Hours, string Label);
+
 /// <summary>Which rows the driver-settings table shows.</summary>
 public enum SettingsViewMode
 {
@@ -51,7 +54,6 @@ public sealed class MainViewModel : ObservableObject
     private const int TabProfiles = 1;
     private const int TabGlobal = 2;
     private const int TabOptions = 3;
-    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(3);
 
     private static readonly SettingDefinition HdrEnableDef = SettingCatalog.RtxHdrEnable;
     private static readonly SettingDefinition HdrFlagsDef = SettingCatalog.RtxHdrDriverFlags;
@@ -137,9 +139,11 @@ public sealed class MainViewModel : ObservableObject
         ? "Registered for the current user under HKCU\\...\\Run; no administrator rights required."
         : "Adds the current nvoc-gui.exe to your user startup under HKCU\\...\\Run; no administrator rights required.";
     private bool _isCheckingForUpdates;
-    private string _updateStatusText = ThemeManager.LastUpdateCheckUtc is { } lastCheck
-        ? $"Last checked {lastCheck.ToLocalTime():yyyy-MM-dd HH:mm}."
-        : "Not checked yet.";
+    private int _updateCheckIntervalHours = ThemeManager.UpdateCheckIntervalHours;
+    private string _updateStatusText = string.Empty;
+    private string _lastCheckedText = ThemeManager.LastUpdateCheckUtc is { } lastCheck
+        ? $"Last checked: {lastCheck.ToLocalTime():yyyy-MM-dd HH:mm}"
+        : "Last checked: never";
     private string? _updateReleaseUrl;
     private int _trayBehavior = ThemeManager.TrayBehavior;
     private string? _unlockGpuName;
@@ -243,9 +247,19 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Minimize / close options matching the top-bar tray-cycle button and persisted setting.</summary>
     public TrayBehaviorOption[] TrayBehaviorOptions { get; } =
     {
-        new(1, "Minimize to tray only"),
-        new(2, "Close to tray"),
-        new(3, "Normal (minimize to taskbar, close exits)"),
+        new(1, "1 · Normal"),
+        new(2, "2 · Minimize to tray"),
+        new(3, "3 · Exit to tray"),
+    };
+
+    /// <summary>Available automatic update-check intervals.</summary>
+    public UpdateIntervalOption[] UpdateIntervalOptions { get; } =
+    {
+        new(1, "Every hour"),
+        new(3, "Every 3 hours"),
+        new(6, "Every 6 hours"),
+        new(12, "Every 12 hours"),
+        new(24, "Every 24 hours"),
     };
 
     /// <summary>
@@ -291,10 +305,38 @@ public sealed class MainViewModel : ObservableObject
 
     public bool IsNotCheckingForUpdates => !_isCheckingForUpdates;
 
+    public int UpdateCheckIntervalHours
+    {
+        get => _updateCheckIntervalHours;
+        set
+        {
+            value = value is >= 1 and <= 168 ? value : 3;
+            if (!Set(ref _updateCheckIntervalHours, value))
+                return;
+            ThemeManager.SetUpdateCheckIntervalHours(value);
+            if (CheckForUpdates)
+                _ = CheckForUpdatesOnStartupAsync();
+        }
+    }
+
     public string UpdateStatusText
     {
         get => _updateStatusText;
-        private set => Set(ref _updateStatusText, value);
+        private set
+        {
+            if (!Set(ref _updateStatusText, value))
+                return;
+            OnPropertyChanged(nameof(UpdateStatusVisibility));
+        }
+    }
+
+    public Visibility UpdateStatusVisibility =>
+        string.IsNullOrWhiteSpace(_updateStatusText) ? Visibility.Collapsed : Visibility.Visible;
+
+    public string LastCheckedText
+    {
+        get => _lastCheckedText;
+        private set => Set(ref _lastCheckedText, value);
     }
 
     public string? UpdateReleaseUrl => _updateReleaseUrl;
@@ -345,12 +387,9 @@ public sealed class MainViewModel : ObservableObject
             return;
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        if (ThemeManager.LastUpdateCheckUtc is { } last && now - last < UpdateCheckInterval)
-        {
-            UpdateStatusText =
-                $"Last checked {last.ToLocalTime():yyyy-MM-dd HH:mm}. Automatic checks run at most once every 3 hours.";
+        TimeSpan interval = TimeSpan.FromHours(UpdateCheckIntervalHours);
+        if (ThemeManager.LastUpdateCheckUtc is { } last && now - last < interval)
             return;
-        }
 
         await RunUpdateCheckAsync();
     }
@@ -366,28 +405,30 @@ public sealed class MainViewModel : ObservableObject
     private async Task RunUpdateCheckAsync()
     {
         IsCheckingForUpdates = true;
-        UpdateStatusText = "Checking GitHub releases anonymously...";
+        UpdateStatusText = "Checking…";
         try
         {
             UpdateCheckResult result = await UpdateChecker.CheckLatestAsync(VersionText);
-            ThemeManager.SetLastUpdateCheckUtc(DateTimeOffset.UtcNow);
+            DateTimeOffset checkedAt = DateTimeOffset.UtcNow;
+            ThemeManager.SetLastUpdateCheckUtc(checkedAt);
+            LastCheckedText = $"Last checked: {checkedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
             if (!result.Success)
             {
                 _updateReleaseUrl = null;
-                UpdateStatusText = $"Update check failed: {result.Error ?? "unknown error"}.";
+                UpdateStatusText = $"Check failed: {result.Error ?? "unknown error"}";
             }
             else if (result.Release is { } release)
             {
                 _updateReleaseUrl = release.Url;
                 UpdateStatusText = result.UpdateAvailable
-                    ? $"Update available: {release.Tag} (this build is {UpdateChecker.MajorMinorPatch(VersionText)})."
-                    : $"Up to date — latest release is {release.Tag} ({release.Name ?? release.Version}).";
+                    ? $"Update available: {release.Tag}"
+                    : $"Up to date: {release.Tag}";
             }
         }
         catch (Exception ex)
         {
             _updateReleaseUrl = null;
-            UpdateStatusText = $"Update check failed: {ex.Message}";
+            UpdateStatusText = $"Check failed: {ex.Message}";
         }
         finally
         {

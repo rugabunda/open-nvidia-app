@@ -35,15 +35,16 @@ profile.
 The **Options** tab holds app-wide settings:
 
 - **Check for updates automatically** — anonymous GitHub Releases check
-  (public API only; no account, token, identifiers or telemetry), throttled to
-  at most once every 3 hours, with a manual **Check now** and release link.
+  (public API only; no account, token, identifiers or telemetry) at a chosen
+  interval (default 3 hours; 1/3/6/12/24 h), with manual **Check now**, inline
+  **Last checked**, and a release link.
 - **Features** — Auto-select running game, Experimental RTX HDR options, and
   immediate Preview for the selected live filter.
 - **Start with Windows** — per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
   registration for `nvoc-gui.exe` (no admin required).
 - **Minimize & tray** — dropdown listing the same three behaviors as the
-  top-bar tray-cycle button (minimize to tray only, close to tray, normal),
-  persisted and synced both ways.
+  top-bar tray-cycle button: **1 Normal**, **2 Minimize to tray**,
+  **3 Exit to tray**; persisted and synced both ways.
 
 ## What works today
 

@@ -11,14 +11,17 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   Experimental RTX HDR options, Preview selected live filter).
 - **Check for updates automatically**: anonymous GitHub Releases API check
   (`api.github.com/repos/rugabunda/open-nvidia-app/releases/latest`, public
-  endpoint only, no account/token/telemetry), throttled to at most once every
-  3 hours on startup and by a background timer; manual **Check now** ignores
-  the throttle and an **Open release page** button opens the latest release.
+  endpoint only, no account/token/telemetry) on a selectable interval (default
+  3 hours; 1/3/6/12/24 h), run on startup and by a background timer; terse
+  inline **Last checked**, manual **Check now** (ignores throttle), status line
+  and an **Open release page** link.
 - **Start with Windows**: per-user HKCU Run registration for `nvoc-gui.exe`
   (no elevation, quoted path, removable).
 - **Minimize & tray** dropdown in Options lists the same three behaviors as
-  the top-bar tray-cycle button (minimize to tray only, close to tray, normal);
-  both controls edit the shared persisted `TrayBehavior` setting.
+  the top-bar tray-cycle button: **1 Normal**, **2 Minimize to tray**,
+  **3 Exit to tray** (green); both controls edit the shared persisted
+  `TrayBehavior` setting. Existing settings migrate from the old order
+  (`TrayBehaviorOrder` 1 → 2) so the user's chosen behavior is preserved.
 
 ### Live filters: armed state and clearer connect failures
 
