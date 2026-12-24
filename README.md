@@ -38,13 +38,20 @@ The **Options** tab holds app-wide settings:
   (public API only; no account, token, identifiers or telemetry) at a chosen
   interval (default 3 hours; 1/3/6/12/24 h), with manual **Check now**, inline
   **Last checked**, and a release link.
-- **Features** — Auto-select running game, Experimental RTX HDR options,
-  immediate Preview for the selected live filter, and Claim NvCamera
-  automatically.
-- **Start with Windows** — per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
-  registration for `nvoc-gui.exe` (no admin required); optional **No splash
-  screen on startup** and **Start minimized** (hidden to tray).
-- **Minimize & tray** — dropdown listing the same three behaviors as the
+- **Features** - Auto-select running game, Claim NvCamera automatically,
+  immediate Preview for the selected live filter, and Experimental RTX HDR
+  options (last).
+- **NVIDIA _nvtopps plugin** - displays/toggles the Display Container's
+  `_nvtopps` plugin (`DisableLoad`; restarts the container, needs admin).
+  Explains that disabling it is only the SSD-write bug workaround and breaks
+  live RTX HDR / RTX Dynamic Vibrance (NVAPI `-132`) on the next game launch
+  (enabling applies live immediately). Turning Windows HDR on or selecting
+  RTX HDR Overlay mode offers to enable it when disabled.
+- **Startup** - **Start with Windows** per-user
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` registration for
+  `nvoc-gui.exe` (no admin required), optional **No splash screen on startup**
+  and **Start minimized** (hidden to tray), plus **Create Start Menu shortcut**.
+- **Minimize & tray** - dropdown listing the same three behaviors as the
   top-bar tray-cycle button: **1 Normal**, **2 Minimize to tray**,
   **3 Exit to tray**; persisted and synced both ways.
 - **Overlay hotkey** — click **Change hotkey**, press a modifier + key
@@ -91,7 +98,7 @@ laptop flag, DCH and driver type only.
 | Full driver-settings table (`nvoc settings <profile> --all`) | verified live: 200 settings exposed by driver 621.47 |
 | Curated default settings view (NVIDIA App style; legacy toggle) | verified live: 14 default rows, 23 with the legacy group, on driver 621.47 |
 | GUI driver-settings editing (NPI-style, DWORD/boolean/enum) | editing bindings verified live; writes reuse the verified DRS write+backup path |
-| Live classic filters: MessageBus client, AnselIpc codec, `NvCameraSession`, Live filters panel (Enable arms and auto-connects when the game runs, Disable cancels; Claim NvCamera closes the official overlay hosts and claims `Ansel:NvCameraControl`; 18-filter catalogue, add/remove/reset stack, real-time sliders and booleans) | verified live on Cyberpunk 2077 (IPC 7.9.0, 18 filters + 1 stack filter after Claim; `Details.fx` at stack 0, Vignette Intensity 50→85→50 read-back, GUI add + slider drag confirmed) |
+| Live classic filters: MessageBus client, AnselIpc codec, `NvCameraSession`, Live filters panel (Enable arms and auto-connects when the game runs, Disable cancels and clears the active live stack; Claim NvCamera closes the official overlay hosts and claims `Ansel:NvCameraControl`; 18-filter catalogue, add/remove/reset stack, real-time sliders and booleans) | verified live on Cyberpunk 2077 (IPC 7.9.0, 18 filters + 1 stack filter after Claim; Disable cleared an active Auto Depth of Field filter 1→0; `Details.fx` at stack 0, Vignette Intensity 50→85→50 read-back, GUI add + slider drag confirmed) |
 | Games tab **Auto**: follows the running game (foreground first, else latest started) and selects its profile | verified live (auto-selected Cyberpunk 2077 in under a minute) |
 | Offline classic-filter presets: 18-filter/73-control catalog, IndexedDB `FilterPresets_v1` editor, guarded overlay-closed store I/O, `nvoc filters list/show` (read-only) | Core verified with 8 synthetic-fixture tests; live store read confirmed |
 

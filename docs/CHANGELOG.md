@@ -5,6 +5,26 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased - 2026-12-23
 
+### Live filters stop + NVIDIA _nvtopps control
+
+- **Disable Live filters** now clears the game's active live filter stack
+  (`ResetEntireStack`, then closes the Ansel session with
+  `leaveFiltersEnabled=false`) instead of leaving filters operating. Verified
+  live in Cyberpunk 2077: active Auto Depth of Field stack went 1 → 0.
+- Options gained an **NVIDIA _nvtopps plugin** card after Features and before
+  Startup (Startup directly above Minimize & tray; NVIDIA App stays bottom)
+  that toggles the Display Container's `DisableLoad` setting and restarts the
+  container (admin required). Copy explains it is the SSD-write bug workaround
+  and disabling it breaks live RTX HDR / RTX Dynamic Vibrance (NVAPI `-132`);
+  enabling applies live immediately, disabling takes full effect on the next
+  game launch. Features order is now Auto-select, Claim NvCamera, Preview,
+  Experimental RTX HDR (last).
+- Turning Windows HDR on or selecting RTX HDR **Overlay** mode while
+  `_nvtopps` is disabled shows a popup explaining the requirement and offers
+  one-click Enable (or elevated restart when not admin). RTX HDR info popups
+  now mention the requirement terse.
+- Options layout locked in AGENTS.md rule 9 for future changes.
+
 ### Startup options
 
 - Options > Startup gained persisted **No splash screen on startup** (skip
