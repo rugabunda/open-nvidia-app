@@ -2641,6 +2641,7 @@ public sealed class MainViewModel : ObservableObject
                 FileName = path,
                 UseShellExecute = true,
                 Verb = "runas",
+                Arguments = "--replace",
             });
 
             Application.Current.Shutdown();

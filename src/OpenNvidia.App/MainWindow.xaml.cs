@@ -177,7 +177,7 @@ public partial class MainWindow : Window
     /// <summary>Called after startup initialization when Options > Start minimized is enabled.</summary>
     public void StartHiddenInTray() => MinimizeToTray();
 
-    private void RestoreFromTray()
+    public void RestoreFromTray()
     {
         if (!IsVisible)
         {

@@ -11,9 +11,25 @@ public partial class App : Application
 {
     private static readonly TimeSpan MinimumSplashTime = TimeSpan.FromMilliseconds(1200);
 
+    private SingleInstanceGuard? _singleInstance;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        bool replace = e.Args.Any(arg =>
+            string.Equals(arg, "--replace", StringComparison.OrdinalIgnoreCase));
+        _singleInstance = new SingleInstanceGuard();
+        if (!_singleInstance.TryAcquire(replace ? TimeSpan.FromSeconds(30) : TimeSpan.Zero))
+        {
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            Shutdown(0);
+            return;
+        }
+
+        _singleInstance.ActivationRequested += () =>
+            Dispatcher.BeginInvoke(new Action(RestoreExistingInstance));
 
         // Load persisted settings before deciding whether to show the splash window.
         ThemeManager.Initialize();
@@ -75,5 +91,25 @@ public partial class App : Application
             if (splash is not null)
                 await splash.FadeOutAndCloseAsync();
         }
+    }
+
+    private void RestoreExistingInstance()
+    {
+        if (MainWindow is MainWindow main)
+        {
+            main.RestoreFromTray();
+        }
+        else if (MainWindow is { } window)
+        {
+            window.Show();
+            window.Activate();
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _singleInstance?.Dispose();
+        _singleInstance = null;
+        base.OnExit(e);
     }
 }
