@@ -32,6 +32,14 @@ public sealed record UpdateIntervalOption(int Hours, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>Payload for the custom in-app Open NVIDIA App update popup.</summary>
+public sealed record AppUpdateNotificationInfo(
+    string Title,
+    string Message,
+    string MetaText,
+    string ReleaseUrl,
+    string Changelog);
+
 /// <summary>One option in the Drivers tab's driver-type selector.</summary>
 public sealed record DriverTypeOption(bool Studio, string Label)
 {
@@ -385,6 +393,9 @@ public sealed class MainViewModel : ObservableObject
         ? $"Last checked: {lastCheck.ToLocalTime():yyyy-MM-dd HH:mm}"
         : "Last checked: never";
     private string? _updateReleaseUrl;
+    private bool _updateAvailable;
+    private AppUpdateNotificationInfo? _latestAppUpdate;
+    private string? _notifiedAppUpdateVersion;
     private int _trayBehavior = ThemeManager.TrayBehavior;
     private bool _isCheckingDrivers;
     private bool _isRestartingDriver;
@@ -591,6 +602,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Raised after an automatic check finds a newer NVIDIA driver (title, message).</summary>
     public event Action<string, string>? DriverUpdateNotification;
+
+    /// <summary>Raised after an automatic check finds a newer Open NVIDIA App release.</summary>
+    public event Action<AppUpdateNotificationInfo>? AppUpdateNotification;
 
     /// <summary>Selected driver type (Game Ready or Studio).</summary>
     public DriverTypeOption SelectedDriverTypeOption
@@ -917,6 +931,12 @@ public sealed class MainViewModel : ObservableObject
     public Visibility UpdateReleaseVisibility =>
         string.IsNullOrWhiteSpace(_updateReleaseUrl) ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>Latest detected app update payload (for reopening the in-app card from Options).</summary>
+    public AppUpdateNotificationInfo? LatestAppUpdate => _latestAppUpdate;
+
+    public Visibility UpdateDetailsVisibility =>
+        _updateAvailable && _latestAppUpdate is not null ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>Options: per-user Start with Windows registration (HKCU Run).</summary>
     public bool StartWithWindows
     {
@@ -1104,7 +1124,7 @@ public sealed class MainViewModel : ObservableObject
         if (ThemeManager.LastUpdateCheckUtc is { } last && now - last < interval)
             return;
 
-        await RunUpdateCheckAsync();
+        await RunUpdateCheckAsync(isAuto: true);
     }
 
     /// <summary>Manual Check now: ignores the 3-hour throttle and the automatic toggle.</summary>
@@ -1115,7 +1135,24 @@ public sealed class MainViewModel : ObservableObject
         await RunUpdateCheckAsync();
     }
 
-    private async Task RunUpdateCheckAsync()
+    private AppUpdateNotificationInfo CreateAppUpdateInfo(ReleaseInfo release)
+    {
+        string installed = UpdateChecker.MajorMinorPatch(VersionText);
+        string meta = string.IsNullOrWhiteSpace(release.Name) ? release.Tag : release.Name!.Trim();
+        if (!meta.Contains(release.Tag, StringComparison.OrdinalIgnoreCase))
+            meta += $" · {release.Tag}";
+        string changelog = string.IsNullOrWhiteSpace(release.Body)
+            ? "No release notes were published for this version."
+            : release.Body!.Trim();
+        return new AppUpdateNotificationInfo(
+            "Open NVIDIA App update available",
+            $"Version {release.Version} is available. You are on {installed}.",
+            meta,
+            release.Url,
+            changelog);
+    }
+
+    private async Task RunUpdateCheckAsync(bool isAuto = false)
     {
         IsCheckingForUpdates = true;
         UpdateStatusText = "Checking…";
@@ -1128,25 +1165,46 @@ public sealed class MainViewModel : ObservableObject
             if (!result.Success)
             {
                 _updateReleaseUrl = null;
+                _updateAvailable = false;
+                _latestAppUpdate = null;
                 UpdateStatusText = $"Check failed: {result.Error ?? "unknown error"}";
             }
             else if (result.Release is { } release)
             {
                 _updateReleaseUrl = release.Url;
+                _updateAvailable = result.UpdateAvailable;
                 UpdateStatusText = result.UpdateAvailable
                     ? $"Update available: {release.Tag}"
                     : $"Up to date: {release.Tag}";
+                if (result.UpdateAvailable)
+                {
+                    _latestAppUpdate = CreateAppUpdateInfo(release);
+                    if (isAuto
+                        && !string.Equals(_notifiedAppUpdateVersion, release.Version, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _notifiedAppUpdateVersion = release.Version;
+                        AppUpdateNotification?.Invoke(_latestAppUpdate);
+                    }
+                }
+                else
+                {
+                    _latestAppUpdate = null;
+                }
             }
         }
         catch (Exception ex)
         {
             _updateReleaseUrl = null;
+            _updateAvailable = false;
+            _latestAppUpdate = null;
             UpdateStatusText = $"Check failed: {ex.Message}";
         }
         finally
         {
             OnPropertyChanged(nameof(UpdateReleaseUrl));
             OnPropertyChanged(nameof(UpdateReleaseVisibility));
+            OnPropertyChanged(nameof(LatestAppUpdate));
+            OnPropertyChanged(nameof(UpdateDetailsVisibility));
             IsCheckingForUpdates = false;
         }
     }

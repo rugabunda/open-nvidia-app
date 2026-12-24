@@ -5,6 +5,12 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased
 
+- Automatic Open NVIDIA App release checks now open a custom pinned update card
+  bottom-right (stays until dismissed) with **Show changelog** (expands the
+  window with a scrollable, formatted in-app changelog pulled from the GitHub
+  release body), **Later**, and **Download update** (opens the release page).
+  `UpdateChecker` now parses the release `body`; Options adds a **Changelog**
+  button to reopen the update card while an update is available.
 - Automatic NVIDIA driver update checks now show a custom themed pinned
   notification card bottom-right (topmost, stays until dismissed) with app
   icon, driver version/release metadata, and Release details / TechPowerUp

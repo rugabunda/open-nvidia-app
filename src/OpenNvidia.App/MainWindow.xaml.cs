@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private bool _closeDisconnectStarted;
     private bool _allowClose;
     private Views.DriverUpdateNotificationWindow? _driverUpdateNotification;
+    private Views.AppUpdateNotificationWindow? _appUpdateNotification;
     private readonly TaskCompletionSource _initializationCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Completes after the first Loaded pass has loaded profiles, games and GPU info.</summary>
@@ -45,6 +46,7 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _viewModel.DriverUpdateNotification += OnDriverUpdateNotification;
+        _viewModel.AppUpdateNotification += OnAppUpdateNotification;
         _overlayWindow = new OverlayWindow(_viewModel);
         _overlayWindow.HideRequested += HideOverlay;
         _autoGameTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
@@ -66,12 +68,15 @@ public partial class MainWindow : Window
             _overlayWindow.Close();
             _driverUpdateNotification?.Close();
             _driverUpdateNotification = null;
+            _appUpdateNotification?.Close();
+            _appUpdateNotification = null;
             _trayIcon?.Dispose();
             _trayIcon = null;
             _trayMenu?.Dispose();
             _trayMenu = null;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.DriverUpdateNotification -= OnDriverUpdateNotification;
+            _viewModel.AppUpdateNotification -= OnAppUpdateNotification;
             _viewModel.LiveFilters.DisposeSession();
         };
         InitializeTrayIcon();
@@ -481,6 +486,37 @@ public partial class MainWindow : Window
     {
         _ = _viewModel.CheckForUpdatesOnStartupAsync();
         _ = _viewModel.CheckDriversOnStartupAsync();
+    }
+
+    private void OnAppUpdateNotification(AppUpdateNotificationInfo info)
+    {
+        try
+        {
+            _appUpdateNotification?.Close();
+            var notification = new Views.AppUpdateNotificationWindow(
+                info.Title,
+                info.Message,
+                info.MetaText,
+                info.ReleaseUrl,
+                info.Changelog);
+            notification.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_appUpdateNotification, notification))
+                    _appUpdateNotification = null;
+            };
+            _appUpdateNotification = notification;
+            notification.Show();
+        }
+        catch
+        {
+            // In-app update notification is best-effort.
+        }
+    }
+
+    private void ViewUpdateDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.LatestAppUpdate is { } info)
+            OnAppUpdateNotification(info);
     }
 
     private void OnDriverUpdateNotification(string title, string message)

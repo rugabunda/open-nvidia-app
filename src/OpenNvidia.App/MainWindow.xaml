@@ -527,11 +527,17 @@
                                                FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"
                                                AutomationProperties.Name="Last update check"/>
                                     <Button Content="Open release page" Style="{StaticResource ActionButton}"
-                                            Padding="10,4" MinWidth="0" Margin="0"
+                                            Padding="10,4" MinWidth="0" Margin="0,0,8,0"
                                             Visibility="{Binding UpdateReleaseVisibility}"
                                             Click="OpenUpdateRelease_Click"
                                             AutomationProperties.Name="Open release page"
                                             ToolTip="Open the latest release page on GitHub in your browser."/>
+                                    <Button Content="Changelog" Style="{StaticResource ActionButton}"
+                                            Padding="10,4" MinWidth="0" Margin="0"
+                                            Visibility="{Binding UpdateDetailsVisibility}"
+                                            Click="ViewUpdateDetails_Click"
+                                            AutomationProperties.Name="View app update changelog"
+                                            ToolTip="Open the in-app update card with the release changelog."/>
                                 </StackPanel>
                                 <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource Muted}"
                                            Visibility="{Binding UpdateStatusVisibility}"

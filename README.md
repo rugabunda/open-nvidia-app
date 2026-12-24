@@ -34,10 +34,14 @@ profile.
 
 The **Options** tab holds app-wide settings:
 
-- **Check for updates automatically** — anonymous GitHub Releases check
+- **Check for updates automatically** - anonymous GitHub Releases check
   (public API only; no account, token, identifiers or telemetry) at a chosen
   interval (default 3 hours; 1/3/6/12/24 h), with manual **Check now**, inline
-  **Last checked**, and a release link.
+  **Last checked**, and a release link. When a newer public release is found,
+  a pinned in-app update card appears bottom-right with **Download update**,
+  **Later**, and **Show changelog** (expands to a scrollable, formatted
+  in-app changelog fetched from the release body). While an update is
+  available, a **Changelog** button in Options reopens the card.
 - **Features** - Auto-select running game, Claim NvCamera automatically,
   **Enable NVIDIA _nvtopps plugin** (orange checkbox with orange
   **(Required for RTX HDR)** text and an **(i)** popup explaining the

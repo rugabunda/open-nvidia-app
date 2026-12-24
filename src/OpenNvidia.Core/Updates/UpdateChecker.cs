@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace OpenNvidia.Core.Updates;
 
 /// <summary>One public GitHub release's fields relevant to update checks.</summary>
-public sealed record ReleaseInfo(string Tag, string Version, string Url, string? Name);
+public sealed record ReleaseInfo(string Tag, string Version, string Url, string? Name, string? Body);
 
 /// <summary>Result of checking the repository's latest GitHub release.</summary>
 public sealed record UpdateCheckResult(bool Success, bool UpdateAvailable, ReleaseInfo? Release, string? Error);
@@ -84,7 +84,7 @@ public static class UpdateChecker
         string version = tag.Trim().TrimStart('v', 'V');
         if (version.Length == 0)
             return null;
-        return new ReleaseInfo(tag.Trim(), version, url.Trim(), GetString(doc.RootElement, "name"));
+        return new ReleaseInfo(tag.Trim(), version, url.Trim(), GetString(doc.RootElement, "name"), GetString(doc.RootElement, "body"));
     }
 
     /// <summary>

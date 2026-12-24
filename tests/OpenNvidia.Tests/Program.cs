@@ -152,6 +152,7 @@ internal static class Program
           "tag_name": "v0.3.1",
           "html_url": "https://github.com/rugabunda/open-nvidia-app/releases/tag/v0.3.1",
           "name": "Open NVIDIA App 0.3.1",
+          "body": "## What's new\n- Update card changelog",
           "draft": false,
           "prerelease": false
         }
@@ -162,6 +163,7 @@ internal static class Program
         Equal("0.3.1", info.Version, "version");
         Equal("https://github.com/rugabunda/open-nvidia-app/releases/tag/v0.3.1", info.Url, "url");
         Equal("Open NVIDIA App 0.3.1", info.Name, "name");
+        Equal("## What's new\n- Update card changelog", info.Body, "release body changelog");
         True(UpdateChecker.ParseLatestRelease("""{"tag_name":""}""") is null, "missing url rejected");
         True(UpdateChecker.ParseLatestRelease("[]") is null, "array rejected");
         Throws<JsonException>(() => UpdateChecker.ParseLatestRelease("not json"), "malformed json rejected");
