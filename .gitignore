@@ -6,8 +6,9 @@
 # Local version backups (source/build ZIPs), see versions/README.md.
 /versions/
 
-# Pre-build / ad-hoc archives kept on disk only.
+# Pre-build / ad-hoc archives and crash dumps kept on disk only.
 *.zip
+*.dmp
 
 # Build outputs
 [Bb]in/
