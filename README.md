@@ -38,8 +38,9 @@ The **Options** tab holds app-wide settings:
   (public API only; no account, token, identifiers or telemetry) at a chosen
   interval (default 3 hours; 1/3/6/12/24 h), with manual **Check now**, inline
   **Last checked**, and a release link.
-- **Features** — Auto-select running game, Experimental RTX HDR options, and
-  immediate Preview for the selected live filter.
+- **Features** — Auto-select running game, Experimental RTX HDR options,
+  immediate Preview for the selected live filter, and Claim NvCamera
+  automatically.
 - **Start with Windows** — per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
   registration for `nvoc-gui.exe` (no admin required).
 - **Minimize & tray** — dropdown listing the same three behaviors as the
@@ -48,6 +49,10 @@ The **Options** tab holds app-wide settings:
 - **Overlay hotkey** — click **Change hotkey**, press a modifier + key
   (e.g. `Ctrl+Alt+Z`), persisted; `Esc` or leaving the window cancels, and an
   in-use combination restores the previous hotkey.
+- **NVIDIA App** (kept at the bottom of Options) — detects the official app
+  from the Windows uninstall registry and shows its version; **Uninstall
+  NVIDIA App** confirms first, then launches NVIDIA's registered uninstaller
+  elevated. The NVIDIA display driver stays installed.
 
 ## Drivers
 
@@ -85,7 +90,7 @@ laptop flag, DCH and driver type only.
 | Full driver-settings table (`nvoc settings <profile> --all`) | verified live: 200 settings exposed by driver 621.47 |
 | Curated default settings view (NVIDIA App style; legacy toggle) | verified live: 14 default rows, 23 with the legacy group, on driver 621.47 |
 | GUI driver-settings editing (NPI-style, DWORD/boolean/enum) | editing bindings verified live; writes reuse the verified DRS write+backup path |
-| Live classic filters: MessageBus client, AnselIpc codec, `NvCameraSession`, Live filters panel (Enable arms and auto-connects when the game runs, Disable cancels; 18-filter catalogue, add/remove/reset stack, real-time sliders and booleans) | verified live on Cyberpunk 2077 (IPC 7.9.0, `Details.fx` at stack 0, Vignette Intensity 50→85→50 read-back, GUI add + slider drag confirmed) |
+| Live classic filters: MessageBus client, AnselIpc codec, `NvCameraSession`, Live filters panel (Enable arms and auto-connects when the game runs, Disable cancels; Claim NvCamera closes the official overlay hosts and claims `Ansel:NvCameraControl`; 18-filter catalogue, add/remove/reset stack, real-time sliders and booleans) | verified live on Cyberpunk 2077 (IPC 7.9.0, 18 filters + 1 stack filter after Claim; `Details.fx` at stack 0, Vignette Intensity 50→85→50 read-back, GUI add + slider drag confirmed) |
 | Games tab **Auto**: follows the running game (foreground first, else latest started) and selects its profile | verified live (auto-selected Cyberpunk 2077 in under a minute) |
 | Offline classic-filter presets: 18-filter/73-control catalog, IndexedDB `FilterPresets_v1` editor, guarded overlay-closed store I/O, `nvoc filters list/show` (read-only) | Core verified with 8 synthetic-fixture tests; live store read confirmed |
 

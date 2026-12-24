@@ -5,6 +5,22 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased - 2026-12-23
 
+### Claim NvCamera, Options order and NVIDIA App uninstall
+
+- Restored the persisted **Claim NvCamera** option beside Preview in the
+  shared Live filters header and added a matching toggle under **Options >
+  Features**. When enabled, a join timeout while the official overlay owns
+  `Ansel:NvCameraControl` stops `NVIDIA Overlay.exe` hosts and retries the
+  join inside the respawn window; the failure hint also points to it.
+  Live-verified on Cyberpunk 2077 (`Connected - IPC 7.9.0 - 18 filters
+  available - 1 in stack`).
+- Added an **NVIDIA App** Options card (kept at the bottom of the tab)
+  showing the detected installed version and a confirmation-protected
+  **Uninstall NVIDIA App** button that launches NVIDIA's registered
+  uninstaller elevated; the display driver stays installed.
+- App test suite at 52/52 (Claim persistence/binding, uninstaller registry
+  name matching + `UninstallString` parsing + elevated start info).
+
 ### Review hardening
 
 - CLI writes always create the verified pre-write DRS backup (`--no-backup`
