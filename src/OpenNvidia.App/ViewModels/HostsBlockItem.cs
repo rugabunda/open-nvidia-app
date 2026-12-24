@@ -11,17 +11,22 @@ public sealed class HostsBlockItem : ObservableObject
         string domain,
         bool isBlocked,
         bool canBlock,
+        string infoText,
         Func<string, bool, bool> apply)
     {
         Domain = domain;
         _isBlocked = isBlocked;
         _canBlock = canBlock;
+        InfoText = infoText;
         _apply = apply;
     }
 
     public string Domain { get; }
 
-    /// <summary>False for driver-lookup domains while automatic driver checks are enabled.</summary>
+    /// <summary>Role/impact description shown by the per-domain (i) info popup.</summary>
+    public string InfoText { get; }
+
+    /// <summary>False for driver-check domains while automatic driver checks are enabled.</summary>
     public bool CanBlock
     {
         get => _canBlock;
@@ -40,14 +45,16 @@ public sealed class HostsBlockItem : ObservableObject
                 OnPropertyChanged();
                 return;
             }
-            if (_apply(Domain, value))
-                _isBlocked = value;
-            // Always notify so a rejected/failed toggle snaps the checkbox back.
+
+            bool previous = _isBlocked;
+            _isBlocked = value;
+            if (!_apply(Domain, value))
+                _isBlocked = previous;
             OnPropertyChanged();
         }
     }
 
-    /// <summary>Updates the checkbox state and availability together (used when driver checks toggle).</summary>
+    /// <summary>Updates the checkbox state and availability together (used by batch/driver-check updates).</summary>
     public void SetState(bool isBlocked, bool canBlock)
     {
         _isBlocked = isBlocked;

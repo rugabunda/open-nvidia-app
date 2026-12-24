@@ -718,7 +718,15 @@
                                 <StackPanel Margin="0,8,0,2">
                                     <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
                                                Margin="0,0,0,8"
-                                               Text="Adds 0.0.0.0 entries to the Windows hosts file for the selected NVIDIA telemetry domains. Changes require administrator rights. Driver check domains (gfe.nvidia.com, gfswl.geforce.com, gfwsl.geforce.com) stay unchecked while automatic NVIDIA driver checks are enabled."/>
+                                               Text="Adds 0.0.0.0 entries to the Windows hosts file for the selected NVIDIA telemetry domains. Changes require administrator rights. Driver check domains (gfe.nvidia.com, gfswl.geforce.com, gfwsl.geforce.com) stay unchecked while automatic NVIDIA driver checks are enabled. Hover a domain for details."/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="Core telemetry &amp; analytics" Style="{StaticResource Muted}"
+                                                   FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <CheckBox Content="Select all" IsChecked="{Binding SelectAllCoreHosts, Mode=TwoWay}"
+                                                  FontSize="11" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Select all core telemetry domains"
+                                                  ToolTip="Select or clear all available core telemetry domains (driver check domains remain unchecked while automatic driver checks are enabled)."/>
+                                    </StackPanel>
                                     <ItemsControl ItemsSource="{Binding HostsBlockItems}"
                                                   AutomationProperties.Name="NVIDIA telemetry domains">
                                         <ItemsControl.ItemTemplate>
@@ -729,22 +737,30 @@
                                                           FontSize="12" Margin="0,0,0,4"
                                                           ToolTipService.ShowOnDisabled="True"
                                                           AutomationProperties.Name="{Binding Domain}"
-                                                          ToolTip="Block this domain in the Windows hosts file. Driver check domains stay disabled while automatic driver checks are enabled."/>
+                                                          AutomationProperties.HelpText="{Binding InfoText}"
+                                                          ToolTip="{Binding InfoText}"/>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock Text="Optional - app, account &amp; services (breaks NVIDIA sign-in and updates)"
-                                               Style="{StaticResource Muted}" FontSize="11" FontWeight="SemiBold"
-                                               TextWrapping="Wrap" Margin="0,8,0,6"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,6">
+                                        <TextBlock Text="GeForce Experience / NVIDIA App (required for them to run properly)"
+                                                   Style="{StaticResource Muted}" FontSize="11" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                        <CheckBox Content="Select all" IsChecked="{Binding SelectAllOptionalHosts, Mode=TwoWay}"
+                                                  FontSize="11" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Select all NVIDIA App required domains"
+                                                  ToolTip="Select or clear all GeForce Experience / NVIDIA App required domains. Blocking these breaks NVIDIA App sign-in, services, and updates."/>
+                                    </StackPanel>
                                     <ItemsControl ItemsSource="{Binding OptionalHostsBlockItems}"
-                                                  AutomationProperties.Name="Optional NVIDIA app and account domains">
+                                                  AutomationProperties.Name="GeForce Experience and NVIDIA App required domains">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <CheckBox Content="{Binding Domain}"
                                                           IsChecked="{Binding IsBlocked, Mode=TwoWay}"
                                                           FontSize="12" Margin="0,0,0,4"
                                                           AutomationProperties.Name="{Binding Domain}"
-                                                          ToolTip="Block this optional domain in the Windows hosts file; breaks NVIDIA App sign-in or updates."/>
+                                                          AutomationProperties.HelpText="{Binding InfoText}"
+                                                          ToolTip="{Binding InfoText}"/>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>

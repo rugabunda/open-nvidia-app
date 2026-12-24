@@ -11,12 +11,15 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   via hosts** expander beneath the **NVIDIA App** card. Per-domain toggles
   manage a marked `0.0.0.0` block in the Windows hosts file: 27 core
   telemetry/analytics domains (including recent OpenTelemetry/metrics
-  endpoints) and a separate default-off optional group of 9 app/account/
-  services domains (breaks NVIDIA sign-in and updates). Driver check domains
-  (`gfe.nvidia.com`, `gfswl.geforce.com`, `gfwsl.geforce.com`) stay unchecked
-  and disabled while automatic driver checks are enabled and are removed from
-  the hosts block when detected. `ngx.download.nvidia.com` (DLSS/NGX updates)
-  is not included.
+  endpoints) and a separate default-off **GeForce Experience / NVIDIA App
+  (required for them to run properly)** section of 9 app/account/services
+  domains (breaks NVIDIA sign-in and updates). Each section has a **Select
+  all** checkbox; hovering a domain shows a per-domain tooltip description.
+  Driver check domains (`gfe.nvidia.com`, `gfswl.geforce.com`,
+  `gfwsl.geforce.com`) stay unchecked and disabled while automatic driver
+  checks are enabled and are removed from the hosts block when detected.
+  `ngx.download.nvidia.com` (DLSS/NGX updates) is not included. Clearing the
+  block restores the original hosts content byte-for-byte.
 
 ## 0.4.0 - 2026-12-24
 

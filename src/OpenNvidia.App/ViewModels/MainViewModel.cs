@@ -128,22 +128,121 @@ public sealed class MainViewModel : ObservableObject
     public Visibility HostsBlockStatusVisibility =>
         string.IsNullOrEmpty(_hostsBlockStatus) ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>Select-all for the core telemetry section (only enabled toggles are selected).</summary>
+    public bool SelectAllCoreHosts
+    {
+        get => _selectAllCoreHosts;
+        set
+        {
+            if (_selectAllCoreHosts == value)
+                return;
+            if (!EnsureElevatedForHosts()
+                || !ApplyHostsGroupSelection(
+                    HostsBlockItems, NvidiaTelemetryHosts.CoreDomains, value, "available core telemetry domains"))
+            {
+                OnPropertyChanged();
+                return;
+            }
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Select-all for the GeForce Experience / NVIDIA App required-domains section.</summary>
+    public bool SelectAllOptionalHosts
+    {
+        get => _selectAllOptionalHosts;
+        set
+        {
+            if (_selectAllOptionalHosts == value)
+                return;
+            if (!EnsureElevatedForHosts()
+                || !ApplyHostsGroupSelection(
+                    OptionalHostsBlockItems, NvidiaTelemetryHosts.OptionalDomains, value,
+                    "GeForce Experience / NVIDIA App domains"))
+            {
+                OnPropertyChanged();
+                return;
+            }
+            OnPropertyChanged();
+        }
+    }
+
+    private bool EnsureElevatedForHosts()
+    {
+        if (GameStateGuard.IsElevated)
+            return true;
+        if (Views.ThemedMessageDialog.Confirm(
+                "Changing the Windows hosts file requires administrator rights.\n\nRestart Open NVIDIA App as administrator now?",
+                "Administrator required",
+                "Restart"))
+        {
+            RestartElevated();
+        }
+        return false;
+    }
+
+    private bool ApplyHostsGroupSelection(
+        ObservableCollection<HostsBlockItem> items,
+        IReadOnlyList<string> groupDomains,
+        bool blocked,
+        string label)
+    {
+        try
+        {
+            var selected = new HashSet<string>(
+                NvidiaTelemetryHosts.ReadBlockedDomains(), StringComparer.OrdinalIgnoreCase);
+            foreach (string domain in groupDomains)
+                selected.Remove(domain);
+            if (blocked)
+            {
+                foreach (HostsBlockItem item in items)
+                {
+                    if (item.CanBlock)
+                        selected.Add(item.Domain);
+                }
+            }
+            if (AutoCheckDrivers)
+            {
+                foreach (string lookupDomain in NvidiaTelemetryHosts.DriverLookupDomains)
+                    selected.Remove(lookupDomain);
+            }
+            NvidiaTelemetryHosts.Save(selected);
+            foreach (HostsBlockItem item in items)
+                item.SetState(blocked && item.CanBlock, item.CanBlock);
+            HostsBlockStatus = blocked
+                ? $"Blocked all available {label}."
+                : $"Unblocked all {label}.";
+            StatusText = HostsBlockStatus;
+            RefreshSelectAllStates();
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            HostsBlockStatus = $"Could not update the hosts file: {ex.Message}";
+            Views.ThemedMessageDialog.ShowWarning(
+                "Could not update the Windows hosts file.\n\n" + ex.Message,
+                "Block NVIDIA driver telemetry");
+            return false;
+        }
+    }
+
+    private void RefreshSelectAllStates()
+    {
+        _selectAllCoreHosts = HostsBlockItems.Any(i => i.CanBlock)
+            && HostsBlockItems.Where(i => i.CanBlock).All(i => i.IsBlocked);
+        _selectAllOptionalHosts = OptionalHostsBlockItems.Any(i => i.CanBlock)
+            && OptionalHostsBlockItems.Where(i => i.CanBlock).All(i => i.IsBlocked);
+        OnPropertyChanged(nameof(SelectAllCoreHosts));
+        OnPropertyChanged(nameof(SelectAllOptionalHosts));
+    }
+
     private bool ApplyHostsDomainToggle(string domain, bool blocked)
     {
         if (AutoCheckDrivers && NvidiaTelemetryHosts.IsDriverLookupDomain(domain))
             return false;
 
-        if (!GameStateGuard.IsElevated)
-        {
-            if (Views.ThemedMessageDialog.Confirm(
-                    "Changing the Windows hosts file requires administrator rights.\n\nRestart Open NVIDIA App as administrator now?",
-                    "Administrator required",
-                    "Restart"))
-            {
-                RestartElevated();
-            }
+        if (!EnsureElevatedForHosts())
             return false;
-        }
 
         try
         {
@@ -163,6 +262,7 @@ public sealed class MainViewModel : ObservableObject
                 ? $"Blocked {domain} in the hosts file."
                 : $"Unblocked {domain} in the hosts file.";
             StatusText = HostsBlockStatus;
+            RefreshSelectAllStates();
             return true;
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
@@ -202,6 +302,11 @@ public sealed class MainViewModel : ObservableObject
 
         if (!GameStateGuard.IsElevated)
         {
+            foreach (HostsBlockItem item in HostsBlockItems)
+            {
+                if (NvidiaTelemetryHosts.IsDriverLookupDomain(item.Domain))
+                    item.SetState(item.IsBlocked, canBlock: false);
+            }
             HostsBlockStatus = "Driver check domains are still blocked in the hosts file; restart as administrator to remove them.";
             return;
         }
@@ -254,6 +359,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _showElevateButton;
     private bool _isElevated;
     private string _hostsBlockStatus = string.Empty;
+    private bool _selectAllCoreHosts;
+    private bool _selectAllOptionalHosts;
 
     private int _hdrModeIndex;
     private uint _hdrDriverFlagsRaw;
@@ -359,13 +466,16 @@ public sealed class MainViewModel : ObservableObject
         {
             bool canBlock = !(_autoCheckDrivers && NvidiaTelemetryHosts.IsDriverLookupDomain(domain));
             HostsBlockItems.Add(new HostsBlockItem(
-                domain, blockedDomains.Contains(domain), canBlock, ApplyHostsDomainToggle));
+                domain, blockedDomains.Contains(domain), canBlock,
+                NvidiaTelemetryHosts.GetDomainInfo(domain), ApplyHostsDomainToggle));
         }
         foreach (string domain in NvidiaTelemetryHosts.OptionalDomains)
         {
             OptionalHostsBlockItems.Add(new HostsBlockItem(
-                domain, blockedDomains.Contains(domain), canBlock: true, ApplyHostsDomainToggle));
+                domain, blockedDomains.Contains(domain), canBlock: true,
+                NvidiaTelemetryHosts.GetDomainInfo(domain), ApplyHostsDomainToggle));
         }
+        RefreshSelectAllStates();
         GamesView.Filter = item =>
             item is GameListItem game
             && (ShowHidden || !game.IsHidden)
@@ -458,6 +568,7 @@ public sealed class MainViewModel : ObservableObject
                 return;
             ThemeManager.SetAutoCheckDrivers(value);
             SyncDriverLookupBlockItems(value);
+            RefreshSelectAllStates();
             if (value)
                 _ = CheckDriversOnStartupAsync();
         }

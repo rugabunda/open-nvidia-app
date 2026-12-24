@@ -456,6 +456,11 @@ internal static class Program
         True(!NvidiaTelemetryHosts.IsDriverLookupDomain("telemetry.nvidia.com"), "telemetry not driver check");
         True(!NvidiaTelemetryHosts.IsKnownDomain("ngx.download.nvidia.com"), "DLSS update host not in block list");
         True(!NvidiaTelemetryHosts.IsKnownDomain("example.com"), "unknown domain rejected");
+        foreach (string domain in NvidiaTelemetryHosts.Domains)
+            True(!string.IsNullOrWhiteSpace(NvidiaTelemetryHosts.GetDomainInfo(domain)), $"info for {domain}");
+        True(NvidiaTelemetryHosts.GetDomainInfo("gfe.nvidia.com").Contains("driver", StringComparison.OrdinalIgnoreCase), "gfe info mentions driver checks");
+        True(NvidiaTelemetryHosts.GetDomainInfo("login.nvgs.nvidia.com").Contains("login", StringComparison.OrdinalIgnoreCase), "account info mentions login");
+        Equal(string.Empty, NvidiaTelemetryHosts.GetDomainInfo(" "), "blank info");
 
         string original = "127.0.0.1 localhost\r\n# user entry\r\n10.0.0.5 example.com\r\n";
         string withTwo = NvidiaTelemetryHosts.Apply(original, new[] { "telemetry.nvidia.com", "gfwsl.geforce.com" });
@@ -479,6 +484,12 @@ internal static class Program
         True(cleared.Contains("10.0.0.5 example.com"), "user content survives block removal");
         Equal(0, NvidiaTelemetryHosts.ParseBlockedDomains(cleared).Count, "no blocked domains after clear");
         Equal("", NvidiaTelemetryHosts.BuildBlock(Array.Empty<string>()), "empty block text");
+
+        string noTrailing = "127.0.0.1 localhost";
+        string noTrailBlocked = NvidiaTelemetryHosts.Apply(noTrailing, new[] { "telemetry.nvidia.com" });
+        True(!noTrailBlocked.EndsWith('\n'), "no-trailing-newline hosts keeps that style");
+        Equal(noTrailing, NvidiaTelemetryHosts.Apply(noTrailBlocked, Array.Empty<string>()), "no-trailing roundtrip restores exact content");
+        Equal(original, NvidiaTelemetryHosts.Apply(withTwo, Array.Empty<string>()), "trailing-newline roundtrip restores exact content");
     }
 
     private static void TestNvidiaAppUninstaller()

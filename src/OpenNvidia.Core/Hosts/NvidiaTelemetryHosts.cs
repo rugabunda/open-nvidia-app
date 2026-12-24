@@ -76,6 +76,57 @@ public static class NvidiaTelemetryHosts
         "gfwsl.geforce.com",
     };
 
+    private static readonly Dictionary<string, string> DomainInfo = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["telemetry.nvidia.com"] = "Primary NVIDIA telemetry ingestion host used by GeForce Experience, NVIDIA App, and driver components.",
+        ["telemetry.gfe.nvidia.com"] = "GeForce Experience usage and telemetry reporting endpoint.",
+        ["telemetry-dce.gfe.nvidia.com"] = "GeForce Experience telemetry data-center endpoint (DCE).",
+        ["telemetry-dc1.gfe.nvidia.com"] = "GeForce Experience telemetry data-center endpoint (DC1).",
+        ["events.gfe.nvidia.com"] = "GeForce Experience event and usage tracking endpoint.",
+        ["events-dc1.gfe.nvidia.com"] = "GeForce Experience event tracking data-center endpoint.",
+        ["gfe.nvidia.com"] = "GeForce Experience service host also used for automatic driver update checks; kept unchecked while automatic driver checks are enabled.",
+        ["gfe.geforce.com"] = "GeForce Experience web/service host on the GeForce.com domain.",
+        ["services.gfe.nvidia.com"] = "GeForce Experience service endpoints for content, updates, and account-related requests.",
+        ["gfswl.geforce.com"] = "Driver lookup host variant for GeForce driver checks; kept unchecked while automatic driver checks are enabled.",
+        ["gfwsl.geforce.com"] = "NVIDIA GFWSL driver lookup service used for automatic driver update checks; kept unchecked while automatic driver checks are enabled.",
+        ["img.nvidiagrid.net"] = "Image and asset CDN host for GeForce NOW / NVIDIA grid services.",
+        ["nvidia.com.edgesuite.net"] = "Akamai CNAME/CDN host used for nvidia.com content delivery.",
+        ["nvidia.telemetry.internet.microsoft.com"] = "Microsoft-hosted NVIDIA telemetry endpoint.",
+        ["hqemgate07.nvidia.com"] = "NVIDIA telemetry gateway host (hqemgate07).",
+        ["hqemgate08.nvidia.com"] = "NVIDIA telemetry gateway host (hqemgate08).",
+        ["hqemgate09.nvidia.com"] = "NVIDIA telemetry gateway host (hqemgate09).",
+        ["hqemgate10.nvidia.com"] = "NVIDIA telemetry gateway host (hqemgate10).",
+        ["nvidiahk.nvidia.com"] = "NVIDIA Hong Kong telemetry/analytics endpoint.",
+        ["events.telemetry.data.nvidia.com"] = "Consolidated production telemetry event ingestion endpoint used by newer NVIDIA tools and services.",
+        ["metrics.nvidia.com"] = "NVIDIA metrics collection endpoint for analytics and usage reporting.",
+        ["data.nvidia.com"] = "NVIDIA data collection and analytics endpoint.",
+        ["configuration.nvidia.com"] = "Configuration and experimentation data endpoint used to deliver feature settings to NVIDIA clients.",
+        ["smetrics.nvidia.com"] = "Server-side metrics/analytics tracking endpoint.",
+        ["prod.otel.kaizen.nvidia.com"] = "Production OpenTelemetry (OTel) telemetry ingestion endpoint used by NVIDIA services.",
+        ["events.telemetry.data-uat.nvidia.com"] = "UAT telemetry event endpoint that may still be reachable from some builds.",
+        ["ls.dtrace.nvidia.com"] = "dtrace/logging telemetry host observed in NVIDIA-related blocklists.",
+        ["activation.gfe.nvidia.com"] = "GeForce Experience / NVIDIA App activation endpoint; blocking can prevent the app from activating properly.",
+        ["activation-dc1.gfe.nvidia.com"] = "Alternate activation data-center endpoint required by GeForce Experience / NVIDIA App.",
+        ["accounts.nvgs.nvidia.com"] = "NVIDIA account sign-in and profile service required by NVIDIA App and GeForce Experience; blocking breaks login.",
+        ["login.nvgs.nvidia.com"] = "NVIDIA account login endpoint required by NVIDIA App and GeForce Experience; blocking breaks sign-in.",
+        ["accounts.nvgs.nvidia.cn"] = "China-region NVIDIA account service required for NVIDIA App / GeForce Experience sign-in there.",
+        ["login.nvgs.nvidia.cn"] = "China-region NVIDIA account login endpoint; blocking breaks sign-in there.",
+        ["services-cdn.gfe.nvidia.com"] = "CDN for GeForce Experience / NVIDIA App service assets and updates; blocking can break app content and updates.",
+        ["ops-gx.nvidia.com"] = "Operations/feature service endpoint used by GeForce Experience and NVIDIA App; blocking may disrupt app services.",
+        ["nvidia.com.global.ogslb.com"] = "Global load-balancer hostname used by NVIDIA online services; blocking may affect app connectivity.",
+    };
+
+    /// <summary>Human-readable role/impact description for one managed domain.</summary>
+    public static string GetDomainInfo(string? domain)
+    {
+        if (string.IsNullOrWhiteSpace(domain))
+            return string.Empty;
+        string key = domain.Trim();
+        return DomainInfo.TryGetValue(key, out string? info)
+            ? info
+            : $"NVIDIA host {key}.";
+    }
+
     /// <summary>True when the domain is in the managed NVIDIA telemetry list.</summary>
     public static bool IsKnownDomain(string? domain)
         => !string.IsNullOrWhiteSpace(domain)
@@ -150,6 +201,7 @@ public static class NvidiaTelemetryHosts
     public static string Apply(string? hostsContent, IEnumerable<string> blockedDomains)
     {
         string content = hostsContent ?? string.Empty;
+        bool hadTrailingNewline = content.EndsWith('\n') || content.EndsWith('\r');
         string newline = content.Contains("\r\n", StringComparison.Ordinal) || !content.Contains('\n')
             ? "\r\n"
             : "\n";
@@ -161,11 +213,16 @@ public static class NvidiaTelemetryHosts
         string body = string.Join("\n", lines).TrimEnd('\n');
         string block = BuildBlock(blockedDomains);
         if (block.Length == 0)
-            return body.Length == 0
-                ? string.Empty
-                : body.Replace("\n", newline, StringComparison.Ordinal) + newline;
+        {
+            string restored = body.Replace("\n", newline, StringComparison.Ordinal);
+            if (hadTrailingNewline && restored.Length > 0)
+                restored += newline;
+            return restored;
+        }
 
-        string combined = (body.Length > 0 ? body + "\n\n" : string.Empty) + block + "\n";
+        string combined = (body.Length > 0 ? body + "\n\n" : string.Empty) + block;
+        if (hadTrailingNewline)
+            combined += "\n";
         return combined.Replace("\n", newline, StringComparison.Ordinal);
     }
 
