@@ -1,7 +1,10 @@
+using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using OpenNvidia.App.Theming;
+using OpenNvidia.App.ViewModels;
 using OpenNvidia.Cli;
 using OpenNvidia.Core.Display;
 using OpenNvidia.Core.Drivers;
@@ -20,6 +23,7 @@ internal static class Program
     private static int _passed;
     private static readonly List<string> Failures = new();
 
+    [STAThread]
     public static int Main()
     {
         Run("catalog ids", TestCatalogIds);
@@ -71,6 +75,8 @@ internal static class Program
         Run("driver feed version compare", TestDriverFeedVersionCompare);
         Run("driver feed response parse", TestDriverFeedResponseParse);
         Run("cli options parser", TestCliOptionsParser);
+        Run("theme settings persistence", TestThemeManagerPersistence);
+        Run("view model unsaved-change guards", TestViewModelUnsavedGuards);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -230,6 +236,150 @@ internal static class Program
             "invalid number rejected");
         True(Options.Parse(new[] { "--label" }).Value("label") is null, "missing value left null");
         Equal(0, Options.Parse(new[] { "--flag-only" }).Positionals.Count, "unknown flag does not eat next token");
+    }
+
+    private static void TestThemeManagerPersistence()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nvoc-theme-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            ThemeManager.SettingsDirectoryOverride = root;
+            ThemeManager.Reload();
+            Equal(ThemeManager.Dark, ThemeManager.Current, "default theme");
+            Equal(3, ThemeManager.UpdateCheckIntervalHours, "default update interval");
+            Equal(6, ThemeManager.DriverCheckIntervalHours, "default driver interval");
+
+            ThemeManager.Apply(ThemeManager.Light);
+            ThemeManager.SetAutoSelectGame(true);
+            string settings = Path.Combine(root, "gui-settings.json");
+            string backup = settings + ".bak";
+            True(File.Exists(settings), "settings file written");
+            True(!File.Exists(settings + ".tmp"), "temp file moved");
+            True(!File.Exists(backup), "first save has no backup yet");
+            ThemeManager.SetExperimentalFeatures(true);
+            True(File.Exists(backup), "second save creates backup");
+            ThemeManager.SetPreviewSelectedFilter(true);
+            ThemeManager.SetCheckForUpdates(false);
+            ThemeManager.SetUpdateCheckIntervalHours(12);
+            ThemeManager.SetAutoCheckDrivers(false);
+            ThemeManager.SetDriverCheckIntervalHours(24);
+            ThemeManager.SetTrayBehavior(3);
+            ThemeManager.SetOverlayHotkey("Ctrl+Shift+F9");
+            ThemeManager.SetLiveFiltersEnabled(@"C:\Games\Test\game.exe", true);
+            var updateStamp = new DateTimeOffset(2026, 12, 24, 1, 2, 3, TimeSpan.Zero);
+            var driverStamp = new DateTimeOffset(2026, 12, 24, 4, 5, 6, TimeSpan.Zero);
+            ThemeManager.SetLastUpdateCheckUtc(updateStamp);
+            ThemeManager.SetLastDriverCheckUtc(driverStamp);
+
+            ThemeManager.Apply(ThemeManager.Dark);
+            ThemeManager.Reload();
+            Equal(ThemeManager.Light, ThemeManager.Current, "theme reloaded");
+            True(ThemeManager.AutoSelectGame, "auto-select reloaded");
+            True(ThemeManager.ExperimentalFeatures, "experimental flag reloaded");
+            True(ThemeManager.PreviewSelectedFilter, "preview flag reloaded");
+            True(!ThemeManager.CheckForUpdates, "update toggle reloaded");
+            Equal(12, ThemeManager.UpdateCheckIntervalHours, "update interval reloaded");
+            True(!ThemeManager.AutoCheckDrivers, "driver toggle reloaded");
+            Equal(24, ThemeManager.DriverCheckIntervalHours, "driver interval reloaded");
+            Equal(3, ThemeManager.TrayBehavior, "tray mode reloaded");
+            Equal("Ctrl+Shift+F9", ThemeManager.OverlayHotkey, "hotkey reloaded");
+            True(ThemeManager.LiveFiltersEnabledFor(@"C:\Games\Test\game.exe"), "live filter game reloaded");
+            Equal(updateStamp, ThemeManager.LastUpdateCheckUtc, "update timestamp reloaded");
+            Equal(driverStamp, ThemeManager.LastDriverCheckUtc, "driver timestamp reloaded");
+
+            // Corrupt the main file; the previous save's backup should be restored.
+            File.WriteAllText(settings, "{ broken json");
+            ThemeManager.Apply(ThemeManager.Dark);
+            ThemeManager.Reload();
+            Equal(ThemeManager.Light, ThemeManager.Current, "backup recovered after corrupt main");
+            True(File.ReadAllText(settings).Contains("\"Theme\":\"Light\"", StringComparison.Ordinal),
+                "recovered main rewritten from backup");
+
+            // Old tray order 1 migrates: 1->2, 2->3, 3->1.
+            string migrated = """
+            {"Theme":"Dark","TrayBehavior":2,"TrayBehaviorOrder":1,"UpdateCheckIntervalHours":0}
+            """;
+            File.WriteAllText(settings, migrated);
+            ThemeManager.Reload();
+            Equal(3, ThemeManager.TrayBehavior, "legacy tray mode migrated");
+            Equal(3, ThemeManager.UpdateCheckIntervalHours, "invalid interval reset to default");
+        }
+        finally
+        {
+            ThemeManager.SettingsDirectoryOverride = null;
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static void TestViewModelUnsavedGuards()
+    {
+        var viewModel = new MainViewModel();
+        True(!viewModel.HasUnsavedChanges, "fresh view model has no unsaved edits");
+        Equal(0, viewModel.PendingSettingWrites, "no pending writes initially");
+        True(viewModel.ConfirmDiscardUnsavedChanges(), "clean confirmation returns true without prompt");
+
+        int prompts = 0;
+        string? lastMessage = null;
+        bool answer = false;
+        viewModel.ConfirmDiscardDialog = (message, _, _) =>
+        {
+            prompts++;
+            lastMessage = message;
+            return answer;
+        };
+
+        viewModel.IsProfilesTab = true;
+        True(viewModel.IsProfilesTab, "clean tab switch allowed");
+        Equal(0, prompts, "clean tab switch does not prompt");
+
+        var row = new DriverSettingRow(
+            0x12345678u,
+            "Test setting",
+            CurrentRaw: 0,
+            PredefinedRaw: 0,
+            IsExplicit: true,
+            IsCurrentPredefined: false,
+            Type: 0,
+            DefaultRaw: 0);
+        var editable = new SettingRow(row, isGlobalTarget: true);
+        editable.EditRaw = 1;
+        True(editable.IsDirty, "setting row is dirty");
+        viewModel.ProfileSettings.Add(editable);
+        True(viewModel.HasUnsavedChanges, "pending row counts as unsaved changes");
+        Equal(1, viewModel.PendingSettingWrites, "pending write counted");
+
+        answer = false;
+        viewModel.IsOptionsTab = true;
+        True(viewModel.IsProfilesTab && !viewModel.IsOptionsTab, "cancelled tab switch stays put");
+        Equal(1, prompts, "dirty tab switch prompts once");
+        True(lastMessage is not null && lastMessage.Contains("unsaved", StringComparison.OrdinalIgnoreCase),
+            "prompt explains unsaved edits");
+
+        answer = true;
+        viewModel.IsOptionsTab = true;
+        True(viewModel.IsOptionsTab, "confirmed tab switch proceeds");
+        Equal(2, prompts, "confirmed switch prompted again");
+
+        var profileVm = new MainViewModel();
+        prompts = 0;
+        profileVm.ConfirmDiscardDialog = (_, _, _) =>
+        {
+            prompts++;
+            return false;
+        };
+        profileVm.IsProfilesTab = true;
+        profileVm.ProfileSettings.Add(editable);
+        var profile = new ProfileListItem("Test Profile", isPredefined: false, applicationCount: 0, settingCount: 1);
+        profileVm.SelectedProfile = profile;
+        True(profileVm.SelectedProfile is null, "cancelled profile switch keeps prior selection");
+        Equal(1, prompts, "dirty profile switch prompts");
     }
 
     private static void TestRtxHdrUnlock()

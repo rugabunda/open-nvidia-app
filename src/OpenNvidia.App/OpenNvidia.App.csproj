@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OpenNvidia.Core\OpenNvidia.Core.csproj" />
+    <InternalsVisibleTo Include="OpenNvidia.Tests" />
   </ItemGroup>
 
 </Project>

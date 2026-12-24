@@ -803,12 +803,16 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>True when driver-table or P0 edits have not been applied yet.</summary>
     public bool HasUnsavedChanges => HasPendingP0Changes || PendingSettingWrites > 0;
 
+    /// <summary>Confirmation callback; overridable by tests to avoid a modal window.</summary>
+    internal Func<string, string, string, bool> ConfirmDiscardDialog { get; set; } =
+        Views.ThemedMessageDialog.Confirm;
+
     /// <summary>Asks before discarding pending edits; returns true when it is safe to continue.</summary>
     public bool ConfirmDiscardUnsavedChanges()
     {
         if (!HasUnsavedChanges)
             return true;
-        return Views.ThemedMessageDialog.Confirm(
+        return ConfirmDiscardDialog(
             "You have unsaved driver-setting edits. Discard them?",
             "Unsaved changes",
             "Discard");

@@ -4,11 +4,13 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>OpenNvidia.Tests</AssemblyName>
     <RootNamespace>OpenNvidia.Tests</RootNamespace>
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpenNvidia.Core\OpenNvidia.Core.csproj" />
     <ProjectReference Include="..\..\src\OpenNvidia.Cli\OpenNvidia.Cli.csproj" />
+    <ProjectReference Include="..\..\src\OpenNvidia.App\OpenNvidia.App.csproj" />
   </ItemGroup>
 
 </Project>

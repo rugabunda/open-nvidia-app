@@ -12,9 +12,13 @@ public static class ThemeManager
     public const string Dark = "Dark";
     public const string Light = "Light";
 
+    /// <summary>Test hook: redirect settings persistence to an isolated directory.</summary>
+    internal static string? SettingsDirectoryOverride { get; set; }
+
     private static string SettingsPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "OpenNvidia",
+        SettingsDirectoryOverride ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "OpenNvidia"),
         "gui-settings.json");
 
     private static string SettingsBackupPath => SettingsPath + ".bak";
@@ -209,8 +213,14 @@ public static class ThemeManager
 
     public static void Initialize()
     {
-        Current = Load();
+        Reload();
         ApplyToResources(Current);
+    }
+
+    /// <summary>Reloads persisted settings without touching the UI palette (test hook).</summary>
+    internal static void Reload()
+    {
+        Current = Load();
     }
 
     public static void Apply(string theme)
