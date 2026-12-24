@@ -39,14 +39,13 @@ The **Options** tab holds app-wide settings:
   interval (default 3 hours; 1/3/6/12/24 h), with manual **Check now**, inline
   **Last checked**, and a release link.
 - **Features** - Auto-select running game, Claim NvCamera automatically,
+  **Enable NVIDIA _nvtopps plugin** (orange checkbox with orange
+  **(Required for RTX HDR)** text and an **(i)** popup explaining the
+  SSD-write workaround, Display Container restart/admin requirement, and that
+  disabling breaks live RTX HDR / Dynamic Vibrance with `-132`; enabling
+  applies live immediately, disabling takes effect on the next game launch),
   immediate Preview for the selected live filter, then an **Experimental**
   subheading with **RTX HDR options (2000-nit unlock proxy panel)** below it.
-- **NVIDIA _nvtopps plugin** - displays/toggles the Display Container's
-  `_nvtopps` plugin (`DisableLoad`; restarts the container, needs admin).
-  Explains that disabling it is only the SSD-write bug workaround and breaks
-  live RTX HDR / RTX Dynamic Vibrance (NVAPI `-132`) on the next game launch
-  (enabling applies live immediately). Turning Windows HDR on or selecting
-  RTX HDR Overlay mode offers to enable it when disabled.
 - **Startup** - **Start with Windows** per-user
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` registration for
   `nvoc-gui.exe` (no admin required), optional **No splash screen on startup**
