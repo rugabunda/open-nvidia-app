@@ -683,7 +683,8 @@ public partial class MainWindow : Window
         "but it also removes the shared-memory bridge used by Open NVIDIA App's live RTX HDR and RTX Dynamic Vibrance " +
         "(they fail with NVAPI status -132).\n\n" +
         "Changing this restarts the Display Container and requires administrator rights. Enabling applies live " +
-        "immediately; disabling takes full effect on the next game launch.";
+        "immediately; disabling takes full effect on the next game launch.\n\n" +
+        "If your monitor is not HDR-capable, RTX HDR has no effect - leave it off.";
 
     private void NvToppsInfo_Click(object sender, RoutedEventArgs e)
         => Views.ThemedMessageDialog.ShowInformation(NvToppsInfoText, "NVIDIA _nvtopps plugin");
