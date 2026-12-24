@@ -102,6 +102,9 @@ open-nvidia-app/
    `GetSettingNameFromId` (`nvoc discover`, Core `SettingDiscovery`) over new
    hardcoded IDs. Hardcoded IDs remain a verified fallback and are
    driver-version sensitive.
+9. **Options tab order.** Keep the NVIDIA App card (status + Uninstall
+   NVIDIA App) at the bottom of the Options tab — below Overlay hotkey and
+   directly above the version footer.
 
 ## Transport policy (revised 2026-12-11)
 

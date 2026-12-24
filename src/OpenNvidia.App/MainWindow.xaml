@@ -541,29 +541,6 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- NVIDIA App -->
-                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
-                                Padding="14" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock Text="NVIDIA App" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
-                                <TextBlock Text="{Binding NvidiaAppStatusText}" Style="{StaticResource Muted}"
-                                           FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
-                                           AutomationProperties.Name="NVIDIA App status"/>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="Uninstall NVIDIA App"
-                                            Style="{StaticResource ActionButton}"
-                                            Padding="10,4" MinWidth="0" Margin="0,0,10,0"
-                                            Click="UninstallNvidiaApp_Click"
-                                            IsEnabled="{Binding CanUninstallNvidiaApp}"
-                                            AutomationProperties.Name="Uninstall NVIDIA App"
-                                            ToolTip="Launch NVIDIA's official uninstaller with administrator approval. The NVIDIA display driver stays installed."/>
-                                    <TextBlock Style="{StaticResource Muted}" FontSize="11"
-                                               VerticalAlignment="Center" TextWrapping="Wrap"
-                                               Text="Uses NVIDIA's registered uninstaller; display driver stays installed."/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
                         <!-- Startup -->
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
                                 Padding="14" Margin="0,0,0,12">
@@ -626,6 +603,29 @@
                                 <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
                                            Margin="0,6,0,0"
                                            Text="Click Change hotkey, then press a modifier + key (e.g. Ctrl+Alt+Z). Esc cancels."/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- NVIDIA App (always keep this card at the bottom of Options) -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="NVIDIA App" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                <TextBlock Text="{Binding NvidiaAppStatusText}" Style="{StaticResource Muted}"
+                                           FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           AutomationProperties.Name="NVIDIA App status"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Uninstall NVIDIA App"
+                                            Style="{StaticResource ActionButton}"
+                                            Padding="10,4" MinWidth="0" Margin="0,0,10,0"
+                                            Click="UninstallNvidiaApp_Click"
+                                            IsEnabled="{Binding CanUninstallNvidiaApp}"
+                                            AutomationProperties.Name="Uninstall NVIDIA App"
+                                            ToolTip="Launch NVIDIA's official uninstaller with administrator approval. The NVIDIA display driver stays installed."/>
+                                    <TextBlock Style="{StaticResource Muted}" FontSize="11"
+                                               VerticalAlignment="Center" TextWrapping="Wrap"
+                                               Text="Uses NVIDIA's registered uninstaller; display driver stays installed."/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
