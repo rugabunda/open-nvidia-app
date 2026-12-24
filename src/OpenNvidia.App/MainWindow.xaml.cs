@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private IntPtr _previousForeground;
     private string _overlayHotkeyLabel = "Ctrl+Alt+Z";
     private string _overlayHotkeyFailure = "";
+    private bool _capturingHotkey;
+    private string _hotkeyBeforeCapture = "Ctrl+Alt+Z";
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private System.Windows.Forms.ContextMenuStrip? _trayMenu;
     private bool _exitRequested;
@@ -50,6 +52,8 @@ public partial class MainWindow : Window
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
         Closing += OnClosing;
+        PreviewKeyDown += HotkeyCapture_PreviewKeyDown;
+        Deactivated += MainWindow_Deactivated;
         Closed += (_, _) =>
         {
             _autoGameTimer.Stop();
@@ -193,18 +197,136 @@ public partial class MainWindow : Window
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         ThemeManager.ApplyTitleBar(this);
-        _overlayHotkey = GlobalHotkey.TryRegisterFirst(this, ToggleOverlay, out _overlayHotkeyLabel, out int error);
-
-        OverlayToggleButton.Content = $"Overlay ({_overlayHotkeyLabel})";
-        _overlayWindow.HotkeyLabel = $"Game filters · {_overlayHotkeyLabel} to toggle";
-
+        _overlayHotkey = GlobalHotkey.TryRegisterLabel(
+            this, ThemeManager.OverlayHotkey, ToggleOverlay, out string normalized, out int error);
         if (_overlayHotkey is not null)
+        {
+            _overlayHotkeyLabel = normalized;
+            _overlayHotkeyFailure = "";
+        }
+        else
+        {
+            _overlayHotkey = GlobalHotkey.TryRegisterFirst(this, ToggleOverlay, out _overlayHotkeyLabel, out error);
+            _overlayHotkeyFailure = _overlayHotkey is null
+                ? error == GlobalHotkey.AlreadyRegisteredError
+                    ? $"Could not register {ThemeManager.OverlayHotkey} or a fallback hotkey (already used) - use the Overlay button."
+                    : $"No overlay hotkey could be registered (error {error}) - use the Overlay button instead."
+                : "";
+        }
+
+        UpdateOverlayHotkeyDisplay();
+    }
+
+    private void UpdateOverlayHotkeyDisplay()
+    {
+        OverlayToggleButton.Content = _overlayWindow.IsVisible
+            ? $"Hide overlay ({_overlayHotkeyLabel})"
+            : $"Overlay ({_overlayHotkeyLabel})";
+        _overlayWindow.HotkeyLabel = $"Game filters · {_overlayHotkeyLabel} to toggle";
+        OverlayToggleButton.ToolTip = string.IsNullOrEmpty(_overlayHotkeyFailure)
+            ? $"Show the in-game filter overlay (global hotkey {_overlayHotkeyLabel})"
+            : $"Show the in-game filter overlay. {_overlayHotkeyFailure}";
+        _viewModel.SetOverlayHotkeyState(
+            _overlayHotkeyLabel,
+            _overlayHotkey is not null ? "Active" : _overlayHotkeyFailure);
+    }
+
+    private void ChangeHotkey_Click(object sender, RoutedEventArgs e)
+    {
+        if (_capturingHotkey)
+        {
+            CancelHotkeyCapture();
+            return;
+        }
+
+        _hotkeyBeforeCapture = _overlayHotkeyLabel;
+        _capturingHotkey = true;
+        _overlayHotkey?.Dispose();
+        _overlayHotkey = null;
+        ChangeHotkeyButton.Content = "Cancel (Esc)";
+        _viewModel.SetOverlayHotkeyState(_overlayHotkeyLabel, "Press a modifier + key…");
+    }
+
+    private void MainWindow_Deactivated(object? sender, EventArgs e)
+    {
+        if (_capturingHotkey)
+            CancelHotkeyCapture();
+    }
+
+    private void HotkeyCapture_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_capturingHotkey)
+            return;
+        e.Handled = true;
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape)
+        {
+            CancelHotkeyCapture();
+            return;
+        }
+
+        if (key is Key.None or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
             return;
 
-        _overlayHotkeyFailure = error == GlobalHotkey.AlreadyRegisteredError
-            ? $"All overlay hotkeys ({_overlayHotkeyLabel}, Alt+O, Insert, Ctrl+Alt+F3) are already used by other apps — use this button, or close the app that owns the hotkey."
-            : $"No overlay hotkey could be registered (error {error}) — use this button instead.";
-        OverlayToggleButton.ToolTip = $"Show the in-game filter overlay. {_overlayHotkeyFailure}";
+        if (!GlobalHotkey.TryFormat(Keyboard.Modifiers, key, out string label, out uint winMods, out uint vk))
+        {
+            _viewModel.SetOverlayHotkeyState(_hotkeyBeforeCapture, "Use Ctrl/Alt/Shift/Win + a supported key.");
+            return;
+        }
+
+        GlobalHotkey? registered = GlobalHotkey.TryRegister(
+            this, winMods | GlobalHotkey.ModNoRepeat, vk, ToggleOverlay, out int error);
+        if (registered is null)
+        {
+            RestoreOverlayHotkey(_hotkeyBeforeCapture);
+            EndHotkeyCapture();
+            _viewModel.SetOverlayHotkeyState(
+                _overlayHotkeyLabel,
+                error == GlobalHotkey.AlreadyRegisteredError
+                    ? $"{label} is already in use — kept {_overlayHotkeyLabel}."
+                    : $"Could not register {label} (error {error}) — kept {_overlayHotkeyLabel}.");
+            return;
+        }
+
+        _overlayHotkey = registered;
+        _overlayHotkeyLabel = label;
+        _overlayHotkeyFailure = "";
+        ThemeManager.SetOverlayHotkey(label);
+        EndHotkeyCapture();
+        UpdateOverlayHotkeyDisplay();
+    }
+
+    private void CancelHotkeyCapture()
+    {
+        if (!_capturingHotkey)
+            return;
+        RestoreOverlayHotkey(_hotkeyBeforeCapture);
+        EndHotkeyCapture();
+        UpdateOverlayHotkeyDisplay();
+    }
+
+    private void RestoreOverlayHotkey(string label)
+    {
+        _overlayHotkey?.Dispose();
+        _overlayHotkey = GlobalHotkey.TryRegisterLabel(this, label, ToggleOverlay, out string normalized, out _);
+        if (_overlayHotkey is not null)
+        {
+            _overlayHotkeyLabel = normalized;
+            _overlayHotkeyFailure = "";
+            return;
+        }
+
+        _overlayHotkey = GlobalHotkey.TryRegisterFirst(this, ToggleOverlay, out _overlayHotkeyLabel, out int error);
+        _overlayHotkeyFailure = _overlayHotkey is null
+            ? $"No overlay hotkey could be registered (error {error}) - use the Overlay button instead."
+            : "";
+    }
+
+    private void EndHotkeyCapture()
+    {
+        _capturingHotkey = false;
+        ChangeHotkeyButton.Content = "Change hotkey";
     }
 
     private void ToggleOverlay_Click(object sender, RoutedEventArgs e) => ToggleOverlay();
@@ -288,6 +410,35 @@ public partial class MainWindow : Window
         finally
         {
             _initializationCompleted.TrySetResult();
+        }
+    }
+
+    private async void CheckDrivers_Click(object sender, RoutedEventArgs e)
+        => await _viewModel.CheckDriversAsync();
+
+    private void OpenDriverDownload_Click(object sender, RoutedEventArgs e)
+        => OpenExternalUrl(_viewModel.DriverDownloadUrl);
+
+    private void OpenDriverDetails_Click(object sender, RoutedEventArgs e)
+        => OpenExternalUrl(_viewModel.DriverDetailsUrl);
+
+    private void NvCleanInstallLink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+    {
+        OpenExternalUrl(e.Uri.AbsoluteUri);
+        e.Handled = true;
+    }
+
+    private static void OpenExternalUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch
+        {
+            // Opening external pages is best-effort.
         }
     }
 

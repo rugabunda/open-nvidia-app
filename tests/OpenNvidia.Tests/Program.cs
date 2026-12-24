@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenNvidia.Core.Display;
+using OpenNvidia.Core.Drivers;
 using OpenNvidia.Core.Hdr;
 using OpenNvidia.Core.NvCamera;
 using OpenNvidia.Core.Programs;
@@ -65,6 +66,9 @@ internal static class Program
         Run("update version compare", TestUpdateVersionCompare);
         Run("update release parse", TestUpdateReleaseParse);
         Run("startup registration quoting", TestStartupRegistrationQuoting);
+        Run("driver feed device key", TestDriverFeedDeviceKey);
+        Run("driver feed version compare", TestDriverFeedVersionCompare);
+        Run("driver feed response parse", TestDriverFeedResponseParse);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -156,6 +160,55 @@ internal static class Program
             StartupRegistration.QuoteExecutable(@"D:\games\nvoc-gui.exe"), "simple path quoted");
         Equal("OpenNvidiaApp", StartupRegistration.ValueName, "Run value name");
         Equal(@"Software\Microsoft\Windows\CurrentVersion\Run", StartupRegistration.RunKeyPath, "Run key path");
+    }
+
+    private static void TestDriverFeedDeviceKey()
+    {
+        Equal("2208_10DE_3955_3842",
+            DriverFeed.BuildDeviceKey("0x220810DE", "0x39553842"), "RTX 3080 Ti PCI key");
+        Equal("1B80_10DE_119E_10DE",
+            DriverFeed.BuildDeviceKey("0x1B8010DE", "0x119E10DE"), "laptop PCI key");
+        True(DriverFeed.BuildDeviceKey("bad", "0x39553842") is null, "malformed device id rejected");
+        True(DriverFeed.BuildDeviceKey(null, null) is null, "missing PCI ids rejected");
+    }
+
+    private static void TestDriverFeedVersionCompare()
+    {
+        True(DriverFeed.IsNewer("621.47", "621.48"), "patch part newer");
+        True(DriverFeed.IsNewer("621.47", "622.00"), "minor version newer");
+        True(DriverFeed.IsNewer("620.99", "621.47"), "version newer");
+        True(!DriverFeed.IsNewer("621.47", "621.47"), "same version not newer");
+        True(!DriverFeed.IsNewer("621.47", "620.99"), "older not newer");
+        True(DriverFeed.IsNewer(null, "621.47"), "unknown installed is treated as update available");
+    }
+
+    private static void TestDriverFeedResponseParse()
+    {
+        const string json = """
+        {
+          "DriverAttributes": {
+            "NameLocalized": "GeForce Game Ready Driver",
+            "Version": "621.47",
+            "ReleaseDateTime": "2026-12-01T00:00:00+0000",
+            "DownloadURL": "https://example.invalid/621.47.exe",
+            "DetailsURL": "https://example.invalid/details/288950/",
+            "IsWHQL": 1,
+            "IsBeta": 0
+          }
+        }
+        """;
+        NvidiaDriverInfo? driver = DriverFeed.ParseResponse(json);
+        True(driver is not null, "driver response parsed");
+        Equal("GeForce Game Ready Driver", driver!.Name, "driver name");
+        Equal("621.47", driver.Version, "driver version");
+        True(driver.Released is not null && driver.Released.Value.Year == 2026, "release date parsed");
+        Equal("https://example.invalid/621.47.exe", driver.DownloadUrl, "download url");
+        Equal("https://example.invalid/details/288950/", driver.DetailsUrl, "details url");
+        True(driver.IsWhql && !driver.IsBeta && !driver.IsStudio, "badges");
+        NvidiaDriverInfo? studio = DriverFeed.ParseResponse(json, studio: true);
+        True(studio is not null && studio.IsStudio, "studio flag retained");
+        True(DriverFeed.ParseResponse("""{"DriverAttributes":{}}""") is null, "missing fields rejected");
+        True(DriverFeed.ParseResponse("""{"Status":"error"}""") is null, "missing DriverAttributes rejected");
     }
 
     private static void TestRtxHdrUnlock()

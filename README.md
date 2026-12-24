@@ -45,6 +45,19 @@ The **Options** tab holds app-wide settings:
 - **Minimize & tray** — dropdown listing the same three behaviors as the
   top-bar tray-cycle button: **1 Normal**, **2 Minimize to tray**,
   **3 Exit to tray**; persisted and synced both ways.
+- **Overlay hotkey** — click **Change hotkey**, press a modifier + key
+  (e.g. `Ctrl+Alt+Z`), persisted; `Esc` or leaving the window cancels, and an
+  in-use combination restores the previous hotkey.
+
+## Drivers
+
+The **Drivers** tab shows the detected NVIDIA GPU and installed driver
+(`nvidia-smi`) alongside the latest public release from NVIDIA's GFWSL
+driver service (`getDispDrvrByDevid`, same endpoint as the official app;
+anonymous, no account or telemetry from us). Switch between **Game Ready**
+and **Studio** drivers, check again, open the **Download driver** or
+**Release details** links, and use the **NVCleanstall** link to build a slim
+driver install without NVIDIA telemetry or the NVIDIA App.
 
 ## What works today
 

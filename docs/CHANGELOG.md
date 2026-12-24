@@ -5,6 +5,19 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased - 2026-12-23
 
+### Drivers tab and custom overlay hotkey
+
+- New **Drivers** tab: detects the GPU/installed driver via `nvidia-smi`,
+  queries NVIDIA's public GFWSL `getDispDrvrByDevid` endpoint (the same one
+  the reversed NvDriverUpdateCheck64.dll uses) anonymously for Game Ready or
+  Studio drivers, compares versions, shows release date/WHQL and opens
+  Download driver / Release details links.
+- **NVCleanstall** link on the Drivers tab for a slim telemetry-free driver
+  install without the NVIDIA App.
+- Options gained **Overlay hotkey**: click Change hotkey and press a
+  modifier + key; persisted in `gui-settings.json` (`OverlayHotkey`), with
+  conflict restore and Esc/deactivate cancel.
+
 ### Options tab, update check, Start with Windows
 
 - New **Options** tab with feature toggles (Auto-select running game,

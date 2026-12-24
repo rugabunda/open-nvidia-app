@@ -7,6 +7,7 @@ using System.Windows.Data;
 using OpenNvidia.App.Theming;
 using OpenNvidia.Core.Backup;
 using OpenNvidia.Core.Display;
+using OpenNvidia.Core.Drivers;
 using OpenNvidia.Core.Nvapi;
 using OpenNvidia.Core.Profiles;
 using OpenNvidia.Core.Programs;
@@ -25,6 +26,12 @@ public sealed record TrayBehaviorOption(int Value, string Label)
 
 /// <summary>One option in the Options tab's automatic update-check interval selector.</summary>
 public sealed record UpdateIntervalOption(int Hours, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>One option in the Drivers tab's driver-type selector.</summary>
+public sealed record DriverTypeOption(bool Studio, string Label)
 {
     public override string ToString() => Label;
 }
@@ -59,7 +66,8 @@ public sealed class MainViewModel : ObservableObject
     private const int TabGames = 0;
     private const int TabProfiles = 1;
     private const int TabGlobal = 2;
-    private const int TabOptions = 3;
+    private const int TabDrivers = 3;
+    private const int TabOptions = 4;
 
     private static readonly SettingDefinition HdrEnableDef = SettingCatalog.RtxHdrEnable;
     private static readonly SettingDefinition HdrFlagsDef = SettingCatalog.RtxHdrDriverFlags;
@@ -152,6 +160,18 @@ public sealed class MainViewModel : ObservableObject
         : "Last checked: never";
     private string? _updateReleaseUrl;
     private int _trayBehavior = ThemeManager.TrayBehavior;
+    private bool _isCheckingDrivers;
+    private bool _driversLoaded;
+    private bool _driverStudio;
+    private string _driverGpuText = "Detecting GPU…";
+    private string _driverInstalledText = "—";
+    private string _driverLatestName = string.Empty;
+    private string _driverLatestMeta = string.Empty;
+    private string _driverCheckStatus = "Not checked yet.";
+    private string? _driverDownloadUrl;
+    private string? _driverDetailsUrl;
+    private string _overlayHotkeyLabel = ThemeManager.OverlayHotkey;
+    private string _overlayHotkeyStatus = string.Empty;
     private string? _unlockGpuName;
     private string? _unlockDriverVersion;
     private string? _unlockComputeCapability;
@@ -249,6 +269,166 @@ public sealed class MainViewModel : ObservableObject
         ?? "0.1.0";
 
     public string OptionsVersionText => $"nvoc {VersionText} · MIT · no NVIDIA App required";
+
+    /// <summary>Active overlay hotkey label shown in Options.</summary>
+    public string OverlayHotkeyLabel => _overlayHotkeyLabel;
+
+    /// <summary>Active overlay hotkey status / capture hint shown in Options.</summary>
+    public string OverlayHotkeyStatus => _overlayHotkeyStatus;
+
+    /// <summary>Updates the Options overlay hotkey state from the window that owns the registration.</summary>
+    public void SetOverlayHotkeyState(string label, string status)
+    {
+        _overlayHotkeyLabel = label;
+        _overlayHotkeyStatus = status;
+        OnPropertyChanged(nameof(OverlayHotkeyLabel));
+        OnPropertyChanged(nameof(OverlayHotkeyStatus));
+    }
+
+    /// <summary>Driver type choices for the NVIDIA driver lookup.</summary>
+    public DriverTypeOption[] DriverTypeOptions { get; } =
+    {
+        new(false, "Game Ready Driver"),
+        new(true, "Studio Driver"),
+    };
+
+    /// <summary>Selected driver type (Game Ready or Studio).</summary>
+    public DriverTypeOption SelectedDriverTypeOption
+    {
+        get => DriverTypeOptions[_driverStudio ? 1 : 0];
+        set
+        {
+            bool studio = value is not null && value.Studio;
+            if (_driverStudio == studio)
+                return;
+            _driverStudio = studio;
+            OnPropertyChanged(nameof(SelectedDriverTypeOption));
+            _driversLoaded = false;
+            if (_selectedTab == TabDrivers)
+                _ = CheckDriversAsync();
+        }
+    }
+
+    public bool IsCheckingDrivers
+    {
+        get => _isCheckingDrivers;
+        private set
+        {
+            if (!Set(ref _isCheckingDrivers, value))
+                return;
+            OnPropertyChanged(nameof(IsNotCheckingDrivers));
+        }
+    }
+
+    public bool IsNotCheckingDrivers => !_isCheckingDrivers;
+
+    public string DriverGpuText
+    {
+        get => _driverGpuText;
+        private set => Set(ref _driverGpuText, value);
+    }
+
+    public string DriverInstalledText
+    {
+        get => _driverInstalledText;
+        private set => Set(ref _driverInstalledText, value);
+    }
+
+    public string DriverLatestName
+    {
+        get => _driverLatestName;
+        private set => Set(ref _driverLatestName, value);
+    }
+
+    public string DriverLatestMeta
+    {
+        get => _driverLatestMeta;
+        private set => Set(ref _driverLatestMeta, value);
+    }
+
+    public string DriverCheckStatus
+    {
+        get => _driverCheckStatus;
+        private set => Set(ref _driverCheckStatus, value);
+    }
+
+    public string? DriverDownloadUrl => _driverDownloadUrl;
+
+    public string? DriverDetailsUrl => _driverDetailsUrl;
+
+    public Visibility DriverDownloadVisibility =>
+        string.IsNullOrWhiteSpace(_driverDownloadUrl) ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility DriverDetailsVisibility =>
+        string.IsNullOrWhiteSpace(_driverDetailsUrl) ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Queries the installed GPU/driver and NVIDIA's public GFWSL driver endpoint.</summary>
+    public async Task CheckDriversAsync()
+    {
+        if (IsCheckingDrivers)
+            return;
+
+        IsCheckingDrivers = true;
+        DriverCheckStatus = "Checking NVIDIA driver service…";
+        bool studio = _driverStudio;
+        try
+        {
+            (DriverDeviceInfo device, DriverFeedResult result) = await Task.Run(async () =>
+            {
+                DriverDeviceInfo detected = DriverFeed.DetectDevice();
+                DriverFeedResult feed = await DriverFeed.CheckLatestAsync(detected, studio).ConfigureAwait(false);
+                return (detected, feed);
+            });
+
+            DriverGpuText = string.IsNullOrWhiteSpace(device.GpuName) ? "Not detected" : device.GpuName!;
+            DriverInstalledText = string.IsNullOrWhiteSpace(device.InstalledDriverVersion)
+                ? "Not detected"
+                : device.InstalledDriverVersion!;
+            if (!result.Success || result.Driver is not { } driver)
+            {
+                _driverDownloadUrl = null;
+                _driverDetailsUrl = null;
+                DriverLatestName = "Latest driver unavailable";
+                DriverLatestMeta = string.Empty;
+                DriverCheckStatus = $"Check failed: {result.Error ?? "unknown error"}";
+            }
+            else
+            {
+                _driversLoaded = true;
+                _driverDownloadUrl = driver.DownloadUrl;
+                _driverDetailsUrl = driver.DetailsUrl;
+                DriverLatestName = driver.Name;
+                var meta = new List<string> { $"Version {driver.Version}" };
+                if (driver.Released is { } released)
+                    meta.Add($"Released {released.UtcDateTime:yyyy-MM-dd}");
+                if (driver.IsWhql)
+                    meta.Add("WHQL");
+                if (driver.IsBeta)
+                    meta.Add("Beta");
+                DriverLatestMeta = string.Join(" · ", meta);
+                string installed = string.IsNullOrWhiteSpace(device.InstalledDriverVersion)
+                    ? "unknown"
+                    : device.InstalledDriverVersion!;
+                DriverCheckStatus = result.UpdateAvailable
+                    ? $"Update available: {driver.Version} (installed {installed})"
+                    : $"Up to date: {installed}";
+            }
+        }
+        catch (Exception ex)
+        {
+            _driverDownloadUrl = null;
+            _driverDetailsUrl = null;
+            DriverCheckStatus = $"Check failed: {ex.Message}";
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(DriverDownloadUrl));
+            OnPropertyChanged(nameof(DriverDownloadVisibility));
+            OnPropertyChanged(nameof(DriverDetailsUrl));
+            OnPropertyChanged(nameof(DriverDetailsVisibility));
+            IsCheckingDrivers = false;
+        }
+    }
 
     /// <summary>Minimize / close options matching the top-bar tray-cycle button and persisted setting.</summary>
     public TrayBehaviorOption[] TrayBehaviorOptions { get; } =
@@ -627,6 +807,16 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    public bool IsDriversTab
+    {
+        get => _selectedTab == TabDrivers;
+        set
+        {
+            if (value)
+                SetTab(TabDrivers);
+        }
+    }
+
     public bool IsOptionsTab
     {
         get => _selectedTab == TabOptions;
@@ -640,7 +830,8 @@ public sealed class MainViewModel : ObservableObject
     public Visibility GamesPanelVisibility => _selectedTab == TabGames ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ProfilesPanelVisibility => _selectedTab == TabProfiles ? Visibility.Visible : Visibility.Collapsed;
     public Visibility LeftPanelVisibility => _selectedTab is TabGames or TabProfiles ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility DetailPanelVisibility => _selectedTab == TabOptions ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility DetailPanelVisibility => _selectedTab is TabDrivers or TabOptions ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility DriversPanelVisibility => _selectedTab == TabDrivers ? Visibility.Visible : Visibility.Collapsed;
     public Visibility OptionsPanelVisibility => _selectedTab == TabOptions ? Visibility.Visible : Visibility.Collapsed;
     public int DetailColumn => _selectedTab == TabGlobal ? 0 : 1;
     public int DetailColumnSpan => _selectedTab == TabGlobal ? 2 : 1;
@@ -2243,15 +2434,19 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGamesTab));
         OnPropertyChanged(nameof(IsProfilesTab));
         OnPropertyChanged(nameof(IsGlobalTab));
+        OnPropertyChanged(nameof(IsDriversTab));
         OnPropertyChanged(nameof(IsOptionsTab));
         OnPropertyChanged(nameof(GamesPanelVisibility));
         OnPropertyChanged(nameof(ProfilesPanelVisibility));
         OnPropertyChanged(nameof(LeftPanelVisibility));
         OnPropertyChanged(nameof(DetailPanelVisibility));
+        OnPropertyChanged(nameof(DriversPanelVisibility));
         OnPropertyChanged(nameof(OptionsPanelVisibility));
         OnPropertyChanged(nameof(DetailColumn));
         OnPropertyChanged(nameof(DetailColumnSpan));
         RefreshCurrentTarget();
+        if (tab == TabDrivers && !_driversLoaded)
+            _ = CheckDriversAsync();
     }
 
     private void RefreshCurrentTarget()
@@ -2260,6 +2455,7 @@ public sealed class MainViewModel : ObservableObject
         {
             TabGames => _selectedGame,
             TabProfiles => _selectedProfile,
+            TabDrivers => null,
             TabOptions => null,
             _ => _globalTarget,
         };

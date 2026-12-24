@@ -23,6 +23,23 @@ public static class ThemeManager
 
     private static int _trayBehavior = 1;
 
+    private static string _overlayHotkey = "Ctrl+Alt+Z";
+
+    /// <summary>Persisted global overlay hotkey label (e.g. Ctrl+Alt+Z).</summary>
+    public static string OverlayHotkey => _overlayHotkey;
+
+    /// <summary>Persists the overlay hotkey label.</summary>
+    public static void SetOverlayHotkey(string label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+            return;
+        label = label.Trim();
+        if (_overlayHotkey == label)
+            return;
+        _overlayHotkey = label;
+        Save();
+    }
+
     /// <summary>
     /// Remembered title-bar tray behavior: 1 = minimize to tray only,
     /// 2 = close to tray, 3 = normal (minimize to taskbar, close exits).
@@ -163,7 +180,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, CheckForUpdates = _checkForUpdates, UpdateCheckIntervalHours = _updateCheckIntervalHours, LastUpdateCheckUtc = _lastUpdateCheckUtc, TrayBehavior = _trayBehavior, TrayBehaviorOrder = CurrentTrayBehaviorOrder, LiveFiltersEnabledByGame = _liveFiltersByGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, CheckForUpdates = _checkForUpdates, UpdateCheckIntervalHours = _updateCheckIntervalHours, LastUpdateCheckUtc = _lastUpdateCheckUtc, TrayBehavior = _trayBehavior, TrayBehaviorOrder = CurrentTrayBehaviorOrder, OverlayHotkey = _overlayHotkey, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -281,6 +298,7 @@ public static class ThemeManager
                 _updateCheckIntervalHours = 3;
                 _lastUpdateCheckUtc = null;
                 _trayBehavior = 1;
+                _overlayHotkey = "Ctrl+Alt+Z";
                 _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                 return Dark;
             }
@@ -294,6 +312,9 @@ public static class ThemeManager
                 ? settings.UpdateCheckIntervalHours
                 : 3;
             _lastUpdateCheckUtc = settings?.LastUpdateCheckUtc;
+            _overlayHotkey = string.IsNullOrWhiteSpace(settings?.OverlayHotkey)
+                ? "Ctrl+Alt+Z"
+                : settings.OverlayHotkey.Trim();
             int tray = settings?.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
             if ((settings?.TrayBehaviorOrder ?? 1) < CurrentTrayBehaviorOrder)
             {
@@ -315,6 +336,7 @@ public static class ThemeManager
             _updateCheckIntervalHours = 3;
             _lastUpdateCheckUtc = null;
             _trayBehavior = 1;
+            _overlayHotkey = "Ctrl+Alt+Z";
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
         }
@@ -327,6 +349,7 @@ public static class ThemeManager
             _updateCheckIntervalHours = 3;
             _lastUpdateCheckUtc = null;
             _trayBehavior = 1;
+            _overlayHotkey = "Ctrl+Alt+Z";
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
         }
@@ -351,6 +374,8 @@ public static class ThemeManager
         public int TrayBehavior { get; set; } = 1;
 
         public int TrayBehaviorOrder { get; set; } = 1;
+
+        public string OverlayHotkey { get; set; } = "Ctrl+Alt+Z";
 
         public Dictionary<string, bool> LiveFiltersEnabledByGame { get; set; } = new();
     }
