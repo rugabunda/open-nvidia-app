@@ -10,8 +10,9 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   the Options telemetry section. RTX HDR header combines title, Experimental,
   info, Windows HDR and Reset on one line (Windows HDR/Reset right-aligned);
   Dynamic Vibrance header combines title, Enable checkbox and right-aligned
-  Reset, with Intensity/Saturation immediately below. Classic filters collapses
-  the gate description/buttons and Live filters panel.
+  Reset, with Intensity/Saturation immediately below. Classic filters header
+  now pairs the title with its enabled/disabled state, with the gate
+  description/buttons and Live filters panel collapsing below.
 - **Drivers** tab gained a **Restart NVIDIA driver** section below **Latest
   driver**; its button carries a UAC shield and runs `nvidia-smi -r` elevated.
 - **Options** gained a collapsed-by-default **Block NVIDIA driver telemetry

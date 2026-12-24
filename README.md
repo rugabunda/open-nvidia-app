@@ -172,7 +172,8 @@ Shared detail pane for all three tabs:
   (same arrow style as the Options telemetry section), expanded by default.
   Headers keep the controls compact: RTX HDR has title, Experimental, info,
   Windows HDR and Reset on one line; Dynamic Vibrance has title, Enable and
-  Reset on one line; Classic filters collapses its gate and Live filters.
+  Reset on one line; Classic filters header combines title and enabled state
+  with the description and Live filters panel collapsing below.
 - RTX HDR: mode `Off` / `Driver` / `Overlay`, Allow and Game Filters toggles,
   and the overlay tone sliders (peak, middle grey, contrast, saturation).
 - RTX Dynamic Vibrance: enable, intensity, saturation.

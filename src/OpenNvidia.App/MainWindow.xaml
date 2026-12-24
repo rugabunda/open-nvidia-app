@@ -1101,11 +1101,15 @@
                             <Expander IsExpanded="True"
                                       AutomationProperties.Name="Classic filters section">
                                 <Expander.Header>
-                                    <TextBlock Text="Classic filters" Style="{StaticResource SectionTitle}"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Classic filters" Style="{StaticResource SectionTitle}"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding ClassicFiltersStateText}"
+                                                   Style="{StaticResource Muted}" VerticalAlignment="Center"
+                                                   Margin="10,0,0,0"/>
+                                    </StackPanel>
                                 </Expander.Header>
-                            <StackPanel>
-                                <TextBlock Text="{Binding ClassicFiltersStateText}"
-                                           Style="{StaticResource Muted}" Margin="0,8,0,6"/>
+                            <StackPanel Margin="0,6,0,0">
                                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
                                            Text="The 18 classic overlay filters are gated by one DRS setting (Game Filters). Enable or disable them for this profile here, or toggle the same setting in the Driver Settings table below."/>
                                 <StackPanel Orientation="Horizontal">
