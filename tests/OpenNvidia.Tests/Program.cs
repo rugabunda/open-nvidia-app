@@ -8,6 +8,8 @@ using OpenNvidia.Core.NvCamera;
 using OpenNvidia.Core.Programs;
 using OpenNvidia.Core.Safety;
 using OpenNvidia.Core.Settings;
+using OpenNvidia.Core.Startup;
+using OpenNvidia.Core.Updates;
 
 namespace OpenNvidia.Tests;
 
@@ -60,6 +62,9 @@ internal static class Program
         Run("ansel ipc response parse", TestAnselIpcResponseParse);
         Run("windows hdr bitfields", TestWindowsHdrBitfields);
         Run("rtx hdr unlock proxy files", TestRtxHdrUnlock);
+        Run("update version compare", TestUpdateVersionCompare);
+        Run("update release parse", TestUpdateReleaseParse);
+        Run("startup registration quoting", TestStartupRegistrationQuoting);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -105,6 +110,52 @@ internal static class Program
 
         WindowsHdr.DecodeAdvancedColorInfo(0x04, out supported, out enabled);
         True(!supported && !enabled, "legacy advanced color unsupported");
+    }
+
+    private static void TestUpdateVersionCompare()
+    {
+        Equal("0.3.0", UpdateChecker.MajorMinorPatch("0.3.0.26+7a0cc53"), "local build normalizes to public version");
+        Equal("0.3.0", UpdateChecker.MajorMinorPatch("v0.3.0"), "v-prefix trimmed");
+        True(UpdateChecker.IsNewer("0.3.0.26+hash", "0.3.1"), "patch newer");
+        True(UpdateChecker.IsNewer("0.3.0.26+hash", "0.4.0"), "minor newer");
+        True(UpdateChecker.IsNewer("0.3.0.26+hash", "1.0.0"), "major newer");
+        True(!UpdateChecker.IsNewer("0.3.0.26+hash", "0.3.0"), "same release is not newer");
+        True(!UpdateChecker.IsNewer("0.3.0.26+hash", "0.2.9"), "older release is not newer");
+        True(!UpdateChecker.IsNewer("bad", "0.0.0"), "malformed current does not crash");
+        Equal("https://api.github.com/repos/rugabunda/open-nvidia-app/releases/latest",
+            UpdateChecker.LatestReleaseApiUrl, "anonymous public releases endpoint");
+    }
+
+    private static void TestUpdateReleaseParse()
+    {
+        const string json = """
+        {
+          "tag_name": "v0.3.1",
+          "html_url": "https://github.com/rugabunda/open-nvidia-app/releases/tag/v0.3.1",
+          "name": "Open NVIDIA App 0.3.1",
+          "draft": false,
+          "prerelease": false
+        }
+        """;
+        ReleaseInfo? info = UpdateChecker.ParseLatestRelease(json);
+        True(info is not null, "release parsed");
+        Equal("v0.3.1", info!.Tag, "tag");
+        Equal("0.3.1", info.Version, "version");
+        Equal("https://github.com/rugabunda/open-nvidia-app/releases/tag/v0.3.1", info.Url, "url");
+        Equal("Open NVIDIA App 0.3.1", info.Name, "name");
+        True(UpdateChecker.ParseLatestRelease("""{"tag_name":""}""") is null, "missing url rejected");
+        True(UpdateChecker.ParseLatestRelease("[]") is null, "array rejected");
+        Throws<JsonException>(() => UpdateChecker.ParseLatestRelease("not json"), "malformed json rejected");
+    }
+
+    private static void TestStartupRegistrationQuoting()
+    {
+        Equal("\"C:\\Program Files\\Open NVIDIA App\\nvoc-gui.exe\"",
+            StartupRegistration.QuoteExecutable(@"C:\Program Files\Open NVIDIA App\nvoc-gui.exe"), "path with spaces quoted");
+        Equal("\"D:\\games\\nvoc-gui.exe\"",
+            StartupRegistration.QuoteExecutable(@"D:\games\nvoc-gui.exe"), "simple path quoted");
+        Equal("OpenNvidiaApp", StartupRegistration.ValueName, "Run value name");
+        Equal(@"Software\Microsoft\Windows\CurrentVersion\Run", StartupRegistration.RunKeyPath, "Run key path");
     }
 
     private static void TestRtxHdrUnlock()

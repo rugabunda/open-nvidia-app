@@ -140,6 +140,9 @@
                     <RadioButton Style="{StaticResource TabButton}" Content="Global"
                                  AutomationProperties.Name="Global tab"
                                  IsChecked="{Binding IsGlobalTab, Mode=TwoWay}"/>
+                    <RadioButton Style="{StaticResource TabButton}" Content="Options"
+                                 AutomationProperties.Name="Options tab"
+                                 IsChecked="{Binding IsOptionsTab, Mode=TwoWay}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="OverlayToggleButton" Content="Overlay (Ctrl+Alt+Z)"
@@ -326,9 +329,99 @@
                 </Grid>
             </Border>
 
+            <!-- Options tab: full-width settings -->
+            <Border Grid.Column="0" Grid.ColumnSpan="2"
+                    Style="{StaticResource Card}" Padding="0"
+                    Visibility="{Binding OptionsPanelVisibility}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="18">
+                    <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                        <TextBlock Text="Options" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="Features, updates, and startup behavior." Style="{StaticResource Muted}"
+                                   Margin="0,2,0,14"/>
+
+                        <!-- Updates -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Updates" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                <CheckBox Content="Check for updates automatically (at most once every 3 hours)"
+                                          IsChecked="{Binding CheckForUpdates, Mode=TwoWay}"
+                                          FontSize="12" Margin="0,0,0,8"
+                                          AutomationProperties.Name="Check for updates automatically"
+                                          ToolTip="Checks the public GitHub Releases page on startup and periodically; limited to one check every 3 hours."/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Button Content="Check now" Style="{StaticResource ActionButton}"
+                                            Padding="10,4" MinWidth="84" Margin="0,0,8,0"
+                                            Click="CheckUpdates_Click"
+                                            IsEnabled="{Binding IsNotCheckingForUpdates}"
+                                            AutomationProperties.Name="Check for updates now"
+                                            ToolTip="Check GitHub Releases immediately."/>
+                                    <Button Content="Open release page" Style="{StaticResource ActionButton}"
+                                            Padding="10,4" MinWidth="0" Margin="0"
+                                            Visibility="{Binding UpdateReleaseVisibility}"
+                                            Click="OpenUpdateRelease_Click"
+                                            AutomationProperties.Name="Open release page"
+                                            ToolTip="Open the latest release page on GitHub in your browser."/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource Muted}"
+                                           TextWrapping="Wrap" FontSize="12"
+                                           AutomationProperties.Name="Update status"/>
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11"
+                                           Margin="0,8,0,0"
+                                           Text="Update checks are anonymous via GitHub: only the public GitHub Releases API is requested. No account, token, identifiers, or telemetry are sent."/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Features -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Features" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                <CheckBox Content="Auto-select running game"
+                                          IsChecked="{Binding AutoSelectGame, Mode=TwoWay}"
+                                          FontSize="12" Margin="0,0,0,6"
+                                          AutomationProperties.Name="Auto-select running game"
+                                          ToolTip="Follow the running game in the Games list and arm Live filters for enabled games."/>
+                                <CheckBox Content="Experimental RTX HDR options (2000-nit unlock proxy panel)"
+                                          IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
+                                          FontSize="12" Margin="0,0,0,6"
+                                          AutomationProperties.Name="Experimental RTX HDR options"
+                                          ToolTip="Reveal the experimental RtxHdrUnlock controls beside the RTX HDR card."/>
+                                <CheckBox Content="Preview the selected live filter immediately"
+                                          IsChecked="{Binding LiveFilters.PreviewSelected, Mode=TwoWay}"
+                                          FontSize="12" Margin="0,0,0,0"
+                                          AutomationProperties.Name="Preview selected live filter"
+                                          ToolTip="Choosing a filter in the Live filters catalogue applies it as a preview without pressing Add filter."/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Startup -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Startup" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                <CheckBox Content="Start with Windows"
+                                          IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
+                                          FontSize="12"
+                                          AutomationProperties.Name="Start with Windows"
+                                          ToolTip="Register nvoc-gui.exe in your user startup (HKCU Run). No administrator rights required."/>
+                                <TextBlock Text="{Binding StartWithWindowsNote}" Style="{StaticResource Muted}"
+                                           FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{Binding OptionsVersionText}" Style="{StaticResource Muted}"
+                                   FontSize="11" Margin="2,2,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
             <!-- Right: settings for the current target -->
             <Border Grid.Column="{Binding DetailColumn}" Grid.ColumnSpan="{Binding DetailColumnSpan}"
-                    Style="{StaticResource Card}" Padding="0" Margin="12,0,0,0">
+                    Style="{StaticResource Card}" Padding="0" Margin="12,0,0,0"
+                    Visibility="{Binding DetailPanelVisibility}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
                               Padding="18">

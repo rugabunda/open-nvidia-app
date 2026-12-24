@@ -30,6 +30,18 @@ Add filter and per-filter sliders and toggles. Overlay-mode RTX HDR and Dynamic
 Vibrance apply live to the running game and edits are saved to the driver
 profile.
 
+## Options
+
+The **Options** tab holds app-wide settings:
+
+- **Check for updates automatically** — anonymous GitHub Releases check
+  (public API only; no account, token, identifiers or telemetry), throttled to
+  at most once every 3 hours, with a manual **Check now** and release link.
+- **Features** — Auto-select running game, Experimental RTX HDR options, and
+  immediate Preview for the selected live filter.
+- **Start with Windows** — per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+  registration for `nvoc-gui.exe` (no admin required).
+
 ## What works today
 
 | Capability | State |

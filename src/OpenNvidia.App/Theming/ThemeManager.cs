@@ -70,6 +70,32 @@ public static class ThemeManager
 
     private static bool _previewSelectedFilter;
 
+    private static bool _checkForUpdates = true;
+
+    private static DateTimeOffset? _lastUpdateCheckUtc;
+
+    /// <summary>Remembered Options toggle for automatic GitHub release checks (default on).</summary>
+    public static bool CheckForUpdates => _checkForUpdates;
+
+    /// <summary>Persists the automatic update-check toggle.</summary>
+    public static void SetCheckForUpdates(bool value)
+    {
+        if (_checkForUpdates == value)
+            return;
+        _checkForUpdates = value;
+        Save();
+    }
+
+    /// <summary>When the last anonymous release check completed (UTC), if ever.</summary>
+    public static DateTimeOffset? LastUpdateCheckUtc => _lastUpdateCheckUtc;
+
+    /// <summary>Records a completed release check so automatic checks stay at most once per 3 hours.</summary>
+    public static void SetLastUpdateCheckUtc(DateTimeOffset value)
+    {
+        _lastUpdateCheckUtc = value.ToUniversalTime();
+        Save();
+    }
+
     /// <summary>Remembered Live-filters Preview checkmark (persisted with the theme/Auto settings).</summary>
     public static bool PreviewSelectedFilter => _previewSelectedFilter;
 
@@ -119,7 +145,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, TrayBehavior = _trayBehavior, LiveFiltersEnabledByGame = _liveFiltersByGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, CheckForUpdates = _checkForUpdates, LastUpdateCheckUtc = _lastUpdateCheckUtc, TrayBehavior = _trayBehavior, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -233,6 +259,8 @@ public static class ThemeManager
                 _autoSelectGame = false;
                 _experimentalFeatures = false;
                 _previewSelectedFilter = false;
+                _checkForUpdates = true;
+                _lastUpdateCheckUtc = null;
                 _trayBehavior = 1;
                 _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
                 return Dark;
@@ -242,6 +270,8 @@ public static class ThemeManager
             _autoSelectGame = settings?.AutoSelectGame ?? false;
             _experimentalFeatures = settings?.ExperimentalFeatures ?? false;
             _previewSelectedFilter = settings?.PreviewSelectedFilter ?? false;
+            _checkForUpdates = settings?.CheckForUpdates ?? true;
+            _lastUpdateCheckUtc = settings?.LastUpdateCheckUtc;
             _trayBehavior = settings?.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
             _liveFiltersByGame = settings?.LiveFiltersEnabledByGame is { } saved
                 ? new Dictionary<string, bool>(saved, StringComparer.OrdinalIgnoreCase)
@@ -253,6 +283,8 @@ public static class ThemeManager
             _autoSelectGame = false;
             _experimentalFeatures = false;
             _previewSelectedFilter = false;
+            _checkForUpdates = true;
+            _lastUpdateCheckUtc = null;
             _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
@@ -262,6 +294,8 @@ public static class ThemeManager
             _autoSelectGame = false;
             _experimentalFeatures = false;
             _previewSelectedFilter = false;
+            _checkForUpdates = true;
+            _lastUpdateCheckUtc = null;
             _trayBehavior = 1;
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             return Dark;
@@ -277,6 +311,10 @@ public static class ThemeManager
         public bool ExperimentalFeatures { get; set; }
 
         public bool PreviewSelectedFilter { get; set; }
+
+        public bool CheckForUpdates { get; set; } = true;
+
+        public DateTimeOffset? LastUpdateCheckUtc { get; set; }
 
         public int TrayBehavior { get; set; } = 1;
 

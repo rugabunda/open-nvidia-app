@@ -5,6 +5,18 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased - 2026-12-23
 
+### Options tab, update check, Start with Windows
+
+- New **Options** tab with feature toggles (Auto-select running game,
+  Experimental RTX HDR options, Preview selected live filter).
+- **Check for updates automatically**: anonymous GitHub Releases API check
+  (`api.github.com/repos/rugabunda/open-nvidia-app/releases/latest`, public
+  endpoint only, no account/token/telemetry), throttled to at most once every
+  3 hours on startup and by a background timer; manual **Check now** ignores
+  the throttle and an **Open release page** button opens the latest release.
+- **Start with Windows**: per-user HKCU Run registration for `nvoc-gui.exe`
+  (no elevation, quoted path, removable).
+
 ### Live filters: armed state and clearer connect failures
 
 - **Enable** now arms Live filters instead of failing when the game is not

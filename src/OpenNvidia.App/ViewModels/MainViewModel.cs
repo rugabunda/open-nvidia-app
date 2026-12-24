@@ -12,6 +12,8 @@ using OpenNvidia.Core.Profiles;
 using OpenNvidia.Core.Programs;
 using OpenNvidia.Core.Safety;
 using OpenNvidia.Core.Settings;
+using OpenNvidia.Core.Startup;
+using OpenNvidia.Core.Updates;
 
 namespace OpenNvidia.App.ViewModels;
 
@@ -45,6 +47,8 @@ public sealed class MainViewModel : ObservableObject
     private const int TabGames = 0;
     private const int TabProfiles = 1;
     private const int TabGlobal = 2;
+    private const int TabOptions = 3;
+    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(3);
 
     private static readonly SettingDefinition HdrEnableDef = SettingCatalog.RtxHdrEnable;
     private static readonly SettingDefinition HdrFlagsDef = SettingCatalog.RtxHdrDriverFlags;
@@ -124,6 +128,16 @@ public sealed class MainViewModel : ObservableObject
     private bool _rtxHdrUnlockBusy;
     private bool _rtxHdrUnlockSourceAvailable;
     private bool _experimentalFeatures = ThemeManager.ExperimentalFeatures;
+    private bool _checkForUpdates = ThemeManager.CheckForUpdates;
+    private bool _startWithWindows = StartupRegistration.IsEnabled();
+    private string _startWithWindowsNote = StartupRegistration.IsEnabled()
+        ? "Registered for the current user under HKCU\\...\\Run; no administrator rights required."
+        : "Adds the current nvoc-gui.exe to your user startup under HKCU\\...\\Run; no administrator rights required.";
+    private bool _isCheckingForUpdates;
+    private string _updateStatusText = ThemeManager.LastUpdateCheckUtc is { } lastCheck
+        ? $"Last checked {lastCheck.ToLocalTime():yyyy-MM-dd HH:mm}."
+        : "Not checked yet.";
+    private string? _updateReleaseUrl;
     private string? _unlockGpuName;
     private string? _unlockDriverVersion;
     private string? _unlockComputeCapability;
@@ -219,6 +233,141 @@ public sealed class MainViewModel : ObservableObject
     public string VersionText { get; } =
         typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? "0.1.0";
+
+    public string OptionsVersionText => $"nvoc {VersionText} · MIT · no NVIDIA App required";
+
+    /// <summary>Options: automatic anonymous GitHub release checks (persisted, at most every 3 hours).</summary>
+    public bool CheckForUpdates
+    {
+        get => _checkForUpdates;
+        set
+        {
+            if (!Set(ref _checkForUpdates, value))
+                return;
+            ThemeManager.SetCheckForUpdates(value);
+            if (value)
+                _ = CheckForUpdatesOnStartupAsync();
+        }
+    }
+
+    public bool IsCheckingForUpdates
+    {
+        get => _isCheckingForUpdates;
+        private set
+        {
+            if (!Set(ref _isCheckingForUpdates, value))
+                return;
+            OnPropertyChanged(nameof(IsNotCheckingForUpdates));
+        }
+    }
+
+    public bool IsNotCheckingForUpdates => !_isCheckingForUpdates;
+
+    public string UpdateStatusText
+    {
+        get => _updateStatusText;
+        private set => Set(ref _updateStatusText, value);
+    }
+
+    public string? UpdateReleaseUrl => _updateReleaseUrl;
+
+    public Visibility UpdateReleaseVisibility =>
+        string.IsNullOrWhiteSpace(_updateReleaseUrl) ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Options: per-user Start with Windows registration (HKCU Run).</summary>
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set
+        {
+            if (_startWithWindows == value)
+                return;
+            try
+            {
+                StartupRegistration.SetEnabled(value);
+                _startWithWindows = value;
+                _startWithWindowsNote = value
+                    ? "Registered for the current user under HKCU\\...\\Run; no administrator rights required."
+                    : "Adds the current nvoc-gui.exe to your user startup under HKCU\\...\\Run; no administrator rights required.";
+            }
+            catch (Exception ex)
+            {
+                _startWithWindows = StartupRegistration.IsEnabled();
+                _startWithWindowsNote = $"Could not update Start with Windows: {ex.Message}";
+            }
+
+            OnPropertyChanged(nameof(StartWithWindows));
+            OnPropertyChanged(nameof(StartWithWindowsNote));
+        }
+    }
+
+    public string StartWithWindowsNote
+    {
+        get => _startWithWindowsNote;
+        private set => Set(ref _startWithWindowsNote, value);
+    }
+
+    /// <summary>
+    /// Startup/timer entry point: checks GitHub releases only when enabled and
+    /// the last completed check is at least 3 hours old.
+    /// </summary>
+    public async Task CheckForUpdatesOnStartupAsync()
+    {
+        if (!CheckForUpdates || IsCheckingForUpdates)
+            return;
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (ThemeManager.LastUpdateCheckUtc is { } last && now - last < UpdateCheckInterval)
+        {
+            UpdateStatusText =
+                $"Last checked {last.ToLocalTime():yyyy-MM-dd HH:mm}. Automatic checks run at most once every 3 hours.";
+            return;
+        }
+
+        await RunUpdateCheckAsync();
+    }
+
+    /// <summary>Manual Check now: ignores the 3-hour throttle and the automatic toggle.</summary>
+    public async Task CheckForUpdatesNowAsync()
+    {
+        if (IsCheckingForUpdates)
+            return;
+        await RunUpdateCheckAsync();
+    }
+
+    private async Task RunUpdateCheckAsync()
+    {
+        IsCheckingForUpdates = true;
+        UpdateStatusText = "Checking GitHub releases anonymously...";
+        try
+        {
+            UpdateCheckResult result = await UpdateChecker.CheckLatestAsync(VersionText);
+            ThemeManager.SetLastUpdateCheckUtc(DateTimeOffset.UtcNow);
+            if (!result.Success)
+            {
+                _updateReleaseUrl = null;
+                UpdateStatusText = $"Update check failed: {result.Error ?? "unknown error"}.";
+            }
+            else if (result.Release is { } release)
+            {
+                _updateReleaseUrl = release.Url;
+                UpdateStatusText = result.UpdateAvailable
+                    ? $"Update available: {release.Tag} (this build is {UpdateChecker.MajorMinorPatch(VersionText)})."
+                    : $"Up to date — latest release is {release.Tag} ({release.Name ?? release.Version}).";
+            }
+        }
+        catch (Exception ex)
+        {
+            _updateReleaseUrl = null;
+            UpdateStatusText = $"Update check failed: {ex.Message}";
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(UpdateReleaseUrl));
+            OnPropertyChanged(nameof(UpdateReleaseVisibility));
+            IsCheckingForUpdates = false;
+        }
+    }
 
     public string SearchText
     {
@@ -403,9 +552,21 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    public bool IsOptionsTab
+    {
+        get => _selectedTab == TabOptions;
+        set
+        {
+            if (value)
+                SetTab(TabOptions);
+        }
+    }
+
     public Visibility GamesPanelVisibility => _selectedTab == TabGames ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ProfilesPanelVisibility => _selectedTab == TabProfiles ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility LeftPanelVisibility => _selectedTab == TabGlobal ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility LeftPanelVisibility => _selectedTab is TabGames or TabProfiles ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DetailPanelVisibility => _selectedTab == TabOptions ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility OptionsPanelVisibility => _selectedTab == TabOptions ? Visibility.Visible : Visibility.Collapsed;
     public int DetailColumn => _selectedTab == TabGlobal ? 0 : 1;
     public int DetailColumnSpan => _selectedTab == TabGlobal ? 2 : 1;
 
@@ -2007,9 +2168,12 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGamesTab));
         OnPropertyChanged(nameof(IsProfilesTab));
         OnPropertyChanged(nameof(IsGlobalTab));
+        OnPropertyChanged(nameof(IsOptionsTab));
         OnPropertyChanged(nameof(GamesPanelVisibility));
         OnPropertyChanged(nameof(ProfilesPanelVisibility));
         OnPropertyChanged(nameof(LeftPanelVisibility));
+        OnPropertyChanged(nameof(DetailPanelVisibility));
+        OnPropertyChanged(nameof(OptionsPanelVisibility));
         OnPropertyChanged(nameof(DetailColumn));
         OnPropertyChanged(nameof(DetailColumnSpan));
         RefreshCurrentTarget();
@@ -2021,6 +2185,7 @@ public sealed class MainViewModel : ObservableObject
         {
             TabGames => _selectedGame,
             TabProfiles => _selectedProfile,
+            TabOptions => null,
             _ => _globalTarget,
         };
 

@@ -13,6 +13,7 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
     private readonly DispatcherTimer _autoGameTimer;
+    private readonly DispatcherTimer _updateTimer;
     private readonly OverlayWindow _overlayWindow;
     private GlobalHotkey? _overlayHotkey;
     private IntPtr _previousForeground;
@@ -44,12 +45,15 @@ public partial class MainWindow : Window
         _overlayWindow.HideRequested += HideOverlay;
         _autoGameTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _autoGameTimer.Tick += AutoGameTimer_Tick;
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
+        _updateTimer.Tick += UpdateTimer_Tick;
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
         Closing += OnClosing;
         Closed += (_, _) =>
         {
             _autoGameTimer.Stop();
+            _updateTimer.Stop();
             _overlayHotkey?.Dispose();
             _overlayHotkey = null;
             _overlayWindow.HideRequested -= HideOverlay;
@@ -267,6 +271,10 @@ public partial class MainWindow : Window
             await _viewModel.InitializeAsync();
             _viewModel.RefreshWindowsHdr();
 
+            // Automatic release check (persisted, at most once every 3 hours).
+            _ = _viewModel.CheckForUpdatesOnStartupAsync();
+            _updateTimer.Start();
+
             if (_viewModel.SelectedProfile is not null)
                 ProfilesList.ScrollIntoView(_viewModel.SelectedProfile);
 
@@ -278,6 +286,27 @@ public partial class MainWindow : Window
             _initializationCompleted.TrySetResult();
         }
     }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+        => await _viewModel.CheckForUpdatesNowAsync();
+
+    private void OpenUpdateRelease_Click(object sender, RoutedEventArgs e)
+    {
+        string? url = _viewModel.UpdateReleaseUrl;
+        if (string.IsNullOrWhiteSpace(url))
+            return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch
+        {
+            // Opening the release page is best-effort.
+        }
+    }
+
+    private void UpdateTimer_Tick(object? sender, EventArgs e)
+        => _ = _viewModel.CheckForUpdatesOnStartupAsync();
 
     private async void Apply_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ApplyAsync();
