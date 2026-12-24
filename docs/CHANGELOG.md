@@ -21,7 +21,9 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   unsaved edits; failed live NVAPI applies are retried; game detection only
   queries candidate exe names and ignores windowless helper processes.
 - Added Windows CI (build + tests on push/PR), `.editorconfig`, `*.dmp` ignore,
-  process-handle cleanup, and CLI option parser tests (49/49).
+  process-handle cleanup, CLI option parser tests, and app-level tests for
+  settings persistence and unsaved-change prompts (51/51); live-verified game
+  detection and the unsaved-changes prompt on the secondary display.
 
 ### Drivers tab and custom overlay hotkey
 
