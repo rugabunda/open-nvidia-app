@@ -27,6 +27,8 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 - Features now ends with an **Experimental** subheading and, below it, the
   renamed **RTX HDR options (2000-nit unlock proxy panel)** toggle (word
   "Experimental" removed from the option label).
+- RTX HDR requirements popup and info tooltips now note that a non-HDR-capable
+  monitor means RTX HDR has no effect - leave it off.
 
 ### Startup options
 
