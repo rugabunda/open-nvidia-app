@@ -203,9 +203,7 @@ public sealed class DrsSession : IDisposable
 
     public void WriteDword(ProfileHandle profile, uint settingId, uint value)
     {
-        if (profile.Kind == ProfileKind.Base)
-            throw new InvalidOperationException("Refusing to write to the driver base profile; choose a game/global profile.");
-
+        EnsureWritableProfile(profile, "write a setting");
         var setting = NvDrsSetting.Create(settingId);
         setting.SettingType = NvDrsConstants.NvDrsDwordType;
         setting.SettingLocation = 0; // NVDRS_CURRENT_PROFILE_LOCATION
@@ -215,10 +213,23 @@ public sealed class DrsSession : IDisposable
     }
 
     public void ResetSetting(ProfileHandle profile, uint settingId)
-        => NvapiDrs.RestoreProfileDefaultSetting(_session, profile.Handle, settingId);
+    {
+        EnsureWritableProfile(profile, "reset a setting");
+        NvapiDrs.RestoreProfileDefaultSetting(_session, profile.Handle, settingId);
+    }
 
     public void DeleteSetting(ProfileHandle profile, uint settingId)
-        => NvapiDrs.DeleteProfileSetting(_session, profile.Handle, settingId);
+    {
+        EnsureWritableProfile(profile, "delete a setting");
+        NvapiDrs.DeleteProfileSetting(_session, profile.Handle, settingId);
+    }
+
+    private static void EnsureWritableProfile(ProfileHandle profile, string action)
+    {
+        if (profile.Kind == ProfileKind.Base)
+            throw new InvalidOperationException(
+                $"Refusing to {action} in the driver base profile; choose a game/global profile.");
+    }
 
     public ProfileHandle CreateProfile(string name)
     {

@@ -48,9 +48,9 @@ public static class DrsBackupService
         if (!StoreExists)
             throw new DirectoryNotFoundException($"DRS store not found: {StoreDirectory}");
 
-        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff");
         var suffix = string.IsNullOrWhiteSpace(label) ? "" : "-" + Sanitize(label);
-        var targetDirectory = Path.Combine(BackupRoot, stamp + suffix);
+        var targetDirectory = Path.Combine(BackupRoot, $"{stamp}-{Guid.NewGuid().ToString("N")[..8]}{suffix}");
         Directory.CreateDirectory(targetDirectory);
 
         var files = new List<BackupFile>();
@@ -61,12 +61,16 @@ public static class DrsBackupService
                 continue;
 
             var destination = Path.Combine(targetDirectory, fileName);
+            string sourceHashBefore = HashFile(source);
             File.Copy(source, destination, overwrite: false);
-
-            var sourceHash = HashFile(source);
-            var destinationHash = HashFile(destination);
-            if (!string.Equals(sourceHash, destinationHash, StringComparison.OrdinalIgnoreCase))
-                throw new IOException($"Backup verification failed for {fileName}: copies differ.");
+            string destinationHash = HashFile(destination);
+            string sourceHashAfter = HashFile(source);
+            if (!string.Equals(sourceHashBefore, destinationHash, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(sourceHashBefore, sourceHashAfter, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new IOException(
+                    $"Backup verification failed for {fileName}: source changed during copy or copies differ.");
+            }
 
             var info = new FileInfo(destination);
             files.Add(new BackupFile(source, fileName, info.Length, destinationHash));
@@ -82,7 +86,9 @@ public static class DrsBackupService
             files);
 
         var manifestPath = Path.Combine(targetDirectory, "manifest.json");
-        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, JsonOptions));
+        string manifestTemp = manifestPath + ".tmp";
+        File.WriteAllText(manifestTemp, JsonSerializer.Serialize(manifest, JsonOptions));
+        File.Move(manifestTemp, manifestPath, overwrite: true);
 
         return new BackupResult(targetDirectory, manifest);
     }
