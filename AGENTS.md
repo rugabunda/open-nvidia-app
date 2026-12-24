@@ -97,7 +97,10 @@ open-nvidia-app/
    large — open specific files, never dump the directory.
 7. **Keep docs honest.** Update `PLAN.md` / `INDEX.md` /
    `PROGRESS.md` when scope, layout or decisions change; never let them describe
-   work that does not exist.
+   work that does not exist. Leave proof-style verification claims out of public
+   docs and commits - no "Verified live in <game>: ..." or step-by-step test
+   testimony. State what changed and the behavior plainly; keep live-test
+   evidence in `PROGRESS.md` or the agent's local report.
 8. **Runtime discovery first.** Prefer `NvAPI_DRS_EnumAvailableSettingIds` +
    `GetSettingNameFromId` (`nvoc discover`, Core `SettingDiscovery`) over new
    hardcoded IDs. Hardcoded IDs remain a verified fallback and are
@@ -172,13 +175,15 @@ if a test instance must be launched, park it on monitor 2 first.
 - **Every completed change gets its own professional commit, pushed to `main`
   promptly.** Do not batch unrelated changes into one commit, and do not leave
   verified work uncommitted between sessions.
-- **Format: Conventional Commits** — `<type>(<scope>): <imperative summary>`
-  plus a body explaining what changed, why, and how it was verified.
+- **Format: Conventional Commits** - `<type>(<scope>): <imperative summary>`
+  plus a body explaining what changed and why. No proof-style "Verified live
+  in ..." narration in the commit body.
   Types: `feat`, `fix`, `refactor`, `style`, `docs`, `test`, `chore`.
   Scopes: `app`, `core`, `cli`, `nvcamera`, `agents`, `readme`, `release`.
   The summary names the user-visible outcome, not the implementation steps.
 - **Verify before committing:** Release build with 0 warnings, tests green,
-  and a live check for live-testable behavior (evidence in the commit body).
+  and a live check for live-testable behavior; report results to the user
+  locally rather than writing proof-style claims into public docs or commits.
 - **Commit only through the git-identity wrapper**
   (`D:\C\playpen\.plugins\OpenCode\git-identity\git-id.cmd`, on PATH as
   `git-id`) with a `-F` message file. Bare `git commit` fails without
