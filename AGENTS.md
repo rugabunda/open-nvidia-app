@@ -185,13 +185,13 @@ if a test instance must be launched, park it on monitor 2 first.
   configured identity by design — never set `git config` identity and never
   print identity/credential details.
 - **Push to `origin/main` after each commit**, unless the user says to hold.
-  **Tags and releases only when the user asks** (published release is `v0.3.0`;
+  **Tags and releases only when the user asks** (published release is `v0.4.0`;
   hold new tags until told to cut one).
 
 ## Version backups
 
-**Version scheme:** the public release line is **`0.3.0`**. Local development
-builds use an unpadded **`0.3.0.N`** counter in `Directory.Build.props` →
+**Version scheme:** the public release line is **`0.4.0`**. Local development
+builds use an unpadded **`0.4.0.N`** counter in `Directory.Build.props` →
 `<LocalBuildNumber>`. Build with the current counter, save the pair labelled
 with that version, then increment the counter for the next build. Keep the local
 counter out of public-facing docs/commit messages.

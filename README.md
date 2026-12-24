@@ -15,7 +15,7 @@ connection is required**, and no NVIDIA binaries are redistributed.
 
 ![Open NVIDIA App — RTX HDR 2000-nit experimental unlock, Dynamic Vibrance, Auto-selected game and live classic filters](screenshots/live-filters-and-auto.jpg)
 
-**Version: 0.3.0**
+**Version: 0.4.0**
 
 ## In-game overlay
 
