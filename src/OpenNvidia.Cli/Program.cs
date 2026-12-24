@@ -24,7 +24,7 @@ internal static partial class Program
 
     private static string Version =>
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        ?? "0.1.0";
+        ?? "0.3.0";
 
     public static int Main(string[] args)
     {
@@ -57,11 +57,21 @@ internal static partial class Program
             return ExitUsage;
         }
 
-        if (args.Contains("--elevate", StringComparer.OrdinalIgnoreCase) && !GameStateGuard.IsElevated)
-            return Elevate(args);
+        var working = args.ToList();
+        if (working.Contains("--elevate", StringComparer.OrdinalIgnoreCase))
+        {
+            if (!GameStateGuard.IsElevated)
+                return Elevate(args);
+            working.RemoveAll(a => string.Equals(a, "--elevate", StringComparison.OrdinalIgnoreCase));
+            if (working.Count == 0)
+            {
+                PrintHelp();
+                return ExitUsage;
+            }
+        }
 
-        var command = args[0].ToLowerInvariant();
-        var options = Options.Parse(args.Skip(1));
+        var command = working[0].ToLowerInvariant();
+        var options = Options.Parse(working.Skip(1));
 
         return command switch
         {
@@ -84,8 +94,8 @@ internal static partial class Program
             "filters" => FiltersCommand(options),
             "live-probe" => LiveProbe(options),
             "bus-probe" => BusProbe(options),
-            "about" => About(),
-            "help" or "-h" or "/?" => PrintHelp(),
+            "about" or "--version" or "-v" or "/v" => About(),
+            "help" or "--help" or "-h" or "/?" => PrintHelp(),
             _ => Unknown(command),
         };
     }
@@ -637,7 +647,7 @@ internal static partial class Program
     {
         if (options.Positionals.Count < 3)
         {
-            ConsoleUi.Error("usage: nvoc set <profile|global> <setting> <value> [--dry-run] [--no-backup] [--elevate]");
+            ConsoleUi.Error("usage: nvoc set <profile|global> <setting> <value> [--dry-run] [--elevate]");
             return ExitUsage;
         }
 
@@ -895,7 +905,7 @@ internal static partial class Program
     {
         if (options.Positionals.Count < 2)
         {
-            ConsoleUi.Error("usage: nvoc reset <profile|global> <setting> [--dry-run] [--no-backup]");
+            ConsoleUi.Error("usage: nvoc reset <profile|global> <setting> [--dry-run]");
             return ExitUsage;
         }
 
@@ -1000,12 +1010,6 @@ internal static partial class Program
                 $"Refusing to write while a fullscreen game/presentation is active ({state}). " +
                 "Close the game and retry.");
             return false;
-        }
-
-        if (options.Bool("no-backup"))
-        {
-            ConsoleUi.Warn("--no-backup specified; the DRS store will not be copied first.");
-            return true;
         }
 
         try
@@ -1682,7 +1686,7 @@ internal static partial class Program
         ConsoleUi.Info("");
         ConsoleUi.Info("global options:");
         ConsoleUi.Info("  --dry-run       show intended writes, change nothing");
-        ConsoleUi.Info("  --no-backup     skip the pre-write DRS store backup (not recommended)");
+        ConsoleUi.Info("  --version       print version;  --help  print this help");
         ConsoleUi.Info("  --elevate       relaunch elevated via UAC (needed for driver HDR rows)");
         ConsoleUi.Info("  --json          machine-readable output (status/profiles/get/doctor/backup)");
         return ExitOk;

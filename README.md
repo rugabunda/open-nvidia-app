@@ -241,7 +241,7 @@ nvoc set "Stellar Blade" 0x00ABAB22 40
 nvoc reset "Stellar Blade" dv.intensity
 ```
 
-Global options: `--dry-run`, `--no-backup`, `--elevate`, `--json`.
+Global options: `--dry-run`, `--elevate`, `--json`, `--version`, `--help`.
 
 ### How writes are made safe
 
