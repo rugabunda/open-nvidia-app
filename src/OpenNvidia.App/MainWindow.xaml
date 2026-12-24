@@ -62,9 +62,9 @@
                                 <Button.ToolTip>
                                     <ToolTip Style="{StaticResource InfoToolTip}">
                                         <TextBlock TextWrapping="Wrap">
-                                            <Run FontWeight="SemiBold" Text="RTX HDR requirements"/><LineBreak/>
-                                            <Run Text="• Windows HDR: ON — tick the Windows HDR checkbox or press Win + Alt + B (or enable it in Windows Settings &gt; System &gt; Display &gt; HDR)."/><LineBreak/>
-                                            <Run Text="• In-game HDR: OFF — RTX HDR converts SDR to HDR. If the game's own HDR is on, RTX HDR and RTX Dynamic Vibrance are bypassed."/><LineBreak/>
+                                            <Run FontWeight="SemiBold" Text="RTX HDR requirements"/><LineBreak/><LineBreak/>
+                                            <Run Text="• Windows HDR: ON — tick the Windows HDR checkbox or press Win + Alt + B (or enable it in Windows Settings &gt; System &gt; Display &gt; HDR)."/><LineBreak/><LineBreak/>
+                                            <Run Text="• In-game HDR: OFF — RTX HDR converts SDR to HDR. If the game's own HDR is on, RTX HDR and RTX Dynamic Vibrance are bypassed."/><LineBreak/><LineBreak/>
                                             <Run Text="• Restart the game after changing HDR mode or deploying the 2000-nit unlock proxy."/>
                                         </TextBlock>
                                     </ToolTip>
@@ -342,7 +342,25 @@
                     <StackPanel MaxWidth="760" HorizontalAlignment="Left">
                         <TextBlock Text="Drivers" FontSize="18" FontWeight="SemiBold"/>
                         <TextBlock Text="Installed NVIDIA GPU driver and the latest public release." Style="{StaticResource Muted}"
-                                   Margin="0,2,0,14"/>
+                                   Margin="0,2,0,12"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <CheckBox Content="Check for NVIDIA driver updates automatically"
+                                      IsChecked="{Binding AutoCheckDrivers, Mode=TwoWay}"
+                                      FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"
+                                      AutomationProperties.Name="Check for NVIDIA driver updates automatically"
+                                      ToolTip="Periodically query NVIDIA's public driver service and notify when a newer driver is available."/>
+                            <ComboBox ItemsSource="{Binding UpdateIntervalOptions}"
+                                      DisplayMemberPath="Label"
+                                      SelectedValuePath="Hours"
+                                      SelectedValue="{Binding DriverCheckIntervalHours, Mode=TwoWay}"
+                                      Width="132" VerticalAlignment="Center"
+                                      IsEnabled="{Binding AutoCheckDrivers}"
+                                      AutomationProperties.Name="Driver check interval"
+                                      ToolTip="How often to check NVIDIA's public driver service automatically."/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
+                                   Margin="0,0,0,12"
+                                   Text="Anonymous query to NVIDIA's public driver service; notifies via the tray when a newer driver is available."/>
 
                         <!-- Installed -->
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
@@ -640,9 +658,9 @@
                                             <Button.ToolTip>
                                                 <ToolTip Style="{StaticResource InfoToolTip}">
                                                     <TextBlock TextWrapping="Wrap">
-                                                        <Run FontWeight="SemiBold" Text="RTX HDR requirements"/><LineBreak/>
-                                                        <Run Text="• Windows HDR: ON — tick the Windows HDR checkbox or press Win + Alt + B (or enable it in Windows Settings &gt; System &gt; Display &gt; HDR)."/><LineBreak/>
-                                                        <Run Text="• In-game HDR: OFF — RTX HDR converts SDR to HDR. If the game's own HDR is on, RTX HDR and RTX Dynamic Vibrance are bypassed."/><LineBreak/>
+                                                        <Run FontWeight="SemiBold" Text="RTX HDR requirements"/><LineBreak/><LineBreak/>
+                                                        <Run Text="• Windows HDR: ON — tick the Windows HDR checkbox or press Win + Alt + B (or enable it in Windows Settings &gt; System &gt; Display &gt; HDR)."/><LineBreak/><LineBreak/>
+                                                        <Run Text="• In-game HDR: OFF — RTX HDR converts SDR to HDR. If the game's own HDR is on, RTX HDR and RTX Dynamic Vibrance are bypassed."/><LineBreak/><LineBreak/>
                                                         <Run Text="• Restart the game after changing HDR mode or deploying the 2000-nit unlock proxy."/>
                                                     </TextBlock>
                                                 </ToolTip>
@@ -700,11 +718,11 @@
                                                         <TextBlock TextWrapping="Wrap">
                                                             <Run FontWeight="SemiBold" Text="2000-nit ceiling unlock (experimental)"/><LineBreak/>
                                                             <Run Text="Stock RTX HDR kernels (truehdr_drtm in nvAIHDRx.dll and nvwgf2umx.dll) hard-clamp highlights around 1000 nits even when Peak brightness is set up to 2000. The external GPL-3.0 RtxHdrUnlock proxy patches those constants in the game process before RTX HDR initializes, raising the ceiling to 2000 nits. No NVIDIA driver files are modified."/><LineBreak/><LineBreak/>
-                                                            <Run FontWeight="SemiBold" Text="Bundled builds"/><LineBreak/>
-                                                            <Run Text="• SM 8.6 (RTX 30-series): local SM 8.6 port — confirmed on RTX 3080 Ti, driver 621.47."/><LineBreak/>
-                                                            <Run Text="• SM 8.9 (RTX 40-series Ada): upstream v0.0.2 — verified on drivers 616.92-635.05."/><LineBreak/>
+                                                            <Run FontWeight="SemiBold" Text="Bundled builds"/><LineBreak/><LineBreak/>
+                                                            <Run Text="• SM 8.6 (RTX 30-series): local SM 8.6 port — confirmed on RTX 3080 Ti, driver 621.47."/><LineBreak/><LineBreak/>
+                                                            <Run Text="• SM 8.9 (RTX 40-series Ada): upstream v0.0.2 — verified on drivers 616.92-635.05."/><LineBreak/><LineBreak/>
                                                             <Run Text="• Other GPU architectures: unverified; the toggle stays disabled and the RtxHdrUnlock link points to upstream for updates."/><LineBreak/><LineBreak/>
-                                                            <Run FontWeight="SemiBold" Text="How to use"/><LineBreak/>
+                                                            <Run FontWeight="SemiBold" Text="How to use"/><LineBreak/><LineBreak/>
                                                             <Run Text="Tick to copy the matching proxy into this game's folder (first free of dxgi.dll, winmm.dll, version.dll, winhttp.dll; existing files are never overwritten), restart the game, then set Peak brightness above 1000 (up to 2000). Untick and restart to remove it. If the driver kernel does not match, the proxy rejects safely and the game runs stock; check RtxHdrUnlock.log in the game folder."/>
                                                         </TextBlock>
                                                     </ToolTip>
@@ -732,9 +750,9 @@
                                             <Button.ToolTip>
                                                 <ToolTip Style="{StaticResource InfoToolTip}">
                                                     <TextBlock TextWrapping="Wrap">
-                                                        <Run FontWeight="SemiBold" Text="RTX HDR modes"/><LineBreak/>
-                                                        <Run FontWeight="SemiBold" Text="Off"/><Run Text=" — disables RTX HDR."/><LineBreak/>
-                                                        <Run FontWeight="SemiBold" Text="Overlay"/><Run Text=" — applies the four tone rows (Peak brightness, Middle grey, Contrast, Saturation) live to the running game without NVIDIA App, and saves them for the next launch."/><LineBreak/>
+                                                        <Run FontWeight="SemiBold" Text="RTX HDR modes"/><LineBreak/><LineBreak/>
+                                                        <Run FontWeight="SemiBold" Text="Off"/><Run Text=" — disables RTX HDR."/><LineBreak/><LineBreak/>
+                                                        <Run FontWeight="SemiBold" Text="Overlay"/><Run Text=" — applies the four tone rows (Peak brightness, Middle grey, Contrast, Saturation) live to the running game without NVIDIA App, and saves them for the next launch."/><LineBreak/><LineBreak/>
                                                         <Run FontWeight="SemiBold" Text="Driver"/><Run Text=" — uses the driver's own tone mapping; takes effect when the game next starts. Two rows need administrator rights, and the four tone rows are ignored by design."/>
                                                     </TextBlock>
                                                 </ToolTip>

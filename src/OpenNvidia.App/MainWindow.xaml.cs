@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel.DriverUpdateNotification += OnDriverUpdateNotification;
         _overlayWindow = new OverlayWindow(_viewModel);
         _overlayWindow.HideRequested += HideOverlay;
         _autoGameTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
@@ -67,6 +68,7 @@ public partial class MainWindow : Window
             _trayMenu?.Dispose();
             _trayMenu = null;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.DriverUpdateNotification -= OnDriverUpdateNotification;
             _viewModel.LiveFilters.DisposeSession();
         };
         InitializeTrayIcon();
@@ -397,8 +399,9 @@ public partial class MainWindow : Window
             await _viewModel.InitializeAsync();
             _viewModel.RefreshWindowsHdr();
 
-            // Automatic release check (persisted, at most once every 3 hours).
+            // Automatic checks (persisted intervals): GitHub app releases and NVIDIA driver feed.
             _ = _viewModel.CheckForUpdatesOnStartupAsync();
+            _ = _viewModel.CheckDriversOnStartupAsync();
             _updateTimer.Start();
 
             if (_viewModel.SelectedProfile is not null)
@@ -461,7 +464,27 @@ public partial class MainWindow : Window
     }
 
     private void UpdateTimer_Tick(object? sender, EventArgs e)
-        => _ = _viewModel.CheckForUpdatesOnStartupAsync();
+    {
+        _ = _viewModel.CheckForUpdatesOnStartupAsync();
+        _ = _viewModel.CheckDriversOnStartupAsync();
+    }
+
+    private void OnDriverUpdateNotification(string title, string message)
+    {
+        if (_trayIcon is null)
+            return;
+        try
+        {
+            _trayIcon.BalloonTipTitle = title;
+            _trayIcon.BalloonTipText = message;
+            _trayIcon.BalloonTipIcon = System.Windows.Forms.ToolTipIcon.Info;
+            _trayIcon.ShowBalloonTip(10000);
+        }
+        catch
+        {
+            // Tray notifications are best-effort.
+        }
+    }
 
     private async void Apply_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ApplyAsync();

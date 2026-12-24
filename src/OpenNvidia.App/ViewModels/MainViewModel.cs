@@ -163,6 +163,9 @@ public sealed class MainViewModel : ObservableObject
     private bool _isCheckingDrivers;
     private bool _driversLoaded;
     private bool _driverStudio;
+    private bool _autoCheckDrivers = ThemeManager.AutoCheckDrivers;
+    private int _driverCheckIntervalHours = ThemeManager.DriverCheckIntervalHours;
+    private string? _notifiedDriverVersion;
     private string _driverGpuText = "Detecting GPU…";
     private string _driverInstalledText = "—";
     private string _driverLatestName = string.Empty;
@@ -292,6 +295,38 @@ public sealed class MainViewModel : ObservableObject
         new(true, "Studio Driver"),
     };
 
+    /// <summary>Automatic anonymous NVIDIA driver-update checks (default on).</summary>
+    public bool AutoCheckDrivers
+    {
+        get => _autoCheckDrivers;
+        set
+        {
+            if (!Set(ref _autoCheckDrivers, value))
+                return;
+            ThemeManager.SetAutoCheckDrivers(value);
+            if (value)
+                _ = CheckDriversOnStartupAsync();
+        }
+    }
+
+    /// <summary>Automatic driver-check interval selection (hours).</summary>
+    public int DriverCheckIntervalHours
+    {
+        get => _driverCheckIntervalHours;
+        set
+        {
+            value = value is >= 1 and <= 168 ? value : 6;
+            if (!Set(ref _driverCheckIntervalHours, value))
+                return;
+            ThemeManager.SetDriverCheckIntervalHours(value);
+            if (AutoCheckDrivers)
+                _ = CheckDriversOnStartupAsync();
+        }
+    }
+
+    /// <summary>Raised after an automatic check finds a newer NVIDIA driver (title, message).</summary>
+    public event Action<string, string>? DriverUpdateNotification;
+
     /// <summary>Selected driver type (Game Ready or Studio).</summary>
     public DriverTypeOption SelectedDriverTypeOption
     {
@@ -362,8 +397,23 @@ public sealed class MainViewModel : ObservableObject
     public Visibility DriverDetailsVisibility =>
         string.IsNullOrWhiteSpace(_driverDetailsUrl) ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>
+    /// Startup/timer entry point: queries NVIDIA's public driver service only
+    /// when auto-check is enabled and the chosen interval has elapsed.
+    /// </summary>
+    public async Task CheckDriversOnStartupAsync()
+    {
+        if (!AutoCheckDrivers || IsCheckingDrivers)
+            return;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (ThemeManager.LastDriverCheckUtc is { } last
+            && now - last < TimeSpan.FromHours(DriverCheckIntervalHours))
+            return;
+        await CheckDriversAsync(isAuto: true);
+    }
+
     /// <summary>Queries the installed GPU/driver and NVIDIA's public GFWSL driver endpoint.</summary>
-    public async Task CheckDriversAsync()
+    public async Task CheckDriversAsync(bool isAuto = false)
     {
         if (IsCheckingDrivers)
             return;
@@ -412,6 +462,14 @@ public sealed class MainViewModel : ObservableObject
                 DriverCheckStatus = result.UpdateAvailable
                     ? $"Update available: {driver.Version} (installed {installed})"
                     : $"Up to date: {installed}";
+                if (isAuto && result.UpdateAvailable
+                    && !string.Equals(_notifiedDriverVersion, driver.Version, StringComparison.OrdinalIgnoreCase))
+                {
+                    _notifiedDriverVersion = driver.Version;
+                    DriverUpdateNotification?.Invoke(
+                        "NVIDIA driver update available",
+                        $"{driver.Name} {driver.Version} is available (installed {installed}).");
+                }
             }
         }
         catch (Exception ex)
@@ -422,6 +480,7 @@ public sealed class MainViewModel : ObservableObject
         }
         finally
         {
+            ThemeManager.SetLastDriverCheckUtc(DateTimeOffset.UtcNow);
             OnPropertyChanged(nameof(DriverDownloadUrl));
             OnPropertyChanged(nameof(DriverDownloadVisibility));
             OnPropertyChanged(nameof(DriverDetailsUrl));

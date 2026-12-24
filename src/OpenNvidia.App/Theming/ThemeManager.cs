@@ -96,6 +96,47 @@ public static class ThemeManager
 
     private static int _updateCheckIntervalHours = 3;
 
+    private static bool _autoCheckDrivers = true;
+
+    private static int _driverCheckIntervalHours = 6;
+
+    private static DateTimeOffset? _lastDriverCheckUtc;
+
+    /// <summary>Automatic NVIDIA driver-check interval in hours (default 6).</summary>
+    public static int DriverCheckIntervalHours => _driverCheckIntervalHours;
+
+    /// <summary>Persists the automatic NVIDIA driver-check interval (clamped 1..168 hours).</summary>
+    public static void SetDriverCheckIntervalHours(int value)
+    {
+        value = value is >= 1 and <= 168 ? value : 6;
+        if (_driverCheckIntervalHours == value)
+            return;
+        _driverCheckIntervalHours = value;
+        Save();
+    }
+
+    /// <summary>Automatic anonymous NVIDIA driver-update check (default on).</summary>
+    public static bool AutoCheckDrivers => _autoCheckDrivers;
+
+    /// <summary>Persists the automatic NVIDIA driver-update check toggle.</summary>
+    public static void SetAutoCheckDrivers(bool value)
+    {
+        if (_autoCheckDrivers == value)
+            return;
+        _autoCheckDrivers = value;
+        Save();
+    }
+
+    /// <summary>When the last NVIDIA driver-feed check completed (UTC).</summary>
+    public static DateTimeOffset? LastDriverCheckUtc => _lastDriverCheckUtc;
+
+    /// <summary>Records a driver-feed check completion for the 6-hour auto-check throttle.</summary>
+    public static void SetLastDriverCheckUtc(DateTimeOffset value)
+    {
+        _lastDriverCheckUtc = value.ToUniversalTime();
+        Save();
+    }
+
     /// <summary>Automatic release-check interval in hours (default 3).</summary>
     public static int UpdateCheckIntervalHours => _updateCheckIntervalHours;
 
@@ -180,7 +221,7 @@ public static class ThemeManager
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, CheckForUpdates = _checkForUpdates, UpdateCheckIntervalHours = _updateCheckIntervalHours, LastUpdateCheckUtc = _lastUpdateCheckUtc, TrayBehavior = _trayBehavior, TrayBehaviorOrder = CurrentTrayBehaviorOrder, OverlayHotkey = _overlayHotkey, LiveFiltersEnabledByGame = _liveFiltersByGame }));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, CheckForUpdates = _checkForUpdates, UpdateCheckIntervalHours = _updateCheckIntervalHours, LastUpdateCheckUtc = _lastUpdateCheckUtc, AutoCheckDrivers = _autoCheckDrivers, DriverCheckIntervalHours = _driverCheckIntervalHours, LastDriverCheckUtc = _lastDriverCheckUtc, TrayBehavior = _trayBehavior, TrayBehaviorOrder = CurrentTrayBehaviorOrder, OverlayHotkey = _overlayHotkey, LiveFiltersEnabledByGame = _liveFiltersByGame }));
         }
         catch (IOException)
         {
@@ -297,6 +338,9 @@ public static class ThemeManager
                 _checkForUpdates = true;
                 _updateCheckIntervalHours = 3;
                 _lastUpdateCheckUtc = null;
+                _autoCheckDrivers = true;
+                _driverCheckIntervalHours = 6;
+                _lastDriverCheckUtc = null;
                 _trayBehavior = 1;
                 _overlayHotkey = "Ctrl+Alt+Z";
                 _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -312,6 +356,11 @@ public static class ThemeManager
                 ? settings.UpdateCheckIntervalHours
                 : 3;
             _lastUpdateCheckUtc = settings?.LastUpdateCheckUtc;
+            _autoCheckDrivers = settings?.AutoCheckDrivers ?? true;
+            _driverCheckIntervalHours = settings?.DriverCheckIntervalHours is >= 1 and <= 168
+                ? settings.DriverCheckIntervalHours
+                : 6;
+            _lastDriverCheckUtc = settings?.LastDriverCheckUtc;
             _overlayHotkey = string.IsNullOrWhiteSpace(settings?.OverlayHotkey)
                 ? "Ctrl+Alt+Z"
                 : settings.OverlayHotkey.Trim();
@@ -335,6 +384,9 @@ public static class ThemeManager
             _checkForUpdates = true;
             _updateCheckIntervalHours = 3;
             _lastUpdateCheckUtc = null;
+            _autoCheckDrivers = true;
+            _driverCheckIntervalHours = 6;
+            _lastDriverCheckUtc = null;
             _trayBehavior = 1;
             _overlayHotkey = "Ctrl+Alt+Z";
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -348,6 +400,9 @@ public static class ThemeManager
             _checkForUpdates = true;
             _updateCheckIntervalHours = 3;
             _lastUpdateCheckUtc = null;
+            _autoCheckDrivers = true;
+            _driverCheckIntervalHours = 6;
+            _lastDriverCheckUtc = null;
             _trayBehavior = 1;
             _overlayHotkey = "Ctrl+Alt+Z";
             _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -370,6 +425,12 @@ public static class ThemeManager
         public int UpdateCheckIntervalHours { get; set; } = 3;
 
         public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+
+        public bool AutoCheckDrivers { get; set; } = true;
+
+        public int DriverCheckIntervalHours { get; set; } = 6;
+
+        public DateTimeOffset? LastDriverCheckUtc { get; set; }
 
         public int TrayBehavior { get; set; } = 1;
 

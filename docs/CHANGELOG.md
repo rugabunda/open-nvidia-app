@@ -14,6 +14,11 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   Download driver / Release details links.
 - **NVCleanstall** link on the Drivers tab for a slim telemetry-free driver
   install without the NVIDIA App.
+- Drivers tab **Check for NVIDIA driver updates automatically** toggle with
+  selectable interval (1/3/6/12/24 h, default 6 h), persisted and throttled;
+  automatic checks run on startup and the background timer and show a tray
+  notification when a newer driver is found.
+- Info-icon tooltip bullet lists now have blank-line spacing between items.
 - Options gained **Overlay hotkey**: click Change hotkey and press a
   modifier + key; persisted in `gui-settings.json` (`OverlayHotkey`), with
   conflict restore and Esc/deactivate cancel.

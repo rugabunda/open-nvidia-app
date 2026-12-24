@@ -57,7 +57,9 @@ driver service (`getDispDrvrByDevid`, same endpoint as the official app;
 anonymous, no account or telemetry from us). Switch between **Game Ready**
 and **Studio** drivers, check again, open the **Download driver** or
 **Release details** links, and use the **NVCleanstall** link to build a slim
-driver install without NVIDIA telemetry or the NVIDIA App.
+driver install without NVIDIA telemetry or the NVIDIA App. Automatic background
+checks are on by default at a selectable interval (1/3/6/12/24 h, default
+6 h) and show a tray notification when a newer driver is available.
 
 ## What works today
 
