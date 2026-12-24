@@ -10,6 +10,7 @@ using OpenNvidia.Cli;
 using OpenNvidia.Core.Display;
 using OpenNvidia.Core.Drivers;
 using OpenNvidia.Core.Hdr;
+using OpenNvidia.Core.Hosts;
 using OpenNvidia.Core.NvCamera;
 using OpenNvidia.Core.Programs;
 using OpenNvidia.Core.Safety;
@@ -82,6 +83,7 @@ internal static class Program
         Run("nvidia app uninstaller detection", TestNvidiaAppUninstaller);
         Run("start menu shortcut", TestStartMenuShortcut);
         Run("nvtopps plugin decode", TestNvToppsPlugin);
+        Run("nvidia telemetry hosts block", TestNvidiaTelemetryHosts);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -437,6 +439,46 @@ internal static class Program
         Equal("runas", info.Verb, "driver restart requests elevation");
         True(NvidiaDriverRestart.IsUserCancelled(new Win32Exception(1223)), "UAC cancel detected");
         True(!NvidiaDriverRestart.IsUserCancelled(new Win32Exception(2)), "other errors not treated as cancel");
+    }
+
+    private static void TestNvidiaTelemetryHosts()
+    {
+        Equal(36, NvidiaTelemetryHosts.Domains.Count, "telemetry domain count");
+        Equal(27, NvidiaTelemetryHosts.CoreDomains.Count, "core domain count");
+        Equal(9, NvidiaTelemetryHosts.OptionalDomains.Count, "optional domain count");
+        True(NvidiaTelemetryHosts.IsKnownDomain("gfswl.geforce.com"), "gfswl known");
+        True(NvidiaTelemetryHosts.IsKnownDomain("gfwsl.geforce.com"), "gfwsl known");
+        True(NvidiaTelemetryHosts.IsKnownDomain("events.telemetry.data.nvidia.com"), "new telemetry endpoint known");
+        True(NvidiaTelemetryHosts.IsKnownDomain("accounts.nvgs.nvidia.com"), "optional account endpoint known");
+        True(NvidiaTelemetryHosts.IsDriverLookupDomain("gfe.nvidia.com"), "gfe is driver check");
+        True(NvidiaTelemetryHosts.IsDriverLookupDomain("gfswl.geforce.com"), "gfswl is driver check");
+        True(NvidiaTelemetryHosts.IsDriverLookupDomain("gfwsl.geforce.com"), "gfwsl is driver check");
+        True(!NvidiaTelemetryHosts.IsDriverLookupDomain("telemetry.nvidia.com"), "telemetry not driver check");
+        True(!NvidiaTelemetryHosts.IsKnownDomain("ngx.download.nvidia.com"), "DLSS update host not in block list");
+        True(!NvidiaTelemetryHosts.IsKnownDomain("example.com"), "unknown domain rejected");
+
+        string original = "127.0.0.1 localhost\r\n# user entry\r\n10.0.0.5 example.com\r\n";
+        string withTwo = NvidiaTelemetryHosts.Apply(original, new[] { "telemetry.nvidia.com", "gfwsl.geforce.com" });
+        True(withTwo.Contains("127.0.0.1 localhost"), "original hosts content preserved");
+        True(withTwo.Contains("# user entry"), "user comment preserved");
+        True(withTwo.Contains("0.0.0.0 telemetry.nvidia.com"), "selected domain written");
+        True(withTwo.Contains("0.0.0.0 gfwsl.geforce.com"), "second selected domain written");
+        True(withTwo.Contains("\r\n"), "CRLF line endings preserved");
+        True(!withTwo.Replace("\r\n", string.Empty).Contains('\n'), "no stray LF endings");
+        Equal(2, NvidiaTelemetryHosts.ParseBlockedDomains(withTwo).Count, "two domains parsed");
+        True(NvidiaTelemetryHosts.ParseBlockedDomains(withTwo).SequenceEqual(new[] { "telemetry.nvidia.com", "gfwsl.geforce.com" }), "parsed in canonical order");
+
+        string idempotent = NvidiaTelemetryHosts.Apply(withTwo, new[] { "gfwsl.geforce.com", "telemetry.nvidia.com" });
+        Equal(withTwo, idempotent, "apply is idempotent");
+        string oneRemoved = NvidiaTelemetryHosts.Apply(withTwo, new[] { "gfwsl.geforce.com" });
+        True(!oneRemoved.Contains("0.0.0.0 telemetry.nvidia.com"), "removed domain absent from block");
+        True(oneRemoved.Contains("0.0.0.0 gfwsl.geforce.com"), "remaining domain stays");
+        string cleared = NvidiaTelemetryHosts.Apply(withTwo, Array.Empty<string>());
+        True(!cleared.Contains(NvidiaTelemetryHosts.BeginMarker), "empty selection removes managed block");
+        True(!cleared.Contains(NvidiaTelemetryHosts.EndMarker), "end marker removed");
+        True(cleared.Contains("10.0.0.5 example.com"), "user content survives block removal");
+        Equal(0, NvidiaTelemetryHosts.ParseBlockedDomains(cleared).Count, "no blocked domains after clear");
+        Equal("", NvidiaTelemetryHosts.BuildBlock(Array.Empty<string>()), "empty block text");
     }
 
     private static void TestNvidiaAppUninstaller()

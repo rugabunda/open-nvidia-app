@@ -707,6 +707,56 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- NVIDIA driver telemetry hosts blocker (beneath NVIDIA App; collapsed by default) -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12">
+                            <Expander IsExpanded="False"
+                                      AutomationProperties.Name="Block NVIDIA driver telemetry via hosts">
+                                <Expander.Header>
+                                    <TextBlock Text="Block NVIDIA driver telemetry via hosts" FontWeight="SemiBold"/>
+                                </Expander.Header>
+                                <StackPanel Margin="0,8,0,2">
+                                    <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
+                                               Margin="0,0,0,8"
+                                               Text="Adds 0.0.0.0 entries to the Windows hosts file for the selected NVIDIA telemetry domains. Changes require administrator rights. Driver check domains (gfe.nvidia.com, gfswl.geforce.com, gfwsl.geforce.com) stay unchecked while automatic NVIDIA driver checks are enabled."/>
+                                    <ItemsControl ItemsSource="{Binding HostsBlockItems}"
+                                                  AutomationProperties.Name="NVIDIA telemetry domains">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Domain}"
+                                                          IsChecked="{Binding IsBlocked, Mode=TwoWay}"
+                                                          IsEnabled="{Binding CanBlock}"
+                                                          FontSize="12" Margin="0,0,0,4"
+                                                          ToolTipService.ShowOnDisabled="True"
+                                                          AutomationProperties.Name="{Binding Domain}"
+                                                          ToolTip="Block this domain in the Windows hosts file. Driver check domains stay disabled while automatic driver checks are enabled."/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="Optional - app, account &amp; services (breaks NVIDIA sign-in and updates)"
+                                               Style="{StaticResource Muted}" FontSize="11" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" Margin="0,8,0,6"/>
+                                    <ItemsControl ItemsSource="{Binding OptionalHostsBlockItems}"
+                                                  AutomationProperties.Name="Optional NVIDIA app and account domains">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Domain}"
+                                                          IsChecked="{Binding IsBlocked, Mode=TwoWay}"
+                                                          FontSize="12" Margin="0,0,0,4"
+                                                          AutomationProperties.Name="{Binding Domain}"
+                                                          ToolTip="Block this optional domain in the Windows hosts file; breaks NVIDIA App sign-in or updates."/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding HostsBlockStatus}"
+                                               Visibility="{Binding HostsBlockStatusVisibility}"
+                                               Style="{StaticResource Muted}" FontSize="11"
+                                               TextWrapping="Wrap" Margin="0,6,0,0"
+                                               AutomationProperties.Name="Hosts block status"/>
+                                </StackPanel>
+                            </Expander>
+                        </Border>
+
                         <TextBlock Text="{Binding OptionsVersionText}" Style="{StaticResource Muted}"
                                    FontSize="11" Margin="2,2,0,0"/>
                     </StackPanel>

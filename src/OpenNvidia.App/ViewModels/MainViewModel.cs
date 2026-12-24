@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Data;
@@ -8,6 +9,7 @@ using OpenNvidia.App.Theming;
 using OpenNvidia.Core.Backup;
 using OpenNvidia.Core.Display;
 using OpenNvidia.Core.Drivers;
+using OpenNvidia.Core.Hosts;
 using OpenNvidia.Core.Nvapi;
 using OpenNvidia.Core.Profiles;
 using OpenNvidia.Core.Programs;
@@ -110,6 +112,121 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly GlobalTarget _globalTarget = new();
     private readonly NvidiaAppInstall? _nvidiaAppInstall = NvidiaAppUninstaller.FindInstalled();
+
+    /// <summary>Options: status line for the NVIDIA telemetry hosts blocker.</summary>
+    public string HostsBlockStatus
+    {
+        get => _hostsBlockStatus;
+        private set
+        {
+            if (!Set(ref _hostsBlockStatus, value))
+                return;
+            OnPropertyChanged(nameof(HostsBlockStatusVisibility));
+        }
+    }
+
+    public Visibility HostsBlockStatusVisibility =>
+        string.IsNullOrEmpty(_hostsBlockStatus) ? Visibility.Collapsed : Visibility.Visible;
+
+    private bool ApplyHostsDomainToggle(string domain, bool blocked)
+    {
+        if (AutoCheckDrivers && NvidiaTelemetryHosts.IsDriverLookupDomain(domain))
+            return false;
+
+        if (!GameStateGuard.IsElevated)
+        {
+            if (Views.ThemedMessageDialog.Confirm(
+                    "Changing the Windows hosts file requires administrator rights.\n\nRestart Open NVIDIA App as administrator now?",
+                    "Administrator required",
+                    "Restart"))
+            {
+                RestartElevated();
+            }
+            return false;
+        }
+
+        try
+        {
+            var selected = new HashSet<string>(
+                NvidiaTelemetryHosts.ReadBlockedDomains(), StringComparer.OrdinalIgnoreCase);
+            if (blocked)
+                selected.Add(domain);
+            else
+                selected.Remove(domain);
+            if (AutoCheckDrivers)
+            {
+                foreach (string lookupDomain in NvidiaTelemetryHosts.DriverLookupDomains)
+                    selected.Remove(lookupDomain);
+            }
+            NvidiaTelemetryHosts.Save(selected);
+            HostsBlockStatus = blocked
+                ? $"Blocked {domain} in the hosts file."
+                : $"Unblocked {domain} in the hosts file.";
+            StatusText = HostsBlockStatus;
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            HostsBlockStatus = $"Could not update the hosts file: {ex.Message}";
+            Views.ThemedMessageDialog.ShowWarning(
+                "Could not update the Windows hosts file.\n\n" + ex.Message,
+                "Block NVIDIA driver telemetry");
+            return false;
+        }
+    }
+
+    private void SyncDriverLookupBlockItems(bool driverChecksEnabled)
+    {
+        if (!driverChecksEnabled)
+        {
+            foreach (HostsBlockItem item in HostsBlockItems)
+            {
+                if (NvidiaTelemetryHosts.IsDriverLookupDomain(item.Domain))
+                    item.SetState(item.IsBlocked, canBlock: true);
+            }
+            return;
+        }
+
+        var selected = new HashSet<string>(
+            NvidiaTelemetryHosts.ReadBlockedDomains(), StringComparer.OrdinalIgnoreCase);
+        bool hadLookup = NvidiaTelemetryHosts.DriverLookupDomains.Any(selected.Contains);
+        if (!hadLookup)
+        {
+            foreach (HostsBlockItem item in HostsBlockItems)
+            {
+                if (NvidiaTelemetryHosts.IsDriverLookupDomain(item.Domain))
+                    item.SetState(false, canBlock: false);
+            }
+            return;
+        }
+
+        if (!GameStateGuard.IsElevated)
+        {
+            HostsBlockStatus = "Driver check domains are still blocked in the hosts file; restart as administrator to remove them.";
+            return;
+        }
+
+        try
+        {
+            foreach (string lookupDomain in NvidiaTelemetryHosts.DriverLookupDomains)
+                selected.Remove(lookupDomain);
+            NvidiaTelemetryHosts.Save(selected);
+            foreach (HostsBlockItem item in HostsBlockItems)
+            {
+                if (NvidiaTelemetryHosts.IsDriverLookupDomain(item.Domain))
+                    item.SetState(false, canBlock: false);
+            }
+            HostsBlockStatus = "Driver check domains were unchecked because automatic driver checks are enabled.";
+            StatusText = HostsBlockStatus;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            HostsBlockStatus = $"Could not remove driver check domains from the hosts file: {ex.Message}";
+            Views.ThemedMessageDialog.ShowWarning(
+                "Automatic driver checks are enabled, but the driver check domains could not be removed from the hosts file.\n\n" + ex.Message,
+                "Block NVIDIA driver telemetry");
+        }
+    }
     private readonly List<string> _extraRoots = new();
     private readonly HashSet<string> _hidden = HiddenPrograms.Load();
     private readonly List<SettingRow> _trackedSettings = new();
@@ -136,6 +253,7 @@ public sealed class MainViewModel : ObservableObject
     private string _gamesCountText = string.Empty;
     private bool _showElevateButton;
     private bool _isElevated;
+    private string _hostsBlockStatus = string.Empty;
 
     private int _hdrModeIndex;
     private uint _hdrDriverFlagsRaw;
@@ -218,6 +336,36 @@ public sealed class MainViewModel : ObservableObject
         Games = new ObservableCollection<GameListItem>();
         LiveFilters.ConnectionToggled += OnLiveFiltersToggled;
         GamesView = CollectionViewSource.GetDefaultView(Games);
+
+        HostsBlockItems = new ObservableCollection<HostsBlockItem>();
+        OptionalHostsBlockItems = new ObservableCollection<HostsBlockItem>();
+        var blockedDomains = new HashSet<string>(
+            NvidiaTelemetryHosts.ReadBlockedDomains(), StringComparer.OrdinalIgnoreCase);
+        if (_autoCheckDrivers && blockedDomains.Any(NvidiaTelemetryHosts.IsDriverLookupDomain))
+        {
+            foreach (string lookupDomain in NvidiaTelemetryHosts.DriverLookupDomains)
+                blockedDomains.Remove(lookupDomain);
+            try
+            {
+                NvidiaTelemetryHosts.Save(blockedDomains);
+                HostsBlockStatus = "Driver check domains removed from the hosts block because automatic driver checks are enabled.";
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+            {
+                HostsBlockStatus = $"Could not remove driver check domains from the hosts block: {ex.Message}";
+            }
+        }
+        foreach (string domain in NvidiaTelemetryHosts.CoreDomains)
+        {
+            bool canBlock = !(_autoCheckDrivers && NvidiaTelemetryHosts.IsDriverLookupDomain(domain));
+            HostsBlockItems.Add(new HostsBlockItem(
+                domain, blockedDomains.Contains(domain), canBlock, ApplyHostsDomainToggle));
+        }
+        foreach (string domain in NvidiaTelemetryHosts.OptionalDomains)
+        {
+            OptionalHostsBlockItems.Add(new HostsBlockItem(
+                domain, blockedDomains.Contains(domain), canBlock: true, ApplyHostsDomainToggle));
+        }
         GamesView.Filter = item =>
             item is GameListItem game
             && (ShowHidden || !game.IsHidden)
@@ -242,6 +390,8 @@ public sealed class MainViewModel : ObservableObject
     public ICollectionView ProfilesView { get; }
     public ObservableCollection<GameListItem> Games { get; }
     public ICollectionView GamesView { get; }
+    public ObservableCollection<HostsBlockItem> HostsBlockItems { get; }
+    public ObservableCollection<HostsBlockItem> OptionalHostsBlockItems { get; }
     public ObservableCollection<DiscoveredSetting> DiscoveredSettings { get; }
     public ObservableCollection<SettingRow> ProfileSettings { get; }
     public ICollectionView SettingsView { get; }
@@ -307,6 +457,7 @@ public sealed class MainViewModel : ObservableObject
             if (!Set(ref _autoCheckDrivers, value))
                 return;
             ThemeManager.SetAutoCheckDrivers(value);
+            SyncDriverLookupBlockItems(value);
             if (value)
                 _ = CheckDriversOnStartupAsync();
         }

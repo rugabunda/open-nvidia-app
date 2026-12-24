@@ -56,10 +56,19 @@ The **Options** tab holds app-wide settings:
 - **Overlay hotkey** — click **Change hotkey**, press a modifier + key
   (e.g. `Ctrl+Alt+Z`), persisted; `Esc` or leaving the window cancels, and an
   in-use combination restores the previous hotkey.
-- **NVIDIA App** (kept at the bottom of Options) — detects the official app
+- **NVIDIA App** (near the bottom of Options) - detects the official app
   from the Windows uninstall registry and shows its version; **Uninstall
   NVIDIA App** confirms first, then launches NVIDIA's registered uninstaller
   elevated. The NVIDIA display driver stays installed.
+- **Block NVIDIA driver telemetry via hosts** (below NVIDIA App, collapsed by
+  default) - an expander with per-domain checkboxes that manage a marked
+  managed block of `0.0.0.0` entries in the Windows hosts file (admin
+  required): 27 core telemetry/analytics domains plus a separate optional
+  group of 9 app/account/services domains that breaks NVIDIA sign-in and
+  updates. Driver check domains (`gfe.nvidia.com`, `gfswl.geforce.com`,
+  `gfwsl.geforce.com`) stay unchecked and disabled while automatic driver
+  checks are enabled and are removed from the hosts block when detected;
+  DLSS/NGX update host `ngx.download.nvidia.com` is not included.
 
 ## Drivers
 
