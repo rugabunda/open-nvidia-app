@@ -109,6 +109,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly record struct SnapshotValue(uint Raw, bool Explicit);
 
     private readonly GlobalTarget _globalTarget = new();
+    private readonly NvidiaAppInstall? _nvidiaAppInstall = NvidiaAppUninstaller.FindInstalled();
     private readonly List<string> _extraRoots = new();
     private readonly HashSet<string> _hidden = HiddenPrograms.Load();
     private readonly List<SettingRow> _trackedSettings = new();
@@ -1595,6 +1596,49 @@ public sealed class MainViewModel : ObservableObject
         finally
         {
             _windowsHdrBusy = false;
+        }
+    }
+
+    /// <summary>Current NVIDIA App uninstall detection shown in Options.</summary>
+    public string NvidiaAppStatusText => _nvidiaAppInstall is null
+        ? "NVIDIA App was not detected. Nothing to uninstall."
+        : $"{_nvidiaAppInstall.DisplayName} is installed. Uninstalling removes the official app and overlay hosts; the NVIDIA display driver stays installed.";
+
+    public bool CanUninstallNvidiaApp => _nvidiaAppInstall is not null;
+
+    /// <summary>Launches the registered official NVIDIA App uninstaller after confirmation.</summary>
+    public void UninstallNvidiaApp()
+    {
+        if (_nvidiaAppInstall is null)
+        {
+            Views.ThemedMessageDialog.ShowInformation(
+                "NVIDIA App was not detected in the Windows uninstall registry.",
+                "Uninstall NVIDIA App");
+            return;
+        }
+
+        if (!Views.ThemedMessageDialog.Confirm(
+                $"Launch the official uninstaller for {_nvidiaAppInstall.DisplayName}?\n\n" +
+                "Only the NVIDIA App is removed; the NVIDIA display driver stays installed. " +
+                "Windows will ask for administrator approval, and NVIDIA's uninstaller window will open.",
+                "Uninstall NVIDIA App",
+                "Uninstall"))
+        {
+            return;
+        }
+
+        try
+        {
+            using var process = Process.Start(NvidiaAppUninstaller.CreateUninstallStartInfo(_nvidiaAppInstall));
+            StatusText = "NVIDIA App uninstaller launched.";
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            StatusText = "NVIDIA App uninstall cancelled.";
+        }
+        catch (Exception ex)
+        {
+            Views.ThemedMessageDialog.ShowError(ex.Message, "Uninstall NVIDIA App failed");
         }
     }
 

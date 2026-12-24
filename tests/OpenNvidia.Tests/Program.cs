@@ -77,6 +77,7 @@ internal static class Program
         Run("cli options parser", TestCliOptionsParser);
         Run("theme settings persistence", TestThemeManagerPersistence);
         Run("view model unsaved-change guards", TestViewModelUnsavedGuards);
+        Run("nvidia app uninstaller detection", TestNvidiaAppUninstaller);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -386,6 +387,42 @@ internal static class Program
         profileVm.SelectedProfile = profile;
         True(profileVm.SelectedProfile is null, "cancelled profile switch keeps prior selection");
         Equal(1, prompts, "dirty profile switch prompts");
+    }
+
+    private static void TestNvidiaAppUninstaller()
+    {
+        True(NvidiaAppUninstaller.IsNvidiaAppDisplayName("NVIDIA App"), "bare NVIDIA App name");
+        True(NvidiaAppUninstaller.IsNvidiaAppDisplayName("NVIDIA App 11.0.9.585"), "versioned NVIDIA App name");
+        True(!NvidiaAppUninstaller.IsNvidiaAppDisplayName("NVIDIA App driver settings"), "component excluded");
+        True(!NvidiaAppUninstaller.IsNvidiaAppDisplayName("NVIDIA MessageBus 3 for NvApp"), "messagebus excluded");
+        True(!NvidiaAppUninstaller.IsNvidiaAppDisplayName("NVIDIA Graphics Driver 621.47"), "driver excluded");
+        True(!NvidiaAppUninstaller.IsNvidiaAppDisplayName(""), "empty name excluded");
+
+        string vendorCommand =
+            "\"C:\\WINDOWS\\SysWOW64\\RunDll32.EXE\" " +
+            "\"C:\\Program Files\\NVIDIA Corporation\\Installer2\\InstallerCore\\NVI2.DLL\",UninstallPackage Display.NvApp";
+        var parsed = NvidiaAppUninstaller.ParseUninstallCommand(vendorCommand);
+        Equal("C:\\WINDOWS\\SysWOW64\\RunDll32.EXE", parsed.FileName, "quoted vendor uninstaller executable");
+        Equal(
+            "\"C:\\Program Files\\NVIDIA Corporation\\Installer2\\InstallerCore\\NVI2.DLL\",UninstallPackage Display.NvApp",
+            parsed.Arguments,
+            "vendor uninstaller arguments preserved");
+
+        var simple = NvidiaAppUninstaller.ParseUninstallCommand("\"C:\\Program Files\\Foo\\unins000.exe\" /SILENT");
+        Equal("C:\\Program Files\\Foo\\unins000.exe", simple.FileName, "quoted simple executable");
+        Equal("/SILENT", simple.Arguments, "simple arguments");
+        var unquoted = NvidiaAppUninstaller.ParseUninstallCommand("C:\\Program Files\\Foo\\unins000.exe /SILENT");
+        Equal("C:\\Program Files\\Foo\\unins000.exe", unquoted.FileName, "unquoted exe path");
+        Equal("/SILENT", unquoted.Arguments, "unquoted arguments");
+        Throws<ArgumentException>(() => NvidiaAppUninstaller.ParseUninstallCommand("   "), "empty uninstall string rejected");
+        Throws<FormatException>(() => NvidiaAppUninstaller.ParseUninstallCommand("\"C:\\broken"), "unterminated quote rejected");
+
+        var install = new NvidiaAppInstall("NVIDIA App 11.0.9.585", "11.0.9.585", vendorCommand);
+        var info = NvidiaAppUninstaller.CreateUninstallStartInfo(install);
+        True(info.UseShellExecute, "uninstaller uses shell execute");
+        Equal("runas", info.Verb, "uninstaller requests elevation");
+        Equal(parsed.FileName, info.FileName, "start info file name");
+        Equal(parsed.Arguments, info.Arguments, "start info arguments");
     }
 
     private static void TestRtxHdrUnlock()
