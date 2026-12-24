@@ -17,6 +17,10 @@ public static class ThemeManager
         "OpenNvidia",
         "gui-settings.json");
 
+    private static string SettingsBackupPath => SettingsPath + ".bak";
+
+    private static readonly object SettingsLock = new();
+
     public static string Current { get; private set; } = Dark;
 
     private static bool _autoSelectGame;
@@ -218,18 +222,40 @@ public static class ThemeManager
 
     public static void Save()
     {
-        try
+        lock (SettingsLock)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new GuiSettings { Theme = Current, AutoSelectGame = _autoSelectGame, ExperimentalFeatures = _experimentalFeatures, PreviewSelectedFilter = _previewSelectedFilter, CheckForUpdates = _checkForUpdates, UpdateCheckIntervalHours = _updateCheckIntervalHours, LastUpdateCheckUtc = _lastUpdateCheckUtc, AutoCheckDrivers = _autoCheckDrivers, DriverCheckIntervalHours = _driverCheckIntervalHours, LastDriverCheckUtc = _lastDriverCheckUtc, TrayBehavior = _trayBehavior, TrayBehaviorOrder = CurrentTrayBehaviorOrder, OverlayHotkey = _overlayHotkey, LiveFiltersEnabledByGame = _liveFiltersByGame }));
-        }
-        catch (IOException)
-        {
-            // Theme persistence is best-effort.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Theme persistence is best-effort.
+            try
+            {
+                string? directory = Path.GetDirectoryName(SettingsPath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                    Directory.CreateDirectory(directory);
+                string json = JsonSerializer.Serialize(new GuiSettings
+                {
+                    Theme = Current,
+                    AutoSelectGame = _autoSelectGame,
+                    ExperimentalFeatures = _experimentalFeatures,
+                    PreviewSelectedFilter = _previewSelectedFilter,
+                    CheckForUpdates = _checkForUpdates,
+                    UpdateCheckIntervalHours = _updateCheckIntervalHours,
+                    LastUpdateCheckUtc = _lastUpdateCheckUtc,
+                    AutoCheckDrivers = _autoCheckDrivers,
+                    DriverCheckIntervalHours = _driverCheckIntervalHours,
+                    LastDriverCheckUtc = _lastDriverCheckUtc,
+                    TrayBehavior = _trayBehavior,
+                    TrayBehaviorOrder = CurrentTrayBehaviorOrder,
+                    OverlayHotkey = _overlayHotkey,
+                    LiveFiltersEnabledByGame = _liveFiltersByGame,
+                });
+                string tempPath = SettingsPath + ".tmp";
+                File.WriteAllText(tempPath, json);
+                if (File.Exists(SettingsPath))
+                    File.Copy(SettingsPath, SettingsBackupPath, overwrite: true);
+                File.Move(tempPath, SettingsPath, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // Settings persistence is best-effort.
+            }
         }
     }
 
@@ -328,86 +354,87 @@ public static class ThemeManager
 
     private static string Load()
     {
+        ResetDefaults();
+        if (!File.Exists(SettingsPath) && !File.Exists(SettingsBackupPath))
+            return Dark;
+
+        GuiSettings? settings = ReadSettings(SettingsPath);
+        if (settings is null && File.Exists(SettingsBackupPath))
+        {
+            settings = ReadSettings(SettingsBackupPath);
+            if (settings is not null)
+            {
+                try
+                {
+                    File.Copy(SettingsBackupPath, SettingsPath, overwrite: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    // Keep using the recovered backup in memory.
+                }
+            }
+        }
+
+        if (settings is null)
+            return Dark;
+
+        _autoSelectGame = settings.AutoSelectGame;
+        _experimentalFeatures = settings.ExperimentalFeatures;
+        _previewSelectedFilter = settings.PreviewSelectedFilter;
+        _checkForUpdates = settings.CheckForUpdates;
+        _updateCheckIntervalHours = settings.UpdateCheckIntervalHours is >= 1 and <= 168
+            ? settings.UpdateCheckIntervalHours
+            : 3;
+        _lastUpdateCheckUtc = settings.LastUpdateCheckUtc;
+        _autoCheckDrivers = settings.AutoCheckDrivers;
+        _driverCheckIntervalHours = settings.DriverCheckIntervalHours is >= 1 and <= 168
+            ? settings.DriverCheckIntervalHours
+            : 6;
+        _lastDriverCheckUtc = settings.LastDriverCheckUtc;
+        _overlayHotkey = string.IsNullOrWhiteSpace(settings.OverlayHotkey)
+            ? "Ctrl+Alt+Z"
+            : settings.OverlayHotkey.Trim();
+        int tray = settings.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
+        if (settings.TrayBehaviorOrder < CurrentTrayBehaviorOrder)
+        {
+            // Order 1 -> 2 migration: old 1 (min trim) -> 2; old 2 (close tray) -> 3; old 3 (normal) -> 1.
+            tray = tray switch { 1 => 2, 2 => 3, _ => 1 };
+        }
+        _trayBehavior = tray;
+        _liveFiltersByGame = settings.LiveFiltersEnabledByGame is { } saved
+            ? new Dictionary<string, bool>(saved, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        return settings.Theme == Light ? Light : Dark;
+    }
+
+    private static GuiSettings? ReadSettings(string path)
+    {
         try
         {
-            if (!File.Exists(SettingsPath))
-            {
-                _autoSelectGame = false;
-                _experimentalFeatures = false;
-                _previewSelectedFilter = false;
-                _checkForUpdates = true;
-                _updateCheckIntervalHours = 3;
-                _lastUpdateCheckUtc = null;
-                _autoCheckDrivers = true;
-                _driverCheckIntervalHours = 6;
-                _lastDriverCheckUtc = null;
-                _trayBehavior = 1;
-                _overlayHotkey = "Ctrl+Alt+Z";
-                _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-                return Dark;
-            }
+            if (!File.Exists(path))
+                return null;
+            return JsonSerializer.Deserialize<GuiSettings>(File.ReadAllText(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
 
-            var settings = JsonSerializer.Deserialize<GuiSettings>(File.ReadAllText(SettingsPath));
-            _autoSelectGame = settings?.AutoSelectGame ?? false;
-            _experimentalFeatures = settings?.ExperimentalFeatures ?? false;
-            _previewSelectedFilter = settings?.PreviewSelectedFilter ?? false;
-            _checkForUpdates = settings?.CheckForUpdates ?? true;
-            _updateCheckIntervalHours = settings?.UpdateCheckIntervalHours is >= 1 and <= 168
-                ? settings.UpdateCheckIntervalHours
-                : 3;
-            _lastUpdateCheckUtc = settings?.LastUpdateCheckUtc;
-            _autoCheckDrivers = settings?.AutoCheckDrivers ?? true;
-            _driverCheckIntervalHours = settings?.DriverCheckIntervalHours is >= 1 and <= 168
-                ? settings.DriverCheckIntervalHours
-                : 6;
-            _lastDriverCheckUtc = settings?.LastDriverCheckUtc;
-            _overlayHotkey = string.IsNullOrWhiteSpace(settings?.OverlayHotkey)
-                ? "Ctrl+Alt+Z"
-                : settings.OverlayHotkey.Trim();
-            int tray = settings?.TrayBehavior is >= 1 and <= 3 ? settings.TrayBehavior : 1;
-            if ((settings?.TrayBehaviorOrder ?? 1) < CurrentTrayBehaviorOrder)
-            {
-                // Order 1 -> 2 migration: old 1 (min trim) -> 2; old 2 (close tray) -> 3; old 3 (normal) -> 1.
-                tray = tray switch { 1 => 2, 2 => 3, _ => 1 };
-            }
-            _trayBehavior = tray;
-            _liveFiltersByGame = settings?.LiveFiltersEnabledByGame is { } saved
-                ? new Dictionary<string, bool>(saved, StringComparer.OrdinalIgnoreCase)
-                : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-            return settings?.Theme == Light ? Light : Dark;
-        }
-        catch (IOException)
-        {
-            _autoSelectGame = false;
-            _experimentalFeatures = false;
-            _previewSelectedFilter = false;
-            _checkForUpdates = true;
-            _updateCheckIntervalHours = 3;
-            _lastUpdateCheckUtc = null;
-            _autoCheckDrivers = true;
-            _driverCheckIntervalHours = 6;
-            _lastDriverCheckUtc = null;
-            _trayBehavior = 1;
-            _overlayHotkey = "Ctrl+Alt+Z";
-            _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-            return Dark;
-        }
-        catch (JsonException)
-        {
-            _autoSelectGame = false;
-            _experimentalFeatures = false;
-            _previewSelectedFilter = false;
-            _checkForUpdates = true;
-            _updateCheckIntervalHours = 3;
-            _lastUpdateCheckUtc = null;
-            _autoCheckDrivers = true;
-            _driverCheckIntervalHours = 6;
-            _lastDriverCheckUtc = null;
-            _trayBehavior = 1;
-            _overlayHotkey = "Ctrl+Alt+Z";
-            _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-            return Dark;
-        }
+    private static void ResetDefaults()
+    {
+        _autoSelectGame = false;
+        _experimentalFeatures = false;
+        _previewSelectedFilter = false;
+        _checkForUpdates = true;
+        _updateCheckIntervalHours = 3;
+        _lastUpdateCheckUtc = null;
+        _autoCheckDrivers = true;
+        _driverCheckIntervalHours = 6;
+        _lastDriverCheckUtc = null;
+        _trayBehavior = 1;
+        _overlayHotkey = "Ctrl+Alt+Z";
+        _liveFiltersByGame = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
     }
 
     private sealed class GuiSettings
