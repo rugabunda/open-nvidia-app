@@ -98,6 +98,20 @@ public static class ThemeManager
 
     private static bool _previewSelectedFilter;
 
+    private static bool _claimNvCamera;
+
+    /// <summary>Remembered Live-filters Claim NvCamera checkmark (persisted with the theme/Auto settings).</summary>
+    public static bool ClaimNvCamera => _claimNvCamera;
+
+    /// <summary>Persists the Live-filters Claim NvCamera checkmark so it is restored on the next start.</summary>
+    public static void SetClaimNvCamera(bool value)
+    {
+        if (_claimNvCamera == value)
+            return;
+        _claimNvCamera = value;
+        Save();
+    }
+
     private static bool _checkForUpdates = true;
 
     private static DateTimeOffset? _lastUpdateCheckUtc;
@@ -245,6 +259,7 @@ public static class ThemeManager
                     AutoSelectGame = _autoSelectGame,
                     ExperimentalFeatures = _experimentalFeatures,
                     PreviewSelectedFilter = _previewSelectedFilter,
+                    ClaimNvCamera = _claimNvCamera,
                     CheckForUpdates = _checkForUpdates,
                     UpdateCheckIntervalHours = _updateCheckIntervalHours,
                     LastUpdateCheckUtc = _lastUpdateCheckUtc,
@@ -391,6 +406,7 @@ public static class ThemeManager
         _autoSelectGame = settings.AutoSelectGame;
         _experimentalFeatures = settings.ExperimentalFeatures;
         _previewSelectedFilter = settings.PreviewSelectedFilter;
+        _claimNvCamera = settings.ClaimNvCamera;
         _checkForUpdates = settings.CheckForUpdates;
         _updateCheckIntervalHours = settings.UpdateCheckIntervalHours is >= 1 and <= 168
             ? settings.UpdateCheckIntervalHours
@@ -436,6 +452,7 @@ public static class ThemeManager
         _autoSelectGame = false;
         _experimentalFeatures = false;
         _previewSelectedFilter = false;
+        _claimNvCamera = false;
         _checkForUpdates = true;
         _updateCheckIntervalHours = 3;
         _lastUpdateCheckUtc = null;
@@ -456,6 +473,8 @@ public static class ThemeManager
         public bool ExperimentalFeatures { get; set; }
 
         public bool PreviewSelectedFilter { get; set; }
+
+        public bool ClaimNvCamera { get; set; }
 
         public bool CheckForUpdates { get; set; } = true;
 

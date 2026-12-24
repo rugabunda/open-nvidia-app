@@ -249,6 +249,7 @@ internal static class Program
             Equal(ThemeManager.Dark, ThemeManager.Current, "default theme");
             Equal(3, ThemeManager.UpdateCheckIntervalHours, "default update interval");
             Equal(6, ThemeManager.DriverCheckIntervalHours, "default driver interval");
+            True(!ThemeManager.ClaimNvCamera, "Claim NvCamera defaults off");
 
             ThemeManager.Apply(ThemeManager.Light);
             ThemeManager.SetAutoSelectGame(true);
@@ -260,6 +261,10 @@ internal static class Program
             ThemeManager.SetExperimentalFeatures(true);
             True(File.Exists(backup), "second save creates backup");
             ThemeManager.SetPreviewSelectedFilter(true);
+            var liveFilters = new LiveFiltersViewModel();
+            liveFilters.ClaimNvCamera = true;
+            True(ThemeManager.ClaimNvCamera, "Live filters Claim NvCamera persists through ThemeManager");
+            True(liveFilters.ClaimNvCamera, "Live filters Claim NvCamera reflected on view model");
             ThemeManager.SetCheckForUpdates(false);
             ThemeManager.SetUpdateCheckIntervalHours(12);
             ThemeManager.SetAutoCheckDrivers(false);
@@ -278,6 +283,7 @@ internal static class Program
             True(ThemeManager.AutoSelectGame, "auto-select reloaded");
             True(ThemeManager.ExperimentalFeatures, "experimental flag reloaded");
             True(ThemeManager.PreviewSelectedFilter, "preview flag reloaded");
+            True(ThemeManager.ClaimNvCamera, "Claim NvCamera reloaded");
             True(!ThemeManager.CheckForUpdates, "update toggle reloaded");
             Equal(12, ThemeManager.UpdateCheckIntervalHours, "update interval reloaded");
             True(!ThemeManager.AutoCheckDrivers, "driver toggle reloaded");
