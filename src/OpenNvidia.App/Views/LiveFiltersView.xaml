@@ -36,7 +36,7 @@
                             Padding="10,4" MinWidth="72" Margin="0"
                             IsEnabled="{Binding CanToggleLiveFilters}"
                             AutomationProperties.Name="Toggle live filters"
-                            ToolTip="Enable: stay armed and connect automatically whenever the game is running and its NvCamera peer answers. Claim NvCamera closes the official NVIDIA overlay temporarily if it holds Ansel:NvCameraControl. Disable: cancel armed state and release any MessageBus session (the game keeps its current filters)."/>
+                            ToolTip="Enable: stay armed and connect automatically whenever the game is running and its NvCamera peer answers. Claim NvCamera closes the official NVIDIA overlay temporarily if it holds Ansel:NvCameraControl. Disable: cancel armed state, turn off the active live filters, and release any MessageBus session."/>
                 </StackPanel>
             </Grid>
 

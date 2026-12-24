@@ -244,10 +244,22 @@ public sealed class NvCameraSession : IDisposable
         return status;
     }
 
-    /// <summary>Closes the session (leaves filters applied) and returns the response status.</summary>
-    public async Task<int> DisableSessionAsync(TimeSpan? timeout = null)
+    /// <summary>Closes the session and returns the response status.</summary>
+    public Task<int> DisableSessionAsync(TimeSpan? timeout = null)
+        => DisableSessionAsync(leaveFiltersEnabled: true, timeout);
+
+    /// <summary>
+    /// Closes the session and returns the response status. With
+    /// <paramref name="leaveFiltersEnabled"/> false the game turns off the
+    /// active filter stack as part of closing the Ansel session.
+    /// </summary>
+    public async Task<int> DisableSessionAsync(bool leaveFiltersEnabled, TimeSpan? timeout = null)
     {
-        int status = await SetAnselEnabledAsync(enabled: false, leaveFiltersEnabled: true, pauseApplication: false, timeout).ConfigureAwait(false);
+        int status = await SetAnselEnabledAsync(
+            enabled: false,
+            leaveFiltersEnabled: leaveFiltersEnabled,
+            pauseApplication: false,
+            timeout).ConfigureAwait(false);
         SessionEnabled = false;
         return status;
     }

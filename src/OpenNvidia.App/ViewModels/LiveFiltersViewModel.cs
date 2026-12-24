@@ -324,9 +324,9 @@ public sealed class LiveFiltersViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Best-effort DisableSessionAsync, then disposes the session and clears
-    /// state so a later <see cref="ConnectAsync"/> starts fresh. Never throws.
-    /// Also disarms (used by window close).
+    /// Best-effort DisableSessionAsync (turning off active filters), then
+    /// disposes the session and clears state so a later <see cref="ConnectAsync"/>
+    /// starts fresh. Never throws. Also disarms (used by window close).
     /// </summary>
     public Task DisconnectAsync()
     {
@@ -334,10 +334,10 @@ public sealed class LiveFiltersViewModel : ObservableObject
         _connectedGameKey = null;
         _waitFailures = 0;
         _nextAttemptUtc = DateTime.MinValue;
-        return DisconnectCoreAsync(keepArmed: false, statusWhenOk: "Disconnected.");
+        return DisconnectCoreAsync(keepArmed: false, statusWhenOk: "Disconnected.", stopFilters: true);
     }
 
-    private async Task DisconnectCoreAsync(bool keepArmed, string statusWhenOk)
+    private async Task DisconnectCoreAsync(bool keepArmed, string statusWhenOk, bool stopFilters = false)
     {
         await _opsGate.WaitAsync();
         try
@@ -362,12 +362,20 @@ public sealed class LiveFiltersViewModel : ObservableObject
                 {
                     try
                     {
+                        if (stopFilters && session.IsConnected)
+                        {
+                            // Disable must actually stop the game's active live filters.
+                            int resetStatus = await session.ResetEntireStackAsync();
+                            if (resetStatus != NvCameraSession.StatusOk)
+                                disableError = $"clear active filters failed (status {resetStatus})";
+                        }
+
                         if (session.IsConnected)
-                            await session.DisableSessionAsync();
+                            await session.DisableSessionAsync(leaveFiltersEnabled: !stopFilters);
                     }
                     catch (Exception ex)
                     {
-                        disableError = DescribeFailure(ex);
+                        disableError ??= DescribeFailure(ex);
                     }
                     finally
                     {
@@ -971,7 +979,7 @@ public sealed class LiveFiltersViewModel : ObservableObject
             return;
 
         if (_session is not null || IsConnected)
-            await DisconnectCoreAsync(keepArmed: false, statusWhenOk: "Disconnected.");
+            await DisconnectCoreAsync(keepArmed: false, statusWhenOk: "Disconnected.", stopFilters: true);
         else
         {
             ClearState();
