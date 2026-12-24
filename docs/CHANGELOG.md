@@ -5,6 +5,24 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased - 2026-12-23
 
+### Review hardening
+
+- CLI writes always create the verified pre-write DRS backup (`--no-backup`
+  removed); hardened flag parser, `--version`/`--help`, and global `--elevate`
+  handling; invalid numeric flags now error.
+- DRS `ResetSetting`/`DeleteSetting` also refuse the base profile; DRS backups
+  use unique timestamped folders, verify source before/after copy, and write
+  the manifest atomically.
+- Filter-store writes hold one exclusive log handle through backup/append/
+  read-back, flush to disk, and roll back the appended bytes on failed read-back.
+- NVAPI initialization is single-threaded; `gui-settings.json` writes are
+  atomic with a `.bak` fallback and corrupt-file recovery.
+- Tabs/profile/game switches and window exit confirm before discarding
+  unsaved edits; failed live NVAPI applies are retried; game detection only
+  queries candidate exe names and ignores windowless helper processes.
+- Added Windows CI (build + tests on push/PR), `.editorconfig`, `*.dmp` ignore,
+  process-handle cleanup, and CLI option parser tests (49/49).
+
 ### Drivers tab and custom overlay hotkey
 
 - New **Drivers** tab: detects the GPU/installed driver via `nvidia-smi`,
