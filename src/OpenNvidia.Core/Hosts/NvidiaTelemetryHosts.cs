@@ -23,8 +23,6 @@ public static class NvidiaTelemetryHosts
         "events.gfe.nvidia.com",
         "events-dc1.gfe.nvidia.com",
         "gfe.nvidia.com",
-        "gfe.geforce.com",
-        "services.gfe.nvidia.com",
         "gfswl.geforce.com",
         "gfwsl.geforce.com",
         "img.nvidiagrid.net",
@@ -46,11 +44,14 @@ public static class NvidiaTelemetryHosts
     };
 
     /// <summary>
-    /// Optional app/account/service domains; blocking these breaks NVIDIA App
-    /// sign-in and update/CDN features, so they are unchecked by default.
+    /// GeForce Experience / NVIDIA App required domains; blocking these breaks
+    /// sign-in, services, and update/CDN features, so they are unchecked by
+    /// default.
     /// </summary>
     public static readonly IReadOnlyList<string> OptionalDomains = new[]
     {
+        "gfe.geforce.com",
+        "services.gfe.nvidia.com",
         "activation.gfe.nvidia.com",
         "activation-dc1.gfe.nvidia.com",
         "accounts.nvgs.nvidia.com",

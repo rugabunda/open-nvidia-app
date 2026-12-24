@@ -63,9 +63,9 @@ The **Options** tab holds app-wide settings:
 - **Block NVIDIA driver telemetry via hosts** (below NVIDIA App, collapsed by
   default) - an expander with per-domain checkboxes that manage a marked
   managed block of `0.0.0.0` entries in the Windows hosts file (admin
-  required): 27 core telemetry/analytics domains plus a separate **GeForce
-  Experience / NVIDIA App (required for them to run properly)** section of 9
-  app/account/services domains that breaks NVIDIA sign-in and updates. Each
+  required): 25 core telemetry/analytics domains plus a separate **GeForce
+  Experience / NVIDIA App (required for them to run properly)** section of 11
+  app/service/account domains that breaks NVIDIA sign-in and updates. Each
   section has a **Select all** checkbox, and hovering a domain shows a role/
   impact tooltip. Driver check domains (`gfe.nvidia.com`,
   `gfswl.geforce.com`, `gfwsl.geforce.com`) stay unchecked and disabled while

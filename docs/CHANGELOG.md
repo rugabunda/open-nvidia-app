@@ -9,11 +9,12 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   driver**; its button carries a UAC shield and runs `nvidia-smi -r` elevated.
 - **Options** gained a collapsed-by-default **Block NVIDIA driver telemetry
   via hosts** expander beneath the **NVIDIA App** card. Per-domain toggles
-  manage a marked `0.0.0.0` block in the Windows hosts file: 27 core
+  manage a marked `0.0.0.0` block in the Windows hosts file: 25 core
   telemetry/analytics domains (including recent OpenTelemetry/metrics
   endpoints) and a separate default-off **GeForce Experience / NVIDIA App
-  (required for them to run properly)** section of 9 app/account/services
-  domains (breaks NVIDIA sign-in and updates). Each section has a **Select
+  (required for them to run properly)** section of 11 app/service/account
+  domains including `gfe.geforce.com` and `services.gfe.nvidia.com` (breaks
+  NVIDIA sign-in and updates). Each section has a **Select
   all** checkbox; hovering a domain shows a per-domain tooltip description.
   Driver check domains (`gfe.nvidia.com`, `gfswl.geforce.com`,
   `gfwsl.geforce.com`) stay unchecked and disabled while automatic driver

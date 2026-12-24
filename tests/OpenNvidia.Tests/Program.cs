@@ -444,8 +444,12 @@ internal static class Program
     private static void TestNvidiaTelemetryHosts()
     {
         Equal(36, NvidiaTelemetryHosts.Domains.Count, "telemetry domain count");
-        Equal(27, NvidiaTelemetryHosts.CoreDomains.Count, "core domain count");
-        Equal(9, NvidiaTelemetryHosts.OptionalDomains.Count, "optional domain count");
+        Equal(25, NvidiaTelemetryHosts.CoreDomains.Count, "core domain count");
+        Equal(11, NvidiaTelemetryHosts.OptionalDomains.Count, "required app domain count");
+        True(NvidiaTelemetryHosts.OptionalDomains.Contains("gfe.geforce.com"), "gfe.geforce.com in required app group");
+        True(NvidiaTelemetryHosts.OptionalDomains.Contains("services.gfe.nvidia.com"), "services.gfe.nvidia.com in required app group");
+        True(!NvidiaTelemetryHosts.CoreDomains.Contains("gfe.geforce.com"), "gfe.geforce.com not in core group");
+        True(!NvidiaTelemetryHosts.CoreDomains.Contains("services.gfe.nvidia.com"), "services.gfe.nvidia.com not in core group");
         True(NvidiaTelemetryHosts.IsKnownDomain("gfswl.geforce.com"), "gfswl known");
         True(NvidiaTelemetryHosts.IsKnownDomain("gfwsl.geforce.com"), "gfwsl known");
         True(NvidiaTelemetryHosts.IsKnownDomain("events.telemetry.data.nvidia.com"), "new telemetry endpoint known");
