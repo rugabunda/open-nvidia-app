@@ -523,25 +523,43 @@
                                           FontSize="12" Margin="0,0,0,6"
                                           AutomationProperties.Name="Auto-select running game"
                                           ToolTip="Follow the running game in the Games list and arm Live filters for enabled games."/>
-                                <CheckBox Content="Experimental RTX HDR options (2000-nit unlock proxy panel)"
-                                          IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
+                                <CheckBox Content="Claim NvCamera automatically"
+                                          IsChecked="{Binding LiveFilters.ClaimNvCamera, Mode=TwoWay}"
                                           FontSize="12" Margin="0,0,0,6"
-                                          AutomationProperties.Name="Experimental RTX HDR options"
-                                          ToolTip="Reveal the experimental RtxHdrUnlock controls beside the RTX HDR card."/>
+                                          AutomationProperties.Name="Claim NvCamera options"
+                                          ToolTip="Automatically close NVIDIA Overlay and claim Ansel:NvCameraControl when connecting Live filters; the overlay returns on disconnect."/>
                                 <CheckBox Content="Preview the selected live filter immediately"
                                           IsChecked="{Binding LiveFilters.PreviewSelected, Mode=TwoWay}"
                                           FontSize="12" Margin="0,0,0,6"
                                           AutomationProperties.Name="Preview selected live filter"
                                           ToolTip="Choosing a filter in the Live filters catalogue applies it as a preview without pressing Add filter."/>
-                                <CheckBox Content="Claim NvCamera automatically"
-                                          IsChecked="{Binding LiveFilters.ClaimNvCamera, Mode=TwoWay}"
+                                <CheckBox Content="Experimental RTX HDR options (2000-nit unlock proxy panel)"
+                                          IsChecked="{Binding ExperimentalFeatures, Mode=TwoWay}"
                                           FontSize="12" Margin="0,0,0,0"
-                                          AutomationProperties.Name="Claim NvCamera options"
-                                          ToolTip="Automatically close NVIDIA Overlay and claim Ansel:NvCameraControl when connecting Live filters; the overlay returns on disconnect."/>
+                                          AutomationProperties.Name="Experimental RTX HDR options"
+                                          ToolTip="Reveal the experimental RtxHdrUnlock controls beside the RTX HDR card."/>
                             </StackPanel>
                         </Border>
 
-                        <!-- Startup -->
+                        <!-- NVIDIA _nvtopps plugin (after Features; Startup follows below) -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="NVIDIA _nvtopps plugin" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="NVIDIA Display Container's power/logging plugin (default: enabled). Disabling it is a workaround for NVIDIA's SSD-write bug (driver 621.47 already includes the fix), but it also removes the shared-memory bridge used by Open NVIDIA App's live RTX HDR and RTX Dynamic Vibrance (they fail with NVAPI status -132). Changing this restarts the Display Container; enabling applies live immediately, disabling takes full effect on the next game launch."/>
+                                <CheckBox Content="Enable NVIDIA __nvtopps plugin (live RTX HDR / Dynamic Vibrance)"
+                                          IsChecked="{Binding NvToppsPluginEnabled, Mode=TwoWay}"
+                                          FontSize="12" Margin="0,0,0,0"
+                                          AutomationProperties.Name="Enable NVIDIA nvtopps plugin"
+                                          ToolTip="Controls DisableLoad for NVDisplay.ContainerLocalSystem's _nvtopps plugin. Requires administrator rights; restarting the Display Container may briefly flicker the display."/>
+                                <TextBlock Text="{Binding NvToppsPluginNote}" Style="{StaticResource Muted}"
+                                           FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           AutomationProperties.Name="NVIDIA _nvtopps plugin status"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Startup (directly above Minimize & tray) -->
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
                                 Padding="14" Margin="0,0,0,12">
                             <StackPanel>
@@ -581,24 +599,6 @@
                                                Style="{StaticResource Muted}" FontSize="11"
                                                VerticalAlignment="Center" TextWrapping="Wrap"/>
                                 </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- NVIDIA _nvtopps plugin (above Minimize & tray; keep NVIDIA App card at the bottom) -->
-                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
-                                Padding="14" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock Text="NVIDIA _nvtopps plugin" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
-                                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
-                                           Text="NVIDIA Display Container's power/logging plugin (default: enabled). Disabling it is a workaround for NVIDIA's SSD-write bug (driver 621.47 already includes the fix), but it also removes the shared-memory bridge used by Open NVIDIA App's live RTX HDR and RTX Dynamic Vibrance (they fail with NVAPI status -132). Changing this restarts the Display Container; restart the game to apply."/>
-                                <CheckBox Content="Enable NVIDIA __nvtopps plugin (live RTX HDR / Dynamic Vibrance)"
-                                          IsChecked="{Binding NvToppsPluginEnabled, Mode=TwoWay}"
-                                          FontSize="12" Margin="0,0,0,0"
-                                          AutomationProperties.Name="Enable NVIDIA nvtopps plugin"
-                                          ToolTip="Controls DisableLoad for NVDisplay.ContainerLocalSystem's _nvtopps plugin. Requires administrator rights; restarting the Display Container may briefly flicker the display."/>
-                                <TextBlock Text="{Binding NvToppsPluginNote}" Style="{StaticResource Muted}"
-                                           FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
-                                           AutomationProperties.Name="NVIDIA _nvtopps plugin status"/>
                             </StackPanel>
                         </Border>
 

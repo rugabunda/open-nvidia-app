@@ -740,8 +740,8 @@ public sealed class MainViewModel : ObservableObject
                 NvToppsPlugin.SetDisabled(!value);
                 _nvToppsPluginEnabled = value;
                 _nvToppsPluginNote = value
-                    ? "Enabled: live RTX HDR and Dynamic Vibrance are available again; the Display Container was restarted."
-                    : "Disabled: live RTX HDR and Dynamic Vibrance will fail (NVAPI status -132) after the game restarts; the Display Container was restarted.";
+                    ? "Enabled: live RTX HDR and Dynamic Vibrance are available again; applied live, Display Container restarted."
+                    : "Disabled: live RTX HDR and Dynamic Vibrance will fail (NVAPI status -132) on the next game launch; Display Container restarted.";
                 _lastRealtimeSignature = string.Empty;
                 OnPropertyChanged(nameof(NvToppsPluginEnabled));
                 OnPropertyChanged(nameof(NvToppsPluginNote));
