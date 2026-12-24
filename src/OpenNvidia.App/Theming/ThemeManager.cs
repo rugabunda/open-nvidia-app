@@ -25,6 +25,9 @@ public static class ThemeManager
 
     private static readonly object SettingsLock = new();
 
+    /// <summary>Raised after <see cref="Apply"/> switches the active theme.</summary>
+    public static event Action? ThemeApplied;
+
     public static string Current { get; private set; } = Dark;
 
     private static bool _autoSelectGame;
@@ -307,6 +310,7 @@ public static class ThemeManager
         Current = string.Equals(theme, Light, StringComparison.OrdinalIgnoreCase) ? Light : Dark;
         ApplyToResources(Current);
         ApplyTitleBarToMainWindow();
+        ThemeApplied?.Invoke();
     }
 
     public static void Save()

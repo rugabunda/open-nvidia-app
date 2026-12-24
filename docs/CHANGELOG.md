@@ -5,6 +5,9 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
 ## Unreleased
 
+- Tray icon right-click menu now uses a custom themed WinForms renderer that
+  follows the app's dark/light palette and switches live when the theme
+  changes; also corrected the "Open NVIDIA App" menu label.
 - Automatic Open NVIDIA App release checks now open a custom pinned update card
   bottom-right (stays until dismissed) with **Show changelog** (expands the
   window with a scrollable, formatted in-app changelog pulled from the GitHub

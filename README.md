@@ -195,7 +195,8 @@ Shared detail pane for all three tabs:
 - Reload, Reset P0 rows, and a runtime driver-ID discovery scan.
 - Dark theme by default (NVIDIA-green accent, custom dark chrome) with a
   Dark/Light selector in the header. The choice persists in
-  `%LOCALAPPDATA%\OpenNvidia\gui-settings.json`.
+  `%LOCALAPPDATA%\OpenNvidia\gui-settings.json`, and the tray icon right-click
+  menu follows the same dark/light palette and updates immediately on switch.
 
 The driver-settings table is editable in NVIDIA Profile Inspector style for
 DWORD settings. Its view selector defaults to **Default (NVIDIA App style)**:

@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _viewModel.DriverUpdateNotification += OnDriverUpdateNotification;
         _viewModel.AppUpdateNotification += OnAppUpdateNotification;
+        ThemeManager.ThemeApplied += OnThemeApplied;
         _overlayWindow = new OverlayWindow(_viewModel);
         _overlayWindow.HideRequested += HideOverlay;
         _autoGameTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
@@ -77,6 +78,7 @@ public partial class MainWindow : Window
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.DriverUpdateNotification -= OnDriverUpdateNotification;
             _viewModel.AppUpdateNotification -= OnAppUpdateNotification;
+            ThemeManager.ThemeApplied -= OnThemeApplied;
             _viewModel.LiveFilters.DisposeSession();
         };
         InitializeTrayIcon();
@@ -111,12 +113,13 @@ public partial class MainWindow : Window
                 return;
 
             _trayMenu = new System.Windows.Forms.ContextMenuStrip();
-            var openItem = new System.Windows.Forms.ToolStripMenuItem("Open Open NVIDIA App");
+            var openItem = new System.Windows.Forms.ToolStripMenuItem("Open NVIDIA App");
             openItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(RestoreFromTray));
             var exitItem = new System.Windows.Forms.ToolStripMenuItem("Exit");
             exitItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ExitFromTray));
             _trayMenu.Items.Add(openItem);
             _trayMenu.Items.Add(exitItem);
+            ApplyTrayMenuTheme();
 
             _trayIcon = new System.Windows.Forms.NotifyIcon
             {
@@ -136,6 +139,16 @@ public partial class MainWindow : Window
             // System tray integration is best-effort (e.g. shell not available).
         }
     }
+
+    private void ApplyTrayMenuTheme()
+    {
+        if (_trayMenu is null)
+            return;
+        bool dark = !string.Equals(ThemeManager.Current, ThemeManager.Light, StringComparison.OrdinalIgnoreCase);
+        TrayMenuTheme.Apply(_trayMenu, dark);
+    }
+
+    private void OnThemeApplied() => ApplyTrayMenuTheme();
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
