@@ -672,6 +672,9 @@ public partial class MainWindow : Window
     private void UninstallNvidiaApp_Click(object sender, RoutedEventArgs e)
         => _viewModel.UninstallNvidiaApp();
 
+    private void CreateStartMenuShortcut_Click(object sender, RoutedEventArgs e)
+        => _viewModel.CreateStartMenuShortcut();
+
     private void GamesList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (ItemsControl.ContainerFromElement(GamesList, e.OriginalSource as DependencyObject)

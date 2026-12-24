@@ -639,7 +639,7 @@ public sealed class MainViewModel : ObservableObject
 
     private bool _startMinimized = ThemeManager.StartMinimized;
 
-    /// <summary>Options > Startup: start hidden in the notification area.</summary>
+    /// <summary>Start hidden in the notification area.</summary>
     public bool StartMinimized
     {
         get => _startMinimized;
@@ -648,6 +648,31 @@ public sealed class MainViewModel : ObservableObject
             if (!Set(ref _startMinimized, value))
                 return;
             ThemeManager.SetStartMinimized(value);
+        }
+    }
+
+    private string _startMenuShortcutStatus = StartMenuShortcut.Exists()
+        ? $"Start Menu shortcut exists: {StartMenuShortcut.ShortcutPath}"
+        : "Creates a shortcut to Open NVIDIA App in your Start Menu.";
+
+    public string StartMenuShortcutStatus
+    {
+        get => _startMenuShortcutStatus;
+        private set => Set(ref _startMenuShortcutStatus, value);
+    }
+
+    /// <summary>Creates or replaces the current user's Start Menu shortcut.</summary>
+    public void CreateStartMenuShortcut()
+    {
+        try
+        {
+            string path = StartMenuShortcut.Create();
+            StartMenuShortcutStatus = $"Start Menu shortcut created: {path}";
+        }
+        catch (Exception ex)
+        {
+            StartMenuShortcutStatus = $"Could not create Start Menu shortcut: {ex.Message}";
+            Views.ThemedMessageDialog.ShowWarning(ex.Message, "Create Start Menu shortcut failed");
         }
     }
 

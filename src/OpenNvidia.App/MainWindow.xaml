@@ -569,7 +569,18 @@
                                           IsChecked="{Binding StartMinimized, Mode=TwoWay}"
                                           FontSize="12" Margin="0,0,0,0"
                                           AutomationProperties.Name="Start minimized"
-                                          ToolTip="Start hidden in the notification area; click the tray icon to open the window."/>
+                                          ToolTip="When started with Windows, start hidden in the notification area; click the tray icon to open the window."/>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="Create Start Menu shortcut"
+                                            Style="{StaticResource ActionButton}"
+                                            Padding="10,4" MinWidth="0" Margin="0,0,10,0"
+                                            Click="CreateStartMenuShortcut_Click"
+                                            AutomationProperties.Name="Create Start Menu shortcut"
+                                            ToolTip="Create or replace a shortcut to Open NVIDIA App in your Start Menu."/>
+                                    <TextBlock Text="{Binding StartMenuShortcutStatus}"
+                                               Style="{StaticResource Muted}" FontSize="11"
+                                               VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 

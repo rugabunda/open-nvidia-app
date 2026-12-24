@@ -78,6 +78,7 @@ internal static class Program
         Run("theme settings persistence", TestThemeManagerPersistence);
         Run("view model unsaved-change guards", TestViewModelUnsavedGuards);
         Run("nvidia app uninstaller detection", TestNvidiaAppUninstaller);
+        Run("start menu shortcut", TestStartMenuShortcut);
 
         Console.WriteLine();
         Console.WriteLine($"{_passed} passed, {Failures.Count} failed");
@@ -167,8 +168,37 @@ internal static class Program
             StartupRegistration.QuoteExecutable(@"C:\Program Files\Open NVIDIA App\nvoc-gui.exe"), "path with spaces quoted");
         Equal("\"D:\\games\\nvoc-gui.exe\"",
             StartupRegistration.QuoteExecutable(@"D:\games\nvoc-gui.exe"), "simple path quoted");
+        Equal("\"D:\\games\\nvoc-gui.exe\" --startup",
+            StartupRegistration.BuildCommand(@"D:\games\nvoc-gui.exe"), "startup argument appended");
         Equal("OpenNvidiaApp", StartupRegistration.ValueName, "Run value name");
         Equal(@"Software\Microsoft\Windows\CurrentVersion\Run", StartupRegistration.RunKeyPath, "Run key path");
+    }
+
+    private static void TestStartMenuShortcut()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nvoc-shortcut-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string link = Path.Combine(root, StartMenuShortcut.ShortcutFileName);
+            string target = typeof(StartMenuShortcut).Assembly.Location;
+            string created = StartMenuShortcut.Create(link, target, description: "Open NVIDIA App test");
+            Equal(link, created, "shortcut path returned");
+            True(File.Exists(link), "start menu shortcut file created");
+            True(new FileInfo(link).Length > 0, "shortcut file non-empty");
+            string overwritten = StartMenuShortcut.Create(link, target, "--startup", "Open NVIDIA App test");
+            Equal(link, overwritten, "shortcut can be replaced");
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch
+            {
+            }
+        }
     }
 
     private static void TestDriverFeedDeviceKey()

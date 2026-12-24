@@ -10,6 +10,7 @@ public static class StartupRegistration
 {
     public const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public const string ValueName = "OpenNvidiaApp";
+    public const string StartupArgument = "--startup";
 
     /// <summary>True when the HKCU Run value exists.</summary>
     public static bool IsEnabled()
@@ -45,10 +46,14 @@ public static class StartupRegistration
 
         using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKeyPath)
             ?? throw new InvalidOperationException("Could not open the per-user Run registry key.");
-        key.SetValue(ValueName, QuoteExecutable(path), RegistryValueKind.String);
+        key.SetValue(ValueName, BuildCommand(path), RegistryValueKind.String);
     }
 
     /// <summary>Quotes a path for the Run key and escapes embedded quotes.</summary>
     public static string QuoteExecutable(string executablePath)
         => "\"" + executablePath.Replace("\"", "\\\"") + "\"";
+
+    /// <summary>Run command for the current executable with the Windows-startup marker.</summary>
+    public static string BuildCommand(string executablePath)
+        => QuoteExecutable(executablePath) + " " + StartupArgument;
 }

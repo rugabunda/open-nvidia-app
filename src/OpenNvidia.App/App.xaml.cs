@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using OpenNvidia.App.Theming;
+using OpenNvidia.Core.Startup;
 
 namespace OpenNvidia.App;
 
@@ -16,6 +17,20 @@ public partial class App : Application
 
         // Load persisted settings before deciding whether to show the splash window.
         ThemeManager.Initialize();
+
+        // Refresh legacy Run entries so Windows startup passes --startup.
+        try
+        {
+            if (StartupRegistration.IsEnabled())
+                StartupRegistration.SetEnabled(true);
+        }
+        catch
+        {
+            // Registry refresh is best-effort.
+        }
+
+        bool launchedByWindowsStartup = e.Args.Any(arg =>
+            string.Equals(arg, StartupRegistration.StartupArgument, StringComparison.OrdinalIgnoreCase));
 
         SplashWindow? splash = null;
         if (!ThemeManager.NoSplashScreen)
@@ -53,7 +68,7 @@ public partial class App : Application
         {
             main.Opacity = 1;
             main.ShowInTaskbar = true;
-            if (ThemeManager.StartMinimized)
+            if (ThemeManager.StartMinimized && launchedByWindowsStartup)
                 main.StartHiddenInTray();
             else
                 main.Activate();
