@@ -623,6 +623,34 @@ public sealed class MainViewModel : ObservableObject
         private set => Set(ref _startWithWindowsNote, value);
     }
 
+    private bool _noSplashScreen = ThemeManager.NoSplashScreen;
+
+    /// <summary>Options > Startup: skip the splash window when nvoc-gui launches.</summary>
+    public bool NoSplashScreen
+    {
+        get => _noSplashScreen;
+        set
+        {
+            if (!Set(ref _noSplashScreen, value))
+                return;
+            ThemeManager.SetNoSplashScreen(value);
+        }
+    }
+
+    private bool _startMinimized = ThemeManager.StartMinimized;
+
+    /// <summary>Options > Startup: start hidden in the notification area.</summary>
+    public bool StartMinimized
+    {
+        get => _startMinimized;
+        set
+        {
+            if (!Set(ref _startMinimized, value))
+                return;
+            ThemeManager.SetStartMinimized(value);
+        }
+    }
+
     /// <summary>
     /// Startup/timer entry point: checks GitHub releases only when enabled and
     /// the last completed check is at least 3 hours old.

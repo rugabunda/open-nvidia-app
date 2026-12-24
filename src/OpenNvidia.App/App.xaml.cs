@@ -14,13 +14,19 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // Show and paint the splash before constructing the heavier main window.
-        var splash = new SplashWindow();
-        MainWindow = splash;
-        splash.Show();
-        await Dispatcher.Yield(DispatcherPriority.Render);
-
+        // Load persisted settings before deciding whether to show the splash window.
         ThemeManager.Initialize();
+
+        SplashWindow? splash = null;
+        if (!ThemeManager.NoSplashScreen)
+        {
+            // Show and paint the splash before constructing the heavier main window.
+            splash = new SplashWindow();
+            MainWindow = splash;
+            splash.Show();
+            await Dispatcher.Yield(DispatcherPriority.Render);
+        }
+
         var main = new MainWindow();
         MainWindow = main;
         main.Opacity = 0;
@@ -32,9 +38,12 @@ public partial class App : Application
         try
         {
             await main.InitializationTask;
-            TimeSpan remaining = MinimumSplashTime - started.Elapsed;
-            if (remaining > TimeSpan.Zero)
-                await Task.Delay(remaining);
+            if (splash is not null)
+            {
+                TimeSpan remaining = MinimumSplashTime - started.Elapsed;
+                if (remaining > TimeSpan.Zero)
+                    await Task.Delay(remaining);
+            }
         }
         catch
         {
@@ -44,8 +53,12 @@ public partial class App : Application
         {
             main.Opacity = 1;
             main.ShowInTaskbar = true;
-            main.Activate();
-            await splash.FadeOutAndCloseAsync();
+            if (ThemeManager.StartMinimized)
+                main.StartHiddenInTray();
+            else
+                main.Activate();
+            if (splash is not null)
+                await splash.FadeOutAndCloseAsync();
         }
     }
 }

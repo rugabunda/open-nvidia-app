@@ -251,6 +251,8 @@ internal static class Program
             Equal(3, ThemeManager.UpdateCheckIntervalHours, "default update interval");
             Equal(6, ThemeManager.DriverCheckIntervalHours, "default driver interval");
             True(!ThemeManager.ClaimNvCamera, "Claim NvCamera defaults off");
+            True(!ThemeManager.NoSplashScreen, "No splash defaults off");
+            True(!ThemeManager.StartMinimized, "Start minimized defaults off");
 
             ThemeManager.Apply(ThemeManager.Light);
             ThemeManager.SetAutoSelectGame(true);
@@ -277,6 +279,8 @@ internal static class Program
             var driverStamp = new DateTimeOffset(2026, 12, 24, 4, 5, 6, TimeSpan.Zero);
             ThemeManager.SetLastUpdateCheckUtc(updateStamp);
             ThemeManager.SetLastDriverCheckUtc(driverStamp);
+            ThemeManager.SetNoSplashScreen(true);
+            ThemeManager.SetStartMinimized(true);
 
             ThemeManager.Apply(ThemeManager.Dark);
             ThemeManager.Reload();
@@ -285,6 +289,8 @@ internal static class Program
             True(ThemeManager.ExperimentalFeatures, "experimental flag reloaded");
             True(ThemeManager.PreviewSelectedFilter, "preview flag reloaded");
             True(ThemeManager.ClaimNvCamera, "Claim NvCamera reloaded");
+            True(ThemeManager.NoSplashScreen, "No splash reloaded");
+            True(ThemeManager.StartMinimized, "Start minimized reloaded");
             True(!ThemeManager.CheckForUpdates, "update toggle reloaded");
             Equal(12, ThemeManager.UpdateCheckIntervalHours, "update interval reloaded");
             True(!ThemeManager.AutoCheckDrivers, "driver toggle reloaded");

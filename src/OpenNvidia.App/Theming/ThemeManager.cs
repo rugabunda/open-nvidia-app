@@ -100,6 +100,10 @@ public static class ThemeManager
 
     private static bool _claimNvCamera;
 
+    private static bool _noSplashScreen;
+
+    private static bool _startMinimized;
+
     /// <summary>Remembered Live-filters Claim NvCamera checkmark (persisted with the theme/Auto settings).</summary>
     public static bool ClaimNvCamera => _claimNvCamera;
 
@@ -109,6 +113,28 @@ public static class ThemeManager
         if (_claimNvCamera == value)
             return;
         _claimNvCamera = value;
+        Save();
+    }
+
+    /// <summary>Skip the startup splash window when nvoc-gui launches.</summary>
+    public static bool NoSplashScreen => _noSplashScreen;
+
+    public static void SetNoSplashScreen(bool value)
+    {
+        if (_noSplashScreen == value)
+            return;
+        _noSplashScreen = value;
+        Save();
+    }
+
+    /// <summary>Start hidden in the notification area instead of showing the main window.</summary>
+    public static bool StartMinimized => _startMinimized;
+
+    public static void SetStartMinimized(bool value)
+    {
+        if (_startMinimized == value)
+            return;
+        _startMinimized = value;
         Save();
     }
 
@@ -260,6 +286,8 @@ public static class ThemeManager
                     ExperimentalFeatures = _experimentalFeatures,
                     PreviewSelectedFilter = _previewSelectedFilter,
                     ClaimNvCamera = _claimNvCamera,
+                    NoSplashScreen = _noSplashScreen,
+                    StartMinimized = _startMinimized,
                     CheckForUpdates = _checkForUpdates,
                     UpdateCheckIntervalHours = _updateCheckIntervalHours,
                     LastUpdateCheckUtc = _lastUpdateCheckUtc,
@@ -407,6 +435,8 @@ public static class ThemeManager
         _experimentalFeatures = settings.ExperimentalFeatures;
         _previewSelectedFilter = settings.PreviewSelectedFilter;
         _claimNvCamera = settings.ClaimNvCamera;
+        _noSplashScreen = settings.NoSplashScreen;
+        _startMinimized = settings.StartMinimized;
         _checkForUpdates = settings.CheckForUpdates;
         _updateCheckIntervalHours = settings.UpdateCheckIntervalHours is >= 1 and <= 168
             ? settings.UpdateCheckIntervalHours
@@ -453,6 +483,8 @@ public static class ThemeManager
         _experimentalFeatures = false;
         _previewSelectedFilter = false;
         _claimNvCamera = false;
+        _noSplashScreen = false;
+        _startMinimized = false;
         _checkForUpdates = true;
         _updateCheckIntervalHours = 3;
         _lastUpdateCheckUtc = null;
@@ -475,6 +507,10 @@ public static class ThemeManager
         public bool PreviewSelectedFilter { get; set; }
 
         public bool ClaimNvCamera { get; set; }
+
+        public bool NoSplashScreen { get; set; }
+
+        public bool StartMinimized { get; set; }
 
         public bool CheckForUpdates { get; set; } = true;
 

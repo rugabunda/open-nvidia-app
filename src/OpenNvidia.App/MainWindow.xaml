@@ -546,13 +546,30 @@
                                 Padding="14" Margin="0,0,0,12">
                             <StackPanel>
                                 <TextBlock Text="Startup" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
-                                <CheckBox Content="Start with Windows"
-                                          IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
-                                          FontSize="12"
-                                          AutomationProperties.Name="Start with Windows"
-                                          ToolTip="Register nvoc-gui.exe in your user startup (HKCU Run). No administrator rights required."/>
-                                <TextBlock Text="{Binding StartWithWindowsNote}" Style="{StaticResource Muted}"
-                                           FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox Grid.Column="0" Content="Start with Windows"
+                                              IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
+                                              FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"
+                                              AutomationProperties.Name="Start with Windows"
+                                              ToolTip="Register nvoc-gui.exe in your user startup (HKCU Run). No administrator rights required."/>
+                                    <TextBlock Grid.Column="1" Text="{Binding StartWithWindowsNote}"
+                                               Style="{StaticResource Muted}" FontSize="11"
+                                               TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                </Grid>
+                                <CheckBox Content="No splash screen on startup"
+                                          IsChecked="{Binding NoSplashScreen, Mode=TwoWay}"
+                                          FontSize="12" Margin="0,0,0,6"
+                                          AutomationProperties.Name="No splash screen on startup"
+                                          ToolTip="Skip the startup splash window and go straight to the main window."/>
+                                <CheckBox Content="Start minimized"
+                                          IsChecked="{Binding StartMinimized, Mode=TwoWay}"
+                                          FontSize="12" Margin="0,0,0,0"
+                                          AutomationProperties.Name="Start minimized"
+                                          ToolTip="Start hidden in the notification area; click the tray icon to open the window."/>
                             </StackPanel>
                         </Border>
 
