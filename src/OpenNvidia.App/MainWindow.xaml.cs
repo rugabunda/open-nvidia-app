@@ -423,6 +423,9 @@ public partial class MainWindow : Window
     private async void CheckDrivers_Click(object sender, RoutedEventArgs e)
         => await _viewModel.CheckDriversAsync();
 
+    private async void RestartDriver_Click(object sender, RoutedEventArgs e)
+        => await _viewModel.RestartDriverAsync();
+
     private void OpenDriverDownload_Click(object sender, RoutedEventArgs e)
         => OpenExternalUrl(_viewModel.DriverDownloadUrl);
 

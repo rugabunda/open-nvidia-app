@@ -439,6 +439,34 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Restart NVIDIA driver -->
+                        <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
+                                Padding="14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Restart NVIDIA driver" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                <TextBlock Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Text="Runs nvidia-smi -r to reset the NVIDIA GPU driver. Close games first; the display may briefly flicker."/>
+                                <Button Style="{StaticResource ActionButton}"
+                                        Padding="10,5" MinWidth="0" Margin="0" HorizontalAlignment="Left"
+                                        Click="RestartDriver_Click"
+                                        IsEnabled="{Binding IsNotRestartingDriver}"
+                                        AutomationProperties.Name="Restart NVIDIA driver"
+                                        ToolTip="Runs nvidia-smi -r. The display may briefly flicker.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="pack://application:,,,/nvoc-gui;component/icons/uac-shield-32.png"
+                                               Width="16" Height="16" Margin="0,0,6,0"
+                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        <TextBlock Text="Restart NVIDIA driver" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Text="{Binding DriverRestartStatus}"
+                                           Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
+                                           Margin="0,8,0,0"
+                                           Visibility="{Binding DriverRestartStatusVisibility}"
+                                           AutomationProperties.Name="Driver restart status"/>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Clean driver install -->
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
                                 Padding="14" Margin="0,0,0,12">

@@ -3,6 +3,11 @@
 Public milestone summary. The detailed session-by-session log stays local-only
 in `PROGRESS.md` (gitignored); this file is the tracked public record.
 
+## Unreleased
+
+- **Drivers** tab gained a **Restart NVIDIA driver** section below **Latest
+  driver**; its button carries a UAC shield and runs `nvidia-smi -r` elevated.
+
 ## 0.4.0 - 2026-12-24
 
 ### Live filters stop + NVIDIA _nvtopps control

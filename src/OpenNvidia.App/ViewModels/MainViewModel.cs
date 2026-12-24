@@ -162,6 +162,8 @@ public sealed class MainViewModel : ObservableObject
     private string? _updateReleaseUrl;
     private int _trayBehavior = ThemeManager.TrayBehavior;
     private bool _isCheckingDrivers;
+    private bool _isRestartingDriver;
+    private string _driverRestartStatus = string.Empty;
     private bool _driversLoaded;
     private bool _driverStudio;
     private bool _autoCheckDrivers = ThemeManager.AutoCheckDrivers;
@@ -357,6 +359,69 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public bool IsNotCheckingDrivers => !_isCheckingDrivers;
+
+    public bool IsRestartingDriver
+    {
+        get => _isRestartingDriver;
+        private set
+        {
+            if (!Set(ref _isRestartingDriver, value))
+                return;
+            OnPropertyChanged(nameof(IsNotRestartingDriver));
+        }
+    }
+
+    public bool IsNotRestartingDriver => !_isRestartingDriver;
+
+    public string DriverRestartStatus
+    {
+        get => _driverRestartStatus;
+        private set
+        {
+            if (!Set(ref _driverRestartStatus, value))
+                return;
+            OnPropertyChanged(nameof(DriverRestartStatusVisibility));
+        }
+    }
+
+    public Visibility DriverRestartStatusVisibility =>
+        string.IsNullOrEmpty(_driverRestartStatus) ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>
+    /// Runs nvidia-smi -r elevated to reset the NVIDIA GPU driver. The UAC
+    /// prompt is the elevation indicator; cancelling it is reported inline.
+    /// </summary>
+    public async Task RestartDriverAsync()
+    {
+        if (IsRestartingDriver)
+            return;
+
+        IsRestartingDriver = true;
+        DriverRestartStatus = "Restarting the NVIDIA driver...";
+        try
+        {
+            ProcessStartInfo startInfo = NvidiaDriverRestart.CreateStartInfo();
+            using Process? process = Process.Start(startInfo);
+            if (process is null)
+                throw new InvalidOperationException("nvidia-smi did not start.");
+            await process.WaitForExitAsync();
+            DriverRestartStatus = process.ExitCode == 0
+                ? "NVIDIA driver restarted."
+                : $"Driver restart failed (nvidia-smi exit code {process.ExitCode}).";
+        }
+        catch (Exception ex) when (NvidiaDriverRestart.IsUserCancelled(ex))
+        {
+            DriverRestartStatus = "Driver restart cancelled.";
+        }
+        catch (Exception ex)
+        {
+            DriverRestartStatus = $"Driver restart failed: {ex.Message}";
+        }
+        finally
+        {
+            IsRestartingDriver = false;
+        }
+    }
 
     public string DriverGpuText
     {

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -74,6 +75,7 @@ internal static class Program
         Run("driver feed device key", TestDriverFeedDeviceKey);
         Run("driver feed version compare", TestDriverFeedVersionCompare);
         Run("driver feed response parse", TestDriverFeedResponseParse);
+        Run("nvidia driver restart command", TestNvidiaDriverRestart);
         Run("cli options parser", TestCliOptionsParser);
         Run("theme settings persistence", TestThemeManagerPersistence);
         Run("view model unsaved-change guards", TestViewModelUnsavedGuards);
@@ -424,6 +426,17 @@ internal static class Program
         profileVm.SelectedProfile = profile;
         True(profileVm.SelectedProfile is null, "cancelled profile switch keeps prior selection");
         Equal(1, prompts, "dirty profile switch prompts");
+    }
+
+    private static void TestNvidiaDriverRestart()
+    {
+        var info = NvidiaDriverRestart.CreateStartInfo();
+        Equal("nvidia-smi", info.FileName, "driver restart executable");
+        Equal("-r", info.Arguments, "driver restart arguments");
+        True(info.UseShellExecute, "driver restart uses shell execute");
+        Equal("runas", info.Verb, "driver restart requests elevation");
+        True(NvidiaDriverRestart.IsUserCancelled(new Win32Exception(1223)), "UAC cancel detected");
+        True(!NvidiaDriverRestart.IsUserCancelled(new Win32Exception(2)), "other errors not treated as cancel");
     }
 
     private static void TestNvidiaAppUninstaller()
