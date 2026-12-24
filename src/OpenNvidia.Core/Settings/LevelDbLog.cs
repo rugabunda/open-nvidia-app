@@ -180,7 +180,16 @@ public static class LevelDbLog
     public static void AppendBatch(string logPath, byte[] batchPayload)
     {
         using var stream = new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.Read);
+        AppendBatch(stream, batchPayload);
+    }
 
+    /// <summary>
+    /// Appends to an existing stream (keeping the caller's exclusive lock held),
+    /// then flushes to disk.
+    /// </summary>
+    public static void AppendBatch(FileStream stream, byte[] batchPayload)
+    {
+        stream.Position = stream.Length;
         var offset = stream.Length;
         var blockRemaining = BlockSize - (int)(offset % BlockSize);
         if (blockRemaining < 7)
@@ -216,6 +225,8 @@ public static class LevelDbLog
             first = false;
             blockRemaining = BlockSize;
         }
+
+        stream.Flush(flushToDisk: true);
     }
 
     internal static uint Crc32C(ReadOnlySpan<byte> data)

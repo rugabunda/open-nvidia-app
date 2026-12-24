@@ -183,7 +183,9 @@ public static class FilterStoreIo
         string activeLog = FindActiveLog(storeDirectory)
             ?? throw new FilterStoreWriteException($"No numbered .log file in {storeDirectory}");
 
-        EnsureOverlayClosed(activeLog);
+        // Hold the lock from the overlay-closed probe through backup, append and
+        // read-back so the Overlay cannot reopen the log mid-write.
+        using FileStream logLock = OpenExclusiveLog(activeLog);
 
         if (!TryReadLatestRecord(storeDirectory, out PresetRecord? current) || current is null)
         {
@@ -216,9 +218,9 @@ public static class FilterStoreIo
 
         string backupDirectory = CreateVerifiedBackup(storeDirectory, backupRoot);
 
-        long bytesBefore = new FileInfo(activeLog).Length;
-        LevelDbLog.AppendBatch(activeLog, batch);
-        long bytesAfter = new FileInfo(activeLog).Length;
+        long bytesBefore = logLock.Length;
+        LevelDbLog.AppendBatch(logLock, batch);
+        long bytesAfter = logLock.Length;
 
         if (!TryReadLatestRecord(storeDirectory, out PresetRecord? check) ||
             check is null ||
@@ -226,26 +228,46 @@ public static class FilterStoreIo
             check.ValueVersion != newVersion ||
             !check.Key.AsSpan().SequenceEqual(key))
         {
+            bool rolledBack = TryRollback(logLock, bytesBefore);
             throw new FilterStoreWriteException(
                 $"Read-back verification failed after appending to {activeLog}. " +
+                (rolledBack
+                    ? $"The partial append was rolled back to {bytesBefore} bytes. "
+                    : "Rollback of the partial append ALSO failed. ") +
                 $"The pre-write backup is at {backupDirectory}.");
         }
 
         return new FilterStoreWriteResult(activeLog, backupDirectory, nextSequence, newVersion, bytesBefore, bytesAfter, json);
     }
 
-    private static void EnsureOverlayClosed(string activeLog)
+    private static FileStream OpenExclusiveLog(string activeLog)
     {
         try
         {
-            using var probe = new FileStream(activeLog, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            // FileShare.Read allows our own read-back verification while denying
+            // write access to the Overlay/other writers for the whole operation.
+            return new FileStream(activeLog, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new FilterStoreWriteException(
-                "The filter store log cannot be opened exclusively; the NVIDIA Overlay or NVIDIA App is " +
+                "The filter store log cannot be opened exclusively for writing; the NVIDIA Overlay or NVIDIA App is " +
                 "probably still holding it. WriteOverlayClosed requires the In-Game Overlay to be closed " +
                 $"(and must stay closed until the call returns). Log: {activeLog}. Detail: {ex.Message}");
+        }
+    }
+
+    private static bool TryRollback(FileStream log, long bytesBefore)
+    {
+        try
+        {
+            log.SetLength(bytesBefore);
+            log.Flush(flushToDisk: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
