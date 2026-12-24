@@ -283,6 +283,7 @@ public partial class MainWindow : Window
         {
             RestoreOverlayHotkey(_hotkeyBeforeCapture);
             EndHotkeyCapture();
+            UpdateOverlayHotkeyDisplay();
             _viewModel.SetOverlayHotkeyState(
                 _overlayHotkeyLabel,
                 error == GlobalHotkey.AlreadyRegisteredError
@@ -437,7 +438,8 @@ public partial class MainWindow : Window
             return;
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            using var process = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
         }
         catch
         {
@@ -455,7 +457,8 @@ public partial class MainWindow : Window
             return;
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            using var process = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
         }
         catch
         {
@@ -608,10 +611,11 @@ public partial class MainWindow : Window
     {
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri)
-            {
-                UseShellExecute = true,
-            });
+            using var process = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri)
+                {
+                    UseShellExecute = true,
+                });
         }
         catch
         {

@@ -1759,12 +1759,12 @@ public sealed class MainViewModel : ObservableObject
                     Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
                 var startInfo = new ProcessStartInfo(explorer) { UseShellExecute = false };
                 startInfo.ArgumentList.Add(executable);
-                Process.Start(startInfo);
+                using var launched = Process.Start(startInfo);
                 StatusText = $"Launching {name} unelevated via Explorer...";
             }
             else
             {
-                Process.Start(new ProcessStartInfo(executable)
+                using var launched = Process.Start(new ProcessStartInfo(executable)
                 {
                     WorkingDirectory = directory,
                     UseShellExecute = true,
@@ -2535,7 +2535,7 @@ public sealed class MainViewModel : ObservableObject
 
         try
         {
-            Process.Start(new ProcessStartInfo
+            using var elevated = Process.Start(new ProcessStartInfo
             {
                 FileName = path,
                 UseShellExecute = true,
