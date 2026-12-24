@@ -20,7 +20,8 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   `gfwsl.geforce.com`) stay unchecked and disabled while automatic driver
   checks are enabled and are removed from the hosts block when detected.
   `ngx.download.nvidia.com` (DLSS/NGX updates) is not included. Clearing the
-  block restores the original hosts content byte-for-byte.
+  block restores the original hosts content byte-for-byte. The expander
+  auto-collapses when leaving the Options tab and is collapsed when returning.
 
 ## 0.4.0 - 2026-12-24
 

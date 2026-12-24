@@ -46,7 +46,7 @@ UI/OSD/overlay, monitoring dashboard, capture, stats overlays.
 open-nvidia-app/
 ├─ PLAN.md                    Locked plan + 2026-12-11 GUI/.NET 10 amendment, local-only (gitignored)
 ├─ INDEX.md                   Folder/file inventory + how references map to tiers
-├─ PROGRESS.md                Running session log (INDEX at lines 14–87), local-only (gitignored)
+├─ PROGRESS.md                Running session log (INDEX at lines 14–88), local-only (gitignored)
 ├─ TODO.md                    Living backlog, local-only (gitignored); update as items complete
 ├─ README.md                  Build/run guide, verified state, safety model
 ├─ patchers/                  Scenario tooling for the *official* app (not product code):
@@ -111,7 +111,7 @@ open-nvidia-app/
    expander directly beneath it, above the version footer (core telemetry
    section + **GeForce Experience / NVIDIA App (required for them to run
    properly)** section, each with Select all, per-domain hover tooltips, no
-   per-domain info icons). Keep Startup
+   per-domain info icons; auto-collapse when leaving Options). Keep Startup
    directly above Minimize & tray. In Features keep the order Auto-select
    running game, Claim NvCamera automatically, Enable NVIDIA _nvtopps plugin
    (orange checkbox + orange "(Required for RTX HDR)" + (i) popup with full
@@ -233,7 +233,7 @@ asking.
 
 ## Progress log
 
-`./PROGRESS.md` — INDEX at **lines 14–87**. Read the INDEX first, open only the
+`./PROGRESS.md` — INDEX at **lines 14–88**. Read the INDEX first, open only the
 body range you need; after any meaningful step append a dated body section at the
 end and add a matching index line with its range, then recompute with
 `rg -n '^## ' PROGRESS.md`.

@@ -133,6 +133,8 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(MainViewModel.TrayBehavior))
             UpdateTrayCycleButton();
+        if (e.PropertyName == nameof(MainViewModel.IsOptionsTab) && !_viewModel.IsOptionsTab)
+            TelemetryHostsExpander.IsExpanded = false;
     }
 
     private void UpdateTrayCycleButton()

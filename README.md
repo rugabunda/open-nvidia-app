@@ -71,7 +71,8 @@ The **Options** tab holds app-wide settings:
   `gfswl.geforce.com`, `gfwsl.geforce.com`) stay unchecked and disabled while
   automatic driver checks are enabled and are removed from the hosts block
   when detected; DLSS/NGX update host `ngx.download.nvidia.com` is not
-  included.
+  included. The expander auto-collapses when you leave the Options tab, so
+  returning to Options always shows it collapsed.
 
 ## Drivers
 
