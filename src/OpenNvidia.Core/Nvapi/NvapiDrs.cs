@@ -173,7 +173,9 @@ internal static class NvapiDrs
     private static DrsEnumSettingsDelegate? _drsEnumSettings;
     private static DrsEnumAvailableSettingValuesDelegate? _drsEnumAvailableSettingValues;
 
-    private static bool _initialized;
+    private static readonly object InitLock = new();
+
+    private static volatile bool _initialized;
 
     public static bool IsInitialized => _initialized;
     public static string? InterfaceVersion { get; private set; }
@@ -185,70 +187,76 @@ internal static class NvapiDrs
         if (_initialized)
             return;
 
-        try
+        lock (InitLock)
         {
-            _initialize = Resolve<InitializeDelegate>(IdInitialize)
-                ?? throw new NvapiException("nvapi_QueryInterface(NvAPI_Initialize)", NvapiStatus.NoImplementation);
-            _unload = Resolve<UnloadDelegate>(IdUnload);
+            if (_initialized)
+                return;
 
-            var status = _initialize();
-            if (status != NvapiStatus.Ok)
-                throw new NvapiException("NvAPI_Initialize", status);
-
-            _getErrorMessage = Resolve<GetErrorMessageDelegate>(IdGetErrorMessage);
-            _getInterfaceVersionString = Resolve<GetInterfaceVersionStringDelegate>(IdGetInterfaceVersionString);
-            _sysGetDriverAndBranchVersion = Resolve<SysGetDriverAndBranchVersionDelegate>(IdSysGetDriverAndBranchVersion);
-
-            _drsCreateSession = Resolve<DrsCreateSessionDelegate>(IdDrsCreateSession);
-            _drsDestroySession = Resolve<DrsDestroySessionDelegate>(IdDrsDestroySession);
-            _drsLoadSettings = Resolve<DrsLoadSettingsDelegate>(IdDrsLoadSettings);
-            _drsSaveSettings = Resolve<DrsSaveSettingsDelegate>(IdDrsSaveSettings);
-            _drsCreateProfile = Resolve<DrsCreateProfileDelegate>(IdDrsCreateProfile);
-            _drsDeleteProfile = Resolve<DrsDeleteProfileDelegate>(IdDrsDeleteProfile);
-            _drsGetCurrentGlobalProfile = Resolve<DrsGetCurrentGlobalProfileDelegate>(IdDrsGetCurrentGlobalProfile);
-            _drsGetBaseProfile = Resolve<DrsGetBaseProfileDelegate>(IdDrsGetBaseProfile);
-            _drsGetProfileInfo = Resolve<DrsGetProfileInfoDelegate>(IdDrsGetProfileInfo);
-            _drsFindProfileByName = Resolve<DrsFindProfileByNameDelegate>(IdDrsFindProfileByName);
-            _drsEnumProfiles = Resolve<DrsEnumProfilesDelegate>(IdDrsEnumProfiles);
-            _drsGetNumProfiles = Resolve<DrsGetNumProfilesDelegate>(IdDrsGetNumProfiles);
-            _drsGetSetting = Resolve<DrsGetSettingDelegate>(IdDrsGetSetting);
-            _drsGetSettingOld = Resolve<DrsGetSettingOldDelegate>(IdDrsGetSettingFallback);
-            _drsSetSetting = Resolve<DrsSetSettingDelegate>(IdDrsSetSetting);
-            _drsSetSettingOld = Resolve<DrsSetSettingOldDelegate>(IdDrsSetSettingFallback);
-            _drsDeleteProfileSetting = Resolve<DrsDeleteProfileSettingDelegate>(IdDrsDeleteProfileSetting)
-                ?? Resolve<DrsDeleteProfileSettingDelegate>(IdDrsDeleteProfileSettingFallback);
-            _drsRestoreProfileDefaultSetting = Resolve<DrsRestoreProfileDefaultSettingDelegate>(IdDrsRestoreProfileDefaultSetting)
-                ?? Resolve<DrsRestoreProfileDefaultSettingDelegate>(IdDrsRestoreProfileDefaultSettingFallback);
-            _drsEnumAvailableSettingIds = Resolve<DrsEnumAvailableSettingIdsDelegate>(IdDrsEnumAvailableSettingIds)
-                ?? Resolve<DrsEnumAvailableSettingIdsDelegate>(IdDrsEnumAvailableSettingIdsFallback);
-            _drsGetSettingNameFromId = Resolve<DrsGetSettingNameFromIdDelegate>(IdDrsGetSettingNameFromId)
-                ?? Resolve<DrsGetSettingNameFromIdDelegate>(IdDrsGetSettingNameFromIdFallback);
-            _drsGetSettingIdFromName = Resolve<DrsGetSettingIdFromNameDelegate>(IdDrsGetSettingIdFromName);
-            _drsFindApplicationByName = Resolve<DrsFindApplicationByNameDelegate>(IdDrsFindApplicationByName);
-            _drsEnumSettings = Resolve<DrsEnumSettingsDelegate>(IdDrsEnumSettings)
-                ?? Resolve<DrsEnumSettingsDelegate>(IdDrsEnumSettingsFallback);
-            _drsEnumAvailableSettingValues = Resolve<DrsEnumAvailableSettingValuesDelegate>(IdDrsEnumAvailableSettingValues);
-
-            if (_drsCreateSession is null || _drsDestroySession is null || _drsLoadSettings is null
-                || _drsSaveSettings is null || _drsGetCurrentGlobalProfile is null
-                || _drsFindProfileByName is null
-                || (_drsGetSetting is null && _drsGetSettingOld is null)
-                || (_drsSetSetting is null && _drsSetSettingOld is null))
+            try
             {
-                throw new NvapiException("nvapi_QueryInterface(DRS functions)", NvapiStatus.NoImplementation);
+                _initialize = Resolve<InitializeDelegate>(IdInitialize)
+                    ?? throw new NvapiException("nvapi_QueryInterface(NvAPI_Initialize)", NvapiStatus.NoImplementation);
+                _unload = Resolve<UnloadDelegate>(IdUnload);
+
+                var status = _initialize();
+                if (status != NvapiStatus.Ok)
+                    throw new NvapiException("NvAPI_Initialize", status);
+
+                _getErrorMessage = Resolve<GetErrorMessageDelegate>(IdGetErrorMessage);
+                _getInterfaceVersionString = Resolve<GetInterfaceVersionStringDelegate>(IdGetInterfaceVersionString);
+                _sysGetDriverAndBranchVersion = Resolve<SysGetDriverAndBranchVersionDelegate>(IdSysGetDriverAndBranchVersion);
+
+                _drsCreateSession = Resolve<DrsCreateSessionDelegate>(IdDrsCreateSession);
+                _drsDestroySession = Resolve<DrsDestroySessionDelegate>(IdDrsDestroySession);
+                _drsLoadSettings = Resolve<DrsLoadSettingsDelegate>(IdDrsLoadSettings);
+                _drsSaveSettings = Resolve<DrsSaveSettingsDelegate>(IdDrsSaveSettings);
+                _drsCreateProfile = Resolve<DrsCreateProfileDelegate>(IdDrsCreateProfile);
+                _drsDeleteProfile = Resolve<DrsDeleteProfileDelegate>(IdDrsDeleteProfile);
+                _drsGetCurrentGlobalProfile = Resolve<DrsGetCurrentGlobalProfileDelegate>(IdDrsGetCurrentGlobalProfile);
+                _drsGetBaseProfile = Resolve<DrsGetBaseProfileDelegate>(IdDrsGetBaseProfile);
+                _drsGetProfileInfo = Resolve<DrsGetProfileInfoDelegate>(IdDrsGetProfileInfo);
+                _drsFindProfileByName = Resolve<DrsFindProfileByNameDelegate>(IdDrsFindProfileByName);
+                _drsEnumProfiles = Resolve<DrsEnumProfilesDelegate>(IdDrsEnumProfiles);
+                _drsGetNumProfiles = Resolve<DrsGetNumProfilesDelegate>(IdDrsGetNumProfiles);
+                _drsGetSetting = Resolve<DrsGetSettingDelegate>(IdDrsGetSetting);
+                _drsGetSettingOld = Resolve<DrsGetSettingOldDelegate>(IdDrsGetSettingFallback);
+                _drsSetSetting = Resolve<DrsSetSettingDelegate>(IdDrsSetSetting);
+                _drsSetSettingOld = Resolve<DrsSetSettingOldDelegate>(IdDrsSetSettingFallback);
+                _drsDeleteProfileSetting = Resolve<DrsDeleteProfileSettingDelegate>(IdDrsDeleteProfileSetting)
+                    ?? Resolve<DrsDeleteProfileSettingDelegate>(IdDrsDeleteProfileSettingFallback);
+                _drsRestoreProfileDefaultSetting = Resolve<DrsRestoreProfileDefaultSettingDelegate>(IdDrsRestoreProfileDefaultSetting)
+                    ?? Resolve<DrsRestoreProfileDefaultSettingDelegate>(IdDrsRestoreProfileDefaultSettingFallback);
+                _drsEnumAvailableSettingIds = Resolve<DrsEnumAvailableSettingIdsDelegate>(IdDrsEnumAvailableSettingIds)
+                    ?? Resolve<DrsEnumAvailableSettingIdsDelegate>(IdDrsEnumAvailableSettingIdsFallback);
+                _drsGetSettingNameFromId = Resolve<DrsGetSettingNameFromIdDelegate>(IdDrsGetSettingNameFromId)
+                    ?? Resolve<DrsGetSettingNameFromIdDelegate>(IdDrsGetSettingNameFromIdFallback);
+                _drsGetSettingIdFromName = Resolve<DrsGetSettingIdFromNameDelegate>(IdDrsGetSettingIdFromName);
+                _drsFindApplicationByName = Resolve<DrsFindApplicationByNameDelegate>(IdDrsFindApplicationByName);
+                _drsEnumSettings = Resolve<DrsEnumSettingsDelegate>(IdDrsEnumSettings)
+                    ?? Resolve<DrsEnumSettingsDelegate>(IdDrsEnumSettingsFallback);
+                _drsEnumAvailableSettingValues = Resolve<DrsEnumAvailableSettingValuesDelegate>(IdDrsEnumAvailableSettingValues);
+
+                if (_drsCreateSession is null || _drsDestroySession is null || _drsLoadSettings is null
+                    || _drsSaveSettings is null || _drsGetCurrentGlobalProfile is null
+                    || _drsFindProfileByName is null
+                    || (_drsGetSetting is null && _drsGetSettingOld is null)
+                    || (_drsSetSetting is null && _drsSetSettingOld is null))
+                {
+                    throw new NvapiException("nvapi_QueryInterface(DRS functions)", NvapiStatus.NoImplementation);
+                }
+
+                InterfaceVersion = QueryInterfaceString();
+                (DriverVersionRaw, Branch) = QueryDriverVersion();
+
+                _initialized = true;
             }
-
-            InterfaceVersion = QueryInterfaceString();
-            (DriverVersionRaw, Branch) = QueryDriverVersion();
-
-            _initialized = true;
-        }
-        catch (DllNotFoundException ex)
-        {
-            throw new NvapiException("LoadLibrary(nvapi64.dll): NVIDIA driver not installed", NvapiStatus.LibraryNotFound)
+            catch (DllNotFoundException ex)
             {
-                Data = { ["inner"] = ex.Message },
-            };
+                throw new NvapiException("LoadLibrary(nvapi64.dll): NVIDIA driver not installed", NvapiStatus.LibraryNotFound)
+                {
+                    Data = { ["inner"] = ex.Message },
+                };
+            }
         }
     }
 
