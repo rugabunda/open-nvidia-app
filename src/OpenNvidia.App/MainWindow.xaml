@@ -820,7 +820,7 @@
                                 Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
                             <Grid>
-                            <Expander IsExpanded="True"
+                            <Expander IsExpanded="{Binding RtxHdrExpanded, Mode=TwoWay}"
                                       AutomationProperties.Name="RTX HDR section">
                                 <Expander.Header>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -1046,7 +1046,7 @@
                                 Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
                             <Grid>
-                                <Expander IsExpanded="True"
+                                <Expander IsExpanded="{Binding DynamicVibranceExpanded, Mode=TwoWay}"
                                           AutomationProperties.Name="RTX Dynamic Vibrance section">
                                     <Expander.Header>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -1119,7 +1119,7 @@
                         <!-- Classic filters gate -->
                         <Border Style="{StaticResource Card}" Padding="14" Margin="0,0,0,12"
                                 Visibility="{Binding ProfilePanelVisibility}">
-                            <Expander IsExpanded="True"
+                            <Expander IsExpanded="{Binding ClassicFiltersExpanded, Mode=TwoWay}"
                                       AutomationProperties.Name="Classic filters section">
                                 <Expander.Header>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

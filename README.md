@@ -173,7 +173,9 @@ Three tabs, like the NVIDIA App's *Program Settings* / *Global Settings* pages:
 Shared detail pane for all three tabs:
 
 - RTX HDR, RTX Dynamic Vibrance, and Classic filters are collapsible expanders
-  (same arrow style as the Options telemetry section), expanded by default.
+  (same arrow style as the Options telemetry section), expanded by default;
+  each section's expanded/collapsed state is remembered across app restarts in
+  `gui-settings.json`.
   Headers keep the controls compact: RTX HDR has title, Experimental, info,
   Windows HDR and Reset on one line; Dynamic Vibrance has title, Enable,
   requirements info icon and Reset on one line; Classic filters header

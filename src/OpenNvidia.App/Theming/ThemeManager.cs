@@ -104,6 +104,45 @@ public static class ThemeManager
 
     private static bool _startMinimized;
 
+    private static bool _rtxHdrExpanded = true;
+
+    private static bool _dynamicVibranceExpanded = true;
+
+    private static bool _classicFiltersExpanded = true;
+
+    /// <summary>Remembered RTX HDR section expander state (default expanded).</summary>
+    public static bool RtxHdrExpanded => _rtxHdrExpanded;
+
+    public static void SetRtxHdrExpanded(bool value)
+    {
+        if (_rtxHdrExpanded == value)
+            return;
+        _rtxHdrExpanded = value;
+        Save();
+    }
+
+    /// <summary>Remembered RTX Dynamic Vibrance section expander state (default expanded).</summary>
+    public static bool DynamicVibranceExpanded => _dynamicVibranceExpanded;
+
+    public static void SetDynamicVibranceExpanded(bool value)
+    {
+        if (_dynamicVibranceExpanded == value)
+            return;
+        _dynamicVibranceExpanded = value;
+        Save();
+    }
+
+    /// <summary>Remembered Classic filters section expander state (default expanded).</summary>
+    public static bool ClassicFiltersExpanded => _classicFiltersExpanded;
+
+    public static void SetClassicFiltersExpanded(bool value)
+    {
+        if (_classicFiltersExpanded == value)
+            return;
+        _classicFiltersExpanded = value;
+        Save();
+    }
+
     /// <summary>Remembered Live-filters Claim NvCamera checkmark (persisted with the theme/Auto settings).</summary>
     public static bool ClaimNvCamera => _claimNvCamera;
 
@@ -288,6 +327,9 @@ public static class ThemeManager
                     ClaimNvCamera = _claimNvCamera,
                     NoSplashScreen = _noSplashScreen,
                     StartMinimized = _startMinimized,
+                    RtxHdrExpanded = _rtxHdrExpanded,
+                    DynamicVibranceExpanded = _dynamicVibranceExpanded,
+                    ClassicFiltersExpanded = _classicFiltersExpanded,
                     CheckForUpdates = _checkForUpdates,
                     UpdateCheckIntervalHours = _updateCheckIntervalHours,
                     LastUpdateCheckUtc = _lastUpdateCheckUtc,
@@ -439,6 +481,9 @@ public static class ThemeManager
         _claimNvCamera = settings.ClaimNvCamera;
         _noSplashScreen = settings.NoSplashScreen;
         _startMinimized = settings.StartMinimized;
+        _rtxHdrExpanded = settings.RtxHdrExpanded;
+        _dynamicVibranceExpanded = settings.DynamicVibranceExpanded;
+        _classicFiltersExpanded = settings.ClassicFiltersExpanded;
         _checkForUpdates = settings.CheckForUpdates;
         _updateCheckIntervalHours = settings.UpdateCheckIntervalHours is >= 1 and <= 168
             ? settings.UpdateCheckIntervalHours
@@ -487,6 +532,9 @@ public static class ThemeManager
         _claimNvCamera = false;
         _noSplashScreen = false;
         _startMinimized = false;
+        _rtxHdrExpanded = true;
+        _dynamicVibranceExpanded = true;
+        _classicFiltersExpanded = true;
         _checkForUpdates = true;
         _updateCheckIntervalHours = 3;
         _lastUpdateCheckUtc = null;
@@ -513,6 +561,12 @@ public static class ThemeManager
         public bool NoSplashScreen { get; set; }
 
         public bool StartMinimized { get; set; }
+
+        public bool RtxHdrExpanded { get; set; } = true;
+
+        public bool DynamicVibranceExpanded { get; set; } = true;
+
+        public bool ClassicFiltersExpanded { get; set; } = true;
 
         public bool CheckForUpdates { get; set; } = true;
 

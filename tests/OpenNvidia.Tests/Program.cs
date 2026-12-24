@@ -290,6 +290,9 @@ internal static class Program
             True(!ThemeManager.ClaimNvCamera, "Claim NvCamera defaults off");
             True(!ThemeManager.NoSplashScreen, "No splash defaults off");
             True(!ThemeManager.StartMinimized, "Start minimized defaults off");
+            True(ThemeManager.RtxHdrExpanded, "RTX HDR section defaults expanded");
+            True(ThemeManager.DynamicVibranceExpanded, "Dynamic Vibrance section defaults expanded");
+            True(ThemeManager.ClassicFiltersExpanded, "Classic filters section defaults expanded");
 
             ThemeManager.Apply(ThemeManager.Light);
             ThemeManager.SetAutoSelectGame(true);
@@ -318,6 +321,9 @@ internal static class Program
             ThemeManager.SetLastDriverCheckUtc(driverStamp);
             ThemeManager.SetNoSplashScreen(true);
             ThemeManager.SetStartMinimized(true);
+            ThemeManager.SetRtxHdrExpanded(false);
+            ThemeManager.SetDynamicVibranceExpanded(false);
+            ThemeManager.SetClassicFiltersExpanded(false);
 
             ThemeManager.Apply(ThemeManager.Dark);
             ThemeManager.Reload();
@@ -328,6 +334,9 @@ internal static class Program
             True(ThemeManager.ClaimNvCamera, "Claim NvCamera reloaded");
             True(ThemeManager.NoSplashScreen, "No splash reloaded");
             True(ThemeManager.StartMinimized, "Start minimized reloaded");
+            True(!ThemeManager.RtxHdrExpanded, "RTX HDR section state reloaded");
+            True(!ThemeManager.DynamicVibranceExpanded, "Dynamic Vibrance section state reloaded");
+            True(!ThemeManager.ClassicFiltersExpanded, "Classic filters section state reloaded");
             True(!ThemeManager.CheckForUpdates, "update toggle reloaded");
             Equal(12, ThemeManager.UpdateCheckIntervalHours, "update interval reloaded");
             True(!ThemeManager.AutoCheckDrivers, "driver toggle reloaded");

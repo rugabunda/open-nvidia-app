@@ -18,7 +18,8 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   balloon.
 - **RTX HDR**, **RTX Dynamic Vibrance**, and **Classic filters** cards on the
   profile detail pane are now collapsible expanders using the same arrow as
-  the Options telemetry section. RTX HDR header combines title, Experimental,
+  the Options telemetry section; each section remembers its expanded/collapsed
+  state across restarts in `gui-settings.json`. RTX HDR header combines title, Experimental,
   info, Windows HDR and Reset on one line (Windows HDR/Reset right-aligned);
   Dynamic Vibrance header combines title, Enable checkbox, requirements info
   icon and right-aligned Reset, with Intensity/Saturation immediately below.

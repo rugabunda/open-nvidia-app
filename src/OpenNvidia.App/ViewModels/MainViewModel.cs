@@ -136,6 +136,42 @@ public sealed class MainViewModel : ObservableObject
     public Visibility HostsBlockStatusVisibility =>
         string.IsNullOrEmpty(_hostsBlockStatus) ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>Persisted RTX HDR section expander state.</summary>
+    public bool RtxHdrExpanded
+    {
+        get => _rtxHdrExpanded;
+        set
+        {
+            if (!Set(ref _rtxHdrExpanded, value))
+                return;
+            ThemeManager.SetRtxHdrExpanded(value);
+        }
+    }
+
+    /// <summary>Persisted RTX Dynamic Vibrance section expander state.</summary>
+    public bool DynamicVibranceExpanded
+    {
+        get => _dynamicVibranceExpanded;
+        set
+        {
+            if (!Set(ref _dynamicVibranceExpanded, value))
+                return;
+            ThemeManager.SetDynamicVibranceExpanded(value);
+        }
+    }
+
+    /// <summary>Persisted Classic filters section expander state.</summary>
+    public bool ClassicFiltersExpanded
+    {
+        get => _classicFiltersExpanded;
+        set
+        {
+            if (!Set(ref _classicFiltersExpanded, value))
+                return;
+            ThemeManager.SetClassicFiltersExpanded(value);
+        }
+    }
+
     /// <summary>Select-all for the core telemetry section (only enabled toggles are selected).</summary>
     public bool SelectAllCoreHosts
     {
@@ -369,6 +405,9 @@ public sealed class MainViewModel : ObservableObject
     private string _hostsBlockStatus = string.Empty;
     private bool _selectAllCoreHosts;
     private bool _selectAllOptionalHosts;
+    private bool _rtxHdrExpanded = ThemeManager.RtxHdrExpanded;
+    private bool _dynamicVibranceExpanded = ThemeManager.DynamicVibranceExpanded;
+    private bool _classicFiltersExpanded = ThemeManager.ClassicFiltersExpanded;
 
     private int _hdrModeIndex;
     private uint _hdrDriverFlagsRaw;
