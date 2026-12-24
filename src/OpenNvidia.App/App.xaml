@@ -24,6 +24,7 @@
         <SolidColorBrush x:Key="ButtonPressedBrush" Color="#1F1F1F"/>
         <SolidColorBrush x:Key="SelectionBrush" Color="#2C3C1C"/>
         <SolidColorBrush x:Key="StatusBarBrush" Color="#0F0F0F"/>
+        <SolidColorBrush x:Key="OrangeBrush" Color="#F59E0B"/>
 
         <!-- Small circular info icon; uses theme brushes so it follows dark/light.
              Shared so the overlay window and Live filters panel can use it too. -->
@@ -344,6 +345,43 @@
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="OrangeCheckBox" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="Box" Width="14" Height="14" CornerRadius="3"
+                                    BorderThickness="1" VerticalAlignment="Center"
+                                    BorderBrush="{DynamicResource OrangeBrush}"
+                                    Background="{DynamicResource InputBrush}">
+                                <Path x:Name="Check" Data="M 2,6 L 5,9 L 11,3"
+                                      Stroke="{DynamicResource OrangeBrush}" StrokeThickness="2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource OrangeBrush}"/>
+                                <Setter TargetName="Box" Property="Background" Value="#22F59E0B"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource OrangeBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>

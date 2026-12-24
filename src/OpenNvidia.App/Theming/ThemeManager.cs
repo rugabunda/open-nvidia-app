@@ -371,6 +371,7 @@ public static class ThemeManager
             Set(resources, "ButtonPressedBrush", "#1F1F1F");
             Set(resources, "SelectionBrush", "#2C3C1C");
             Set(resources, "StatusBarBrush", "#0F0F0F");
+            Set(resources, "OrangeBrush", "#F59E0B");
         }
         else
         {
@@ -395,6 +396,7 @@ public static class ThemeManager
             Set(resources, "ButtonPressedBrush", "#E5E7EB");
             Set(resources, "SelectionBrush", "#DBEAFE");
             Set(resources, "StatusBarBrush", "#FFFFFF");
+            Set(resources, "OrangeBrush", "#D97706");
         }
     }
 

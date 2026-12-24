@@ -691,26 +691,19 @@ public sealed class MainViewModel : ObservableObject
         {
             NvToppsPlugin.SetDisabled(false);
             _nvToppsPluginEnabled = true;
-            _nvToppsPluginNote = "Enabled: live RTX HDR and Dynamic Vibrance are available again; the Display Container was restarted.";
             _lastRealtimeSignature = string.Empty;
             OnPropertyChanged(nameof(NvToppsPluginEnabled));
-            OnPropertyChanged(nameof(NvToppsPluginNote));
+            StatusText = "NVIDIA _nvtopps plugin enabled; live RTX HDR / Dynamic Vibrance applied.";
             ApplyRealtimeGraphics();
             return true;
         }
         catch (Exception ex)
         {
-            _nvToppsPluginNote = $"Could not enable the _nvtopps plugin: {ex.Message}";
             OnPropertyChanged(nameof(NvToppsPluginEnabled));
-            OnPropertyChanged(nameof(NvToppsPluginNote));
             Views.ThemedMessageDialog.ShowWarning(ex.Message, "NVIDIA _nvtopps plugin");
             return false;
         }
     }
-
-    private string _nvToppsPluginNote = NvToppsPlugin.IsDisabled()
-        ? "Disabled: live RTX HDR and Dynamic Vibrance cannot work (NVAPI status -132) until this is re-enabled and the Display Container restarts."
-        : "Enabled: required for live RTX HDR and Dynamic Vibrance; disabling it is only the workaround for NVIDIA's SSD-write bug.";
 
     /// <summary>Options: whether NVIDIA's _nvtopps plugin is loaded (DisableLoad=0).</summary>
     public bool NvToppsPluginEnabled
@@ -739,29 +732,20 @@ public sealed class MainViewModel : ObservableObject
             {
                 NvToppsPlugin.SetDisabled(!value);
                 _nvToppsPluginEnabled = value;
-                _nvToppsPluginNote = value
-                    ? "Enabled: live RTX HDR and Dynamic Vibrance are available again; applied live, Display Container restarted."
-                    : "Disabled: live RTX HDR and Dynamic Vibrance will fail (NVAPI status -132) on the next game launch; Display Container restarted.";
                 _lastRealtimeSignature = string.Empty;
                 OnPropertyChanged(nameof(NvToppsPluginEnabled));
-                OnPropertyChanged(nameof(NvToppsPluginNote));
+                StatusText = value
+                    ? "NVIDIA _nvtopps plugin enabled; live RTX HDR / Dynamic Vibrance available."
+                    : "NVIDIA _nvtopps plugin disabled; live RTX HDR / Dynamic Vibrance will fail (NVAPI -132) on the next game launch.";
                 if (value)
                     ApplyRealtimeGraphics();
             }
             catch (Exception ex)
             {
-                _nvToppsPluginNote = $"Could not update the _nvtopps plugin: {ex.Message}";
                 OnPropertyChanged(nameof(NvToppsPluginEnabled));
-                OnPropertyChanged(nameof(NvToppsPluginNote));
                 Views.ThemedMessageDialog.ShowWarning(ex.Message, "NVIDIA _nvtopps plugin");
             }
         }
-    }
-
-    public string NvToppsPluginNote
-    {
-        get => _nvToppsPluginNote;
-        private set => Set(ref _nvToppsPluginNote, value);
     }
 
     /// <summary>Creates or replaces the current user's Start Menu shortcut.</summary>

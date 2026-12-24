@@ -676,6 +676,17 @@ public partial class MainWindow : Window
     private void CreateStartMenuShortcut_Click(object sender, RoutedEventArgs e)
         => _viewModel.CreateStartMenuShortcut();
 
+    private const string NvToppsInfoText =
+        "NVIDIA Display Container's power/logging plugin (default: enabled).\n\n" +
+        "Disabling it is the workaround for NVIDIA's SSD-write bug (driver 621.47 already includes the fix), " +
+        "but it also removes the shared-memory bridge used by Open NVIDIA App's live RTX HDR and RTX Dynamic Vibrance " +
+        "(they fail with NVAPI status -132).\n\n" +
+        "Changing this restarts the Display Container and requires administrator rights. Enabling applies live " +
+        "immediately; disabling takes full effect on the next game launch.";
+
+    private void NvToppsInfo_Click(object sender, RoutedEventArgs e)
+        => Views.ThemedMessageDialog.ShowInformation(NvToppsInfoText, "NVIDIA _nvtopps plugin");
+
     private void GamesList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (ItemsControl.ContainerFromElement(GamesList, e.OriginalSource as DependencyObject)
