@@ -180,7 +180,8 @@ Shared detail pane for all three tabs:
 - RTX Dynamic Vibrance: enable, intensity, saturation.
 - When an automatic check detects a newer NVIDIA driver, a custom themed
   notification card appears bottom-right, stays topmost until dismissed, and
-  offers **Release details**, **Later**, and **Download driver** actions.
+  offers **Release details**, **TechPowerUp** mirror link, **Later**, and
+  **Download driver** (official NVIDIA link) actions.
 - Only changed rows are written; rows that are absent/default display neutral
   values instead of pretending to be set.
 - Apply always backs up the DRS store and verifies read-back. Elevated rows

@@ -11,6 +11,8 @@ namespace OpenNvidia.App.Views;
 /// </summary>
 public partial class DriverUpdateNotificationWindow : Window
 {
+    public const string TechPowerUpDriversUrl = "https://www.techpowerup.com/download/nvidia-geforce-graphics-drivers/";
+
     private readonly string? _downloadUrl;
     private readonly string? _detailsUrl;
 
@@ -62,6 +64,12 @@ public partial class DriverUpdateNotificationWindow : Window
     private void Details_Click(object sender, RoutedEventArgs e)
     {
         OpenUrl(_detailsUrl);
+        Close();
+    }
+
+    private void TechPowerUp_Click(object sender, RoutedEventArgs e)
+    {
+        OpenUrl(TechPowerUpDriversUrl);
         Close();
     }
 

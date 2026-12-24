@@ -137,11 +137,19 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Button x:Name="DetailsButton" Grid.Column="0" Content="Release details"
-                        Style="{StaticResource NotifyLinkButton}"
-                        HorizontalAlignment="Left" VerticalAlignment="Center"
-                        Click="Details_Click"
-                        AutomationProperties.Name="Release details"/>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="DetailsButton" Content="Release details"
+                            Style="{StaticResource NotifyLinkButton}"
+                            VerticalAlignment="Center"
+                            Click="Details_Click"
+                            AutomationProperties.Name="Release details"/>
+                    <Button x:Name="TechPowerUpButton" Content="TechPowerUp"
+                            Style="{StaticResource NotifyLinkButton}"
+                            Margin="12,0,0,0" VerticalAlignment="Center"
+                            Click="TechPowerUp_Click"
+                            AutomationProperties.Name="TechPowerUp NVIDIA drivers"
+                            ToolTip="Open TechPowerUp's NVIDIA GeForce drivers download page"/>
+                </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <Button Content="Later" Style="{StaticResource NotifySecondaryButton}"
                             Margin="0,0,8,0" Click="Dismiss_Click"
