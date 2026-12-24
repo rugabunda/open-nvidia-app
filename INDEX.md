@@ -29,7 +29,7 @@ open-nvidia-app/
 ├─ AGENTS.md                       Agent rules: scope, transport policy, write safety, verification
 ├─ README.md                       Build/run guide and verified state
 ├─ PLAN.md                         Locked filter-first plan + GUI/.NET 10 amendment, local-only (gitignored)
-├─ PROGRESS.md                     Running session log (INDEX at lines 14–69), local-only (gitignored)
+├─ PROGRESS.md                     Running session log (INDEX at lines 14–70), local-only (gitignored)
 ├─ INDEX.md                        This file (project structure / index)
 ├─ LICENSE                         MIT
 ├─ THIRD_PARTY_NOTICES.md          Attribution for reference projects

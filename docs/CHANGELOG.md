@@ -19,6 +19,9 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   automatic checks run on startup and the background timer and show a tray
   notification when a newer driver is found.
 - Info-icon tooltip bullet lists now have blank-line spacing between items.
+- GFWSL driver query minimized to required fields only (live-tested):
+  `dIDa`, `osC`, `is6`, `iLp`, `dch`, `upCRD`; dropped OS build, language,
+  private-model, GFE version, beta and installed-type fields.
 - Options gained **Overlay hotkey**: click Change hotkey and press a
   modifier + key; persisted in `gui-settings.json` (`OverlayHotkey`), with
   conflict restore and Esc/deactivate cancel.

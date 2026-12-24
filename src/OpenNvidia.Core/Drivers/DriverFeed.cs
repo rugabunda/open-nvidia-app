@@ -6,7 +6,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.Win32;
 
 namespace OpenNvidia.Core.Drivers;
 
@@ -149,21 +148,19 @@ public static class DriverFeed
 
         try
         {
-            (string osVersion, string osBuild) = OsVersionInfo();
-            // Compact JSON matching the observed NvDriverUpdateCheck request shape.
+            // Minimal accepted query (live-tested): device PCI id, Windows
+            // version, 64-bit, laptop flag, DCH package and driver type.
+            // OS build, language, private-model, GFE version and beta flags are
+            // intentionally omitted.
+            Version version = Environment.OSVersion.Version;
+            string osVersion = $"{version.Major}.{version.Minor}";
             var fields = new (string Key, string Value)[]
             {
                 ("osC", osVersion),
-                ("osB", osBuild),
                 ("is6", Environment.Is64BitOperatingSystem ? "1" : "0"),
-                ("lg", "1033"),
                 ("iLp", IsLaptop() ? "1" : "0"),
-                ("prvMd", "0"),
-                ("gcV", "3.18.0.94"),
-                ("gIsB", "0"),
                 ("dch", "1"),
                 ("upCRD", studio ? "1" : "0"),
-                ("isCRD", studio ? "1" : "0"),
             };
             string json = BuildQueryJson(device.DeviceKey, fields);
             string url = EndpointBase + json;
@@ -252,27 +249,6 @@ public static class DriverFeed
 
     private static string Escape(string value)
         => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
-
-    private static (string Version, string Build) OsVersionInfo()
-    {
-        Version version = Environment.OSVersion.Version;
-        string osVersion = $"{version.Major}.{version.Minor}";
-        string build = version.Build.ToString(CultureInfo.InvariantCulture);
-        try
-        {
-            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
-            if (key?.GetValue("CurrentBuildNumber") is string currentBuild
-                && int.TryParse(currentBuild, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed))
-                build = parsed.ToString(CultureInfo.InvariantCulture);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
-        {
-        }
-
-        if (string.IsNullOrWhiteSpace(build))
-            build = "26100";
-        return (osVersion, build);
-    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SystemPowerStatus

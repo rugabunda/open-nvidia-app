@@ -360,7 +360,7 @@
                         </StackPanel>
                         <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
                                    Margin="0,0,0,12"
-                                   Text="Anonymous query to NVIDIA's public driver service; notifies via the tray when a newer driver is available."/>
+                                   Text="Minimal anonymous query to NVIDIA's public driver service: GPU PCI ID, Windows version, 64-bit, laptop flag, DCH and driver type. Notifies via the tray when a newer driver is available."/>
 
                         <!-- Installed -->
                         <Border Style="{StaticResource Card}" Background="{DynamicResource SubtleBrush}"
