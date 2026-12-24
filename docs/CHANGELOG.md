@@ -24,6 +24,9 @@ in `PROGRESS.md` (gitignored); this file is the tracked public record.
   one-click Enable (or elevated restart when not admin). RTX HDR info popups
   now mention the requirement terse.
 - Options layout locked in AGENTS.md rule 9 for future changes.
+- Features now ends with an **Experimental** subheading and, below it, the
+  renamed **RTX HDR options (2000-nit unlock proxy panel)** toggle (word
+  "Experimental" removed from the option label).
 
 ### Startup options
 

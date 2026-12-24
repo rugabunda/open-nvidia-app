@@ -39,8 +39,8 @@ The **Options** tab holds app-wide settings:
   interval (default 3 hours; 1/3/6/12/24 h), with manual **Check now**, inline
   **Last checked**, and a release link.
 - **Features** - Auto-select running game, Claim NvCamera automatically,
-  immediate Preview for the selected live filter, and Experimental RTX HDR
-  options (last).
+  immediate Preview for the selected live filter, then an **Experimental**
+  subheading with **RTX HDR options (2000-nit unlock proxy panel)** below it.
 - **NVIDIA _nvtopps plugin** - displays/toggles the Display Container's
   `_nvtopps` plugin (`DisableLoad`; restarts the container, needs admin).
   Explains that disabling it is only the SSD-write bug workaround and breaks
