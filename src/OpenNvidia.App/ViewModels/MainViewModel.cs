@@ -1167,6 +1167,7 @@ public sealed class MainViewModel : ObservableObject
             return _lastRealtimeNote;
 
         var notes = new List<string>();
+        bool appliedCleanly = true;
         try
         {
             if (overlayHdr)
@@ -1185,6 +1186,7 @@ public sealed class MainViewModel : ObservableObject
                     }
                     else
                     {
+                        appliedCleanly = false;
                         notes.Add($"RTX HDR live status {status}");
                     }
                 }
@@ -1199,6 +1201,7 @@ public sealed class MainViewModel : ObservableObject
                 }
                 else
                 {
+                    appliedCleanly = false;
                     notes.Add($"RTX HDR off status {status}");
                 }
             }
@@ -1216,16 +1219,19 @@ public sealed class MainViewModel : ObservableObject
                 }
                 else
                 {
+                    appliedCleanly = false;
                     notes.Add($"Dynamic Vibrance live status {status}");
                 }
             }
         }
         catch (Exception ex)
         {
+            appliedCleanly = false;
             notes.Add("live apply failed: " + ex.Message);
         }
 
-        _lastRealtimeSignature = signature;
+        if (appliedCleanly)
+            _lastRealtimeSignature = signature;
         _lastRealtimeNote = notes.Count == 0
             ? string.Empty
             : $"Live in {gameTitle}: {string.Join(", ", notes)}.";
