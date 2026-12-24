@@ -46,7 +46,7 @@ UI/OSD/overlay, monitoring dashboard, capture, stats overlays.
 open-nvidia-app/
 ├─ PLAN.md                    Locked plan + 2026-12-11 GUI/.NET 10 amendment, local-only (gitignored)
 ├─ INDEX.md                   Folder/file inventory + how references map to tiers
-├─ PROGRESS.md                Running session log (INDEX at lines 14–90), local-only (gitignored)
+├─ PROGRESS.md                Running session log (INDEX at lines 14–91), local-only (gitignored)
 ├─ TODO.md                    Living backlog, local-only (gitignored); update as items complete
 ├─ README.md                  Build/run guide, verified state, safety model
 ├─ patchers/                  Scenario tooling for the *official* app (not product code):
@@ -233,7 +233,7 @@ asking.
 
 ## Progress log
 
-`./PROGRESS.md` — INDEX at **lines 14–90**. Read the INDEX first, open only the
+`./PROGRESS.md` — INDEX at **lines 14–91**. Read the INDEX first, open only the
 body range you need; after any meaningful step append a dated body section at the
 end and add a matching index line with its range, then recompute with
 `rg -n '^## ' PROGRESS.md`.

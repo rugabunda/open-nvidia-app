@@ -1050,6 +1050,21 @@
                                                       IsChecked="{Binding DvEnabled}"
                                                       Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center"
                                                       AutomationProperties.Name="Enable Dynamic Vibrance"/>
+                                            <Button Content="i" Style="{StaticResource InfoIconButton}"
+                                                    Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Click="DvInfo_Click"
+                                                    AutomationProperties.Name="RTX Dynamic Vibrance requirements info">
+                                                <Button.ToolTip>
+                                                    <ToolTip Style="{StaticResource InfoToolTip}">
+                                                        <TextBlock TextWrapping="Wrap">
+                                                            <Run FontWeight="SemiBold" Text="RTX Dynamic Vibrance requirements"/><LineBreak/><LineBreak/>
+                                                            <Run Text="HDR-capable monitor + Windows HDR ON are required."/><LineBreak/><LineBreak/>
+                                                            <Run Text="No HDR-capable monitor or Windows HDR off: Dynamic Vibrance has no effect."/><LineBreak/><LineBreak/>
+                                                            <Run Text="In-game HDR: OFF - if the game's own HDR is on, Dynamic Vibrance is bypassed."/>
+                                                        </TextBlock>
+                                                    </ToolTip>
+                                                </Button.ToolTip>
+                                            </Button>
                                         </StackPanel>
                                     </Expander.Header>
                                     <StackPanel Margin="0,6,0,0">

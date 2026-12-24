@@ -656,6 +656,15 @@ public partial class MainWindow : Window
             "Live changes require NVIDIA's _nvtopps plugin enabled (Options > NVIDIA _nvtopps plugin); if disabled, live RTX HDR / Dynamic Vibrance fail with NVAPI status -132.",
             "RTX HDR requirements");
 
+    private void DvInfo_Click(object sender, RoutedEventArgs e)
+        => Views.ThemedMessageDialog.ShowInformation(
+            "RTX Dynamic Vibrance requires an HDR-capable monitor and Windows HDR enabled to work.\n\n" +
+            "If your monitor is not HDR-capable or Windows HDR is off, RTX Dynamic Vibrance has no effect even when enabled.\n\n" +
+            "Enable Windows HDR with the Windows HDR checkbox in the RTX HDR section (or Win + Alt + B), or in Windows Settings > System > Display > HDR.\n\n" +
+            "In-game HDR must be OFF: if the game's own HDR is on, RTX Dynamic Vibrance is bypassed.\n\n" +
+            "Live changes require NVIDIA's _nvtopps plugin enabled (Options > NVIDIA _nvtopps plugin); if disabled, live Dynamic Vibrance fails with NVAPI status -132.",
+            "RTX Dynamic Vibrance requirements");
+
     private async void Scan_Click(object sender, RoutedEventArgs e)
         => await _viewModel.ScanDiscoveryAsync();
 
